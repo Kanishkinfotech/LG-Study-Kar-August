@@ -10,10 +10,21 @@ function getAuthHeaders(): Record<string, string> {
   };
 }
 
+async function parseResponse(res: Response, defaultError: string) {
+  const contentType = res.headers.get('content-type');
+  if (contentType && contentType.includes('application/json')) {
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || defaultError);
+    return data;
+  }
+  const text = await res.text();
+  if (!res.ok) throw new Error(text || `${defaultError} (HTTP ${res.status})`);
+  return { data: text };
+}
+
 export async function fetchAuthorities(): Promise<ExamAuthority[]> {
   const res = await fetch(`${API_BASE}/admin/exam-authorities`, { headers: getAuthHeaders() });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to fetch authorities');
+  const data = await parseResponse(res, 'Failed to fetch authorities');
   return data.data || [];
 }
 
@@ -23,16 +34,14 @@ export async function createAuthority(payload: any): Promise<ExamAuthority> {
     headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to create authority');
+  const data = await parseResponse(res, 'Failed to create authority');
   return data.data;
 }
 
 export async function fetchProgrammes(authorityId?: string): Promise<ExamProgramme[]> {
   const url = authorityId ? `${API_BASE}/admin/exam-programmes?authorityId=${authorityId}` : `${API_BASE}/admin/exam-programmes`;
   const res = await fetch(url, { headers: getAuthHeaders() });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to fetch programmes');
+  const data = await parseResponse(res, 'Failed to fetch programmes');
   return data.data || [];
 }
 
@@ -42,8 +51,7 @@ export async function createProgramme(payload: any): Promise<ExamProgramme> {
     headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to create programme');
+  const data = await parseResponse(res, 'Failed to create programme');
   return data.data;
 }
 
@@ -64,15 +72,13 @@ export async function fetchExams(filters?: {
   if (filters?.search) params.append('search', filters.search);
 
   const res = await fetch(`${API_BASE}/admin/exams?${params.toString()}`, { headers: getAuthHeaders() });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to fetch exams');
+  const data = await parseResponse(res, 'Failed to fetch exams');
   return data.data || [];
 }
 
 export async function fetchExamById(id: string): Promise<ExamCycle> {
   const res = await fetch(`${API_BASE}/admin/exams/${id}`, { headers: getAuthHeaders() });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to fetch exam detail');
+  const data = await parseResponse(res, 'Failed to fetch exam detail');
   return data.data;
 }
 
@@ -82,8 +88,7 @@ export async function createExam(payload: any): Promise<ExamCycle> {
     headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to create exam');
+  const data = await parseResponse(res, 'Failed to create exam');
   return data.data;
 }
 
@@ -93,8 +98,7 @@ export async function updateExam(id: string, payload: any): Promise<ExamCycle> {
     headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Failed to update exam');
+  const data = await parseResponse(res, 'Failed to update exam');
   return data.data;
 }
 
@@ -117,7 +121,6 @@ export async function triggerWorkflowAction(id: string, action: string, reason?:
     body: JSON.stringify({ action, reason, visibility }),
   });
 
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || `Failed to execute ${action}`);
+  const data = await parseResponse(res, `Failed to execute ${action}`);
   return data.data;
 }
