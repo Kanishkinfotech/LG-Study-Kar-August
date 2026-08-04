@@ -9,8 +9,9 @@ dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
 import { app } from '../app';
 import { prisma } from '@study-karnataka/database';
+import { signAccessToken } from '../utils/jwt';
 
-const TEST_MOBILES = ['9876500001', '9876500002', '9876500003', '9876500004'];
+const TEST_MOBILES = ['9876500001', '9876500002', '9876500003', '9876500004', '9876500005'];
 
 async function cleanupTestUsers() {
   await prisma.user.deleteMany({
@@ -160,11 +161,13 @@ describe('Development Prompt 2 — Authentication & Authorization Endpoints', ()
   });
 
   it('4. Admin Authentication, Failed Login Lockout & Refresh Token', async () => {
+    const adminEmail = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@studykarnataka.com';
+
     // Admin login with wrong password (failed attempts)
     const badLogin = await request(app)
       .post('/api/v1/auth/admin/login')
       .send({
-        email: 'admin@studykarnataka.gov.in',
+        email: adminEmail,
         password: 'WrongPassword123',
       });
 
@@ -175,8 +178,8 @@ describe('Development Prompt 2 — Authentication & Authorization Endpoints', ()
     const goodLogin = await request(app)
       .post('/api/v1/auth/admin/login')
       .send({
-        email: 'admin@studykarnataka.gov.in',
-        password: 'Admin@StudyKar2026',
+        email: adminEmail,
+        password: process.env.BOOTSTRAP_ADMIN_PASSWORD || 'Admin@StudyKar2026',
       });
 
     expect(goodLogin.status).toBe(200);
@@ -192,5 +195,140 @@ describe('Development Prompt 2 — Authentication & Authorization Endpoints', ()
 
     expect(refreshRes.status).toBe(200);
     expect(refreshRes.body.data.accessToken).toBeDefined();
+  });
+
+  it('5. Sensitive Student-Data Access & RBAC Audit Logging Verification', async () => {
+    // 1. Create real AdminUsers for audit log foreign key validity
+    const superAdmin = await prisma.adminUser.create({
+      data: {
+        email: 'test-superadmin@studykarnataka.com',
+        fullName: 'Super Admin Test',
+        passwordHash: 'hash',
+      },
+    });
+
+    const supportExec = await prisma.adminUser.create({
+      data: {
+        email: 'test-supportexec@studykarnataka.com',
+        fullName: 'Support Exec Test',
+        passwordHash: 'hash',
+      },
+    });
+
+    const contentMgr = await prisma.adminUser.create({
+      data: {
+        email: 'test-contentmgr@studykarnataka.com',
+        fullName: 'Content Mgr Test',
+        passwordHash: 'hash',
+      },
+    });
+
+    const contentRev = await prisma.adminUser.create({
+      data: {
+        email: 'test-contentrev@studykarnataka.com',
+        fullName: 'Content Rev Test',
+        passwordHash: 'hash',
+      },
+    });
+
+    // 2. Create minor student record with guardian details
+    const studentRes = await request(app)
+      .post('/api/v1/auth/student/registration/complete')
+      .send({
+        mobile: '9876500004',
+        fullName: 'Sensitive Test Student',
+        dateOfBirth: '2012-04-10',
+        preparationLanguage: 'kn',
+        guardianDetails: {
+          guardianName: 'Guardian Test',
+          guardianRelationship: 'Mother',
+          guardianMobile: '9876500005',
+        },
+      });
+
+    expect(studentRes.status).toBe(201);
+    const studentId = studentRes.body.data.user.id;
+
+    // A. Super Admin Token (has sensitive view permissions)
+    const superAdminToken = signAccessToken({
+      userId: superAdmin.id,
+      accountType: 'ADMIN',
+      roles: ['Super Admin'],
+      permissions: ['students.view', 'students.sensitive_dob.view', 'students.sensitive_guardian.view'],
+      sessionId: 'sess-super-admin',
+    });
+
+    const superAdminRes = await request(app)
+      .get(`/api/v1/admin/students/${studentId}`)
+      .set('Authorization', `Bearer ${superAdminToken}`);
+
+    expect(superAdminRes.status).toBe(200);
+    expect(superAdminRes.body.data.dateOfBirth).toBeDefined();
+    expect(superAdminRes.body.data.guardianConsent).toBeDefined();
+
+    // B. Support Executive Token (has sensitive view permissions + creates audit log)
+    const supportExecToken = signAccessToken({
+      userId: supportExec.id,
+      accountType: 'ADMIN',
+      roles: ['Support Executive'],
+      permissions: ['students.view', 'students.sensitive_dob.view', 'students.sensitive_guardian.view'],
+      sessionId: 'sess-support-exec',
+    });
+
+    const supportExecRes = await request(app)
+      .get(`/api/v1/admin/students/${studentId}`)
+      .set('Authorization', `Bearer ${supportExecToken}`);
+
+    expect(supportExecRes.status).toBe(200);
+    expect(supportExecRes.body.data.dateOfBirth).toBeDefined();
+    expect(supportExecRes.body.data.guardianConsent).toBeDefined();
+
+    // Verify Audit Log entry created for Support Executive sensitive access
+    const auditLogs = await prisma.adminAuditLog.findMany({
+      where: {
+        adminUserId: supportExec.id,
+        action: 'SENSITIVE_DATA_ACCESS',
+      },
+    });
+    expect(auditLogs.length).toBeGreaterThan(0);
+    expect(auditLogs[0].reason).toContain(studentId);
+
+    // C. Content Manager Token (does NOT have students.view permission)
+    const contentMgrToken = signAccessToken({
+      userId: contentMgr.id,
+      accountType: 'ADMIN',
+      roles: ['Content Manager'],
+      permissions: ['dashboard.view', 'exams.view', 'study_materials.view'],
+      sessionId: 'sess-content-mgr',
+    });
+
+    const contentMgrRes = await request(app)
+      .get(`/api/v1/admin/students/${studentId}`)
+      .set('Authorization', `Bearer ${contentMgrToken}`);
+
+    expect(contentMgrRes.status).toBe(403);
+
+    // D. Content Reviewer Token (does NOT have students.view permission)
+    const contentRevToken = signAccessToken({
+      userId: contentRev.id,
+      accountType: 'ADMIN',
+      roles: ['Content Reviewer'],
+      permissions: ['dashboard.view', 'exams.view', 'study_materials.view'],
+      sessionId: 'sess-content-rev',
+    });
+
+    const contentRevRes = await request(app)
+      .get(`/api/v1/admin/students/${studentId}`)
+      .set('Authorization', `Bearer ${contentRevToken}`);
+
+    expect(contentRevRes.status).toBe(403);
+
+    // Cleanup created admin users and audit logs
+    await prisma.adminAuditLog.deleteMany({
+      where: { adminUserId: { in: [superAdmin.id, supportExec.id, contentMgr.id, contentRev.id] } },
+    });
+    await prisma.adminUser.deleteMany({
+      where: { id: { in: [superAdmin.id, supportExec.id, contentMgr.id, contentRev.id] } },
+    });
   });
 });

@@ -1,13 +1,13 @@
 import { Router, Response } from 'express';
 import { prisma } from '@study-karnataka/database';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, requirePermission, AuthenticatedRequest } from '../middleware/auth';
 import { sendSuccess, sendError } from '../utils/response';
 import { serializeStudent } from '../utils/serializer';
 import { UpdatePreparationLanguageSchema } from '@study-karnataka/validation';
 
 const router: Router = Router();
 
-// 1. GET /api/v1/students/me
+// 1. GET /api/v1/students/me (Self profile)
 router.get('/students/me', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (req.user?.accountType !== 'STUDENT') {
@@ -35,7 +35,59 @@ router.get('/students/me', authenticateToken, async (req: AuthenticatedRequest, 
   }
 });
 
-// 2. PATCH /api/v1/students/me/preparation-language
+// 2. GET /api/v1/admin/students/:studentId (Admin viewing student profile)
+router.get(
+  '/admin/students/:studentId',
+  authenticateToken,
+  requirePermission('students.view'),
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const rawId = req.params.studentId;
+      const studentId = Array.isArray(rawId) ? rawId[0] : rawId;
+      const ipAddress = (req.headers['x-forwarded-for'] as string) || req.ip;
+      const userAgent = req.headers['user-agent'];
+
+      const student = await prisma.user.findUnique({
+        where: { id: studentId },
+        include: {
+          studentProfile: true,
+          guardianConsents: { orderBy: { createdAt: 'desc' } },
+        },
+      });
+
+      if (!student) {
+        res.status(404).json(sendError('NOT_FOUND', 'Student profile not found'));
+        return;
+      }
+
+      const permissions = req.user?.permissions || [];
+      const hasSensitiveAccess =
+        permissions.includes('students.sensitive_dob.view') ||
+        permissions.includes('students.sensitive_guardian.view');
+
+      // Audit Log sensitive data access for Support Executive or other admin staff
+      if (hasSensitiveAccess && req.user?.accountType === 'ADMIN') {
+        await prisma.adminAuditLog.create({
+          data: {
+            adminUserId: req.user.userId,
+            action: 'SENSITIVE_DATA_ACCESS',
+            module: 'STUDENTS',
+            reason: `Viewed sensitive profile data for student ${studentId}`,
+            ipAddress,
+            userAgent,
+          },
+        });
+      }
+
+      const serialized = serializeStudent(student, permissions, false);
+      res.status(200).json(sendSuccess(serialized));
+    } catch (err: any) {
+      res.status(500).json(sendError('INTERNAL_ERROR', err.message || 'Failed to fetch student profile'));
+    }
+  }
+);
+
+// 3. PATCH /api/v1/students/me/preparation-language
 router.patch('/students/me/preparation-language', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (req.user?.accountType !== 'STUDENT') {
@@ -86,7 +138,7 @@ router.patch('/students/me/preparation-language', authenticateToken, async (req:
   }
 });
 
-// 3. POST /api/v1/students/me/preparation-language/lock
+// 4. POST /api/v1/students/me/preparation-language/lock
 router.post('/students/me/preparation-language/lock', authenticateToken, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     if (req.user?.accountType !== 'STUDENT') {

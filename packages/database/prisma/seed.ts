@@ -52,7 +52,7 @@ export async function main() {
   console.log('- Seeded role-permission mappings successfully.');
 
   // 4. Seed Bootstrap Super Admin Account
-  const bootstrapEmail = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@studykarnataka.gov.in';
+  const bootstrapEmail = process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@studykarnataka.com';
   const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'Admin@StudyKar2026';
   const bootstrapName = process.env.BOOTSTRAP_ADMIN_NAME || 'System Super Admin';
 

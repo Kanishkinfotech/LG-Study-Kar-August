@@ -164,7 +164,7 @@ export const AdminLayout: React.FC = () => {
                 </div>
               }
               items={[
-                { label: `Logged in as: ${user?.email || 'admin@studykarnataka.gov.in'}`, onClick: () => {} },
+                { label: `Logged in as: ${user?.email || 'admin@studykarnataka.com'}`, onClick: () => {} },
                 { label: 'Role & Permissions', onClick: () => {} },
                 { label: 'Sign Out', onClick: handleLogout, danger: true },
               ]}

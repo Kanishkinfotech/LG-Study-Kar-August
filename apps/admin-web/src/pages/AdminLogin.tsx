@@ -113,7 +113,7 @@ export const AdminLogin: React.FC = () => {
               />
               <Input
                 type="email"
-                placeholder="admin@studykarnataka.gov.in"
+                placeholder="admin@studykarnataka.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 style={{ paddingLeft: '38px' }}
