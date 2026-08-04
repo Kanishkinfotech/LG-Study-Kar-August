@@ -5,11 +5,11 @@ export const INITIAL_ROLES = [
   },
   {
     name: 'Content Manager',
-    description: 'Management access for Study Materials, MCQ Library, Current Affairs, and Quick Revision.',
+    description: 'Management access for Study Materials, MCQ Library, Current Affairs, Quick Revision, and Exam draft creation.',
   },
   {
     name: 'Content Reviewer',
-    description: 'Review and approval access for submitted study materials and MCQs.',
+    description: 'Review and approval access for submitted study materials, MCQs, and exam cycles.',
   },
   {
     name: 'Support Executive',
@@ -20,6 +20,16 @@ export const INITIAL_ROLES = [
 export const INITIAL_PERMISSIONS = [
   { code: 'dashboard.view', name: 'View Admin Dashboard', description: 'Access main administration dashboard overview' },
   { code: 'exams.view', name: 'View Exams Module', description: 'View competitive exam configurations' },
+  { code: 'exams.create', name: 'Create Exams', description: 'Create draft exam cycles' },
+  { code: 'exams.update', name: 'Update Exams', description: 'Update draft exam cycle details' },
+  { code: 'exams.submit_review', name: 'Submit Exams for Review', description: 'Submit draft exam cycles for editorial review' },
+  { code: 'exams.review', name: 'Review Exams', description: 'Review submitted exam cycles' },
+  { code: 'exams.approve', name: 'Approve Exams', description: 'Approve reviewed exam cycles' },
+  { code: 'exams.publish', name: 'Publish Exams', description: 'Publish approved exam cycles to public portal' },
+  { code: 'exams.close', name: 'Close Exams', description: 'Close completed exam cycles' },
+  { code: 'exams.archive', name: 'Archive Exams', description: 'Archive obsolete exam cycles' },
+  { code: 'exams.authorities.manage', name: 'Manage Exam Authorities', description: 'Create and manage conducting exam authorities' },
+  { code: 'exams.programmes.manage', name: 'Manage Exam Programmes', description: 'Create and manage exam programmes' },
   { code: 'study_materials.view', name: 'View Study Materials', description: 'View and manage study notes and syllabus modules' },
   { code: 'mcq_tests.view', name: 'View MCQ Library & Tests', description: 'View question banks and mock tests' },
   { code: 'study_plans.view', name: 'View Study Plans', description: 'View student study schedules and planning rules' },
@@ -44,6 +54,11 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
   'Content Manager': [
     'dashboard.view',
     'exams.view',
+    'exams.create',
+    'exams.update',
+    'exams.submit_review',
+    'exams.authorities.manage',
+    'exams.programmes.manage',
     'study_materials.view',
     'mcq_tests.view',
     'study_plans.view',
@@ -53,6 +68,8 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
   'Content Reviewer': [
     'dashboard.view',
     'exams.view',
+    'exams.review',
+    'exams.approve',
     'study_materials.view',
     'mcq_tests.view',
     'current_affairs.view',

@@ -252,3 +252,216 @@ model AdminAuditLog {
 
   @@map("admin_audit_logs")
 }
+
+enum ExamCycleStatus {
+  DRAFT
+  REVIEW_PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  CLOSED
+  ARCHIVED
+}
+
+enum ExamVisibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
+}
+
+enum ImportantDateType {
+  NOTIFICATION
+  APPLICATION_START
+  APPLICATION_END
+  FEE_PAYMENT_END
+  CORRECTION_WINDOW
+  ADMIT_CARD
+  EXAM
+  RESULT
+  CUSTOM
+}
+
+enum OfficialResourceType {
+  OFFICIAL_NOTIFICATION
+  OFFICIAL_WEBSITE
+  APPLICATION
+  INSTRUCTIONS
+  CALENDAR
+  OTHER
+}
+
+model ExamAuthority {
+  id                 String   @id @default(uuid())
+  code               String   @unique
+  nameEn             String
+  nameKn             String
+  shortNameEn        String?
+  shortNameKn        String?
+  descriptionEn      String?
+  descriptionKn      String?
+  officialWebsiteUrl String?
+  logoUrl            String?
+  isActive           Boolean  @default(true)
+  createdByAdminId   String?
+  updatedByAdminId   String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  programmes ExamProgramme[]
+
+  @@map("exam_authorities")
+}
+
+model ExamProgramme {
+  id                        String   @id @default(uuid())
+  authorityId               String
+  code                      String   @unique
+  nameEn                    String
+  nameKn                    String
+  shortNameEn               String?
+  shortNameKn               String?
+  descriptionEn             String?
+  descriptionKn             String?
+  overviewEn                String?
+  overviewKn                String?
+  eligibilitySummaryEn      String?
+  eligibilitySummaryKn      String?
+  selectionProcessSummaryEn String?
+  selectionProcessSummaryKn String?
+  officialProgrammeUrl      String?
+  isActive                  Boolean  @default(true)
+  createdByAdminId          String?
+  updatedByAdminId          String?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  authority ExamAuthority @relation(fields: [authorityId], references: [id], onDelete: Cascade)
+  cycles    ExamCycle[]
+
+  @@map("exam_programmes")
+}
+
+model ExamCycle {
+  id                      String          @id @default(uuid())
+  programmeId             String
+  cycleCode               String
+  cycleYear               Int
+  titleEn                 String
+  titleKn                 String
+  descriptionEn           String?
+  descriptionKn           String?
+  notificationNumber      String?
+  notificationDate        DateTime?
+  applicationStartDate    DateTime?
+  applicationEndDate      DateTime?
+  feePaymentEndDate       DateTime?
+  tentativeExamDate       DateTime?
+  resultDate              DateTime?
+  officialNotificationUrl String?
+  applicationUrl          String?
+  status                  ExamCycleStatus @default(DRAFT)
+  visibility              ExamVisibility  @default(PRIVATE)
+  reviewSubmittedAt       DateTime?
+  reviewedAt              DateTime?
+  reviewedByAdminId       String?
+  publishedAt             DateTime?
+  publishedByAdminId      String?
+  closedAt                DateTime?
+  archivedAt              DateTime?
+  createdByAdminId        String?
+  updatedByAdminId        String?
+  version                 Int             @default(1)
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+
+  programme         ExamProgramme          @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  eligibility       ExamEligibility?
+  importantDates    ExamImportantDate[]
+  officialResources ExamOfficialResource[]
+  seo               ExamSEO?
+
+  @@unique([programmeId, cycleCode])
+  @@map("exam_cycles")
+}
+
+model ExamEligibility {
+  id                       String    @id @default(uuid())
+  examCycleId              String    @unique
+  minimumAge               Int?
+  maximumAge               Int?
+  ageCalculatedOn          DateTime?
+  minimumEducationEn       String?
+  minimumEducationKn       String?
+  nationalityRequirementEn String?
+  nationalityRequirementKn String?
+  domicileRequirementEn    String?
+  domicileRequirementKn    String?
+  attemptsSummaryEn        String?
+  attemptsSummaryKn        String?
+  additionalCriteriaEn     String?
+  additionalCriteriaKn     String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  examCycle ExamCycle @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+
+  @@map("exam_eligibility")
+}
+
+model ExamImportantDate {
+  id           String            @id @default(uuid())
+  examCycleId  String
+  type         ImportantDateType @default(CUSTOM)
+  labelEn      String
+  labelKn      String
+  startAt      DateTime
+  endAt        DateTime?
+  isTentative  Boolean           @default(false)
+  displayOrder Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  examCycle ExamCycle @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+
+  @@map("exam_important_dates")
+}
+
+model ExamOfficialResource {
+  id           String               @id @default(uuid())
+  examCycleId  String
+  resourceType OfficialResourceType @default(OTHER)
+  labelEn      String
+  labelKn      String
+  url          String
+  displayOrder Int                  @default(0)
+  isActive     Boolean              @default(true)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  examCycle ExamCycle @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+
+  @@map("exam_official_resources")
+}
+
+model ExamSEO {
+  id                  String   @id @default(uuid())
+  examCycleId         String   @unique
+  slugEn              String   @unique
+  slugKn              String   @unique
+  metaTitleEn         String?
+  metaTitleKn         String?
+  metaDescriptionEn   String?
+  metaDescriptionKn   String?
+  socialTitleEn       String?
+  socialTitleKn       String?
+  socialDescriptionEn String?
+  socialDescriptionKn String?
+  canonicalUrlEn      String?
+  canonicalUrlKn      String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  examCycle ExamCycle @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+
+  @@map("exam_seo")
+}

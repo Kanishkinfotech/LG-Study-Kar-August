@@ -16,6 +16,16 @@ export type ConsentStatus = 'NOT_REQUIRED' | 'PENDING' | 'VERIFIED' | 'REJECTED'
 export type PermissionKey =
   | 'dashboard.view'
   | 'exams.view'
+  | 'exams.create'
+  | 'exams.update'
+  | 'exams.submit_review'
+  | 'exams.review'
+  | 'exams.approve'
+  | 'exams.publish'
+  | 'exams.close'
+  | 'exams.archive'
+  | 'exams.authorities.manage'
+  | 'exams.programmes.manage'
   | 'study_materials.view'
   | 'mcq_tests.view'
   | 'study_plans.view'
@@ -202,3 +212,6 @@ export interface HealthStatus {
   environment: string;
   timestamp: string;
 }
+
+export * from './exam.types';
+

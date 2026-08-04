@@ -124,3 +124,6 @@ export const AdminLoginSchema = z.object({
 export const UpdatePreparationLanguageSchema = z.object({
   preparationLanguage: PreparationLanguageSchema,
 });
+
+export * from './exam';
+

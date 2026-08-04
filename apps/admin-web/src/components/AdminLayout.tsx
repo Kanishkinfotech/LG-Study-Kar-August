@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -15,10 +15,17 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Menu,
   X,
   Bell,
   HelpCircle as HelpIcon,
+  PlusCircle,
+  Layers,
+  FileText,
+  ListTree,
+  Network,
+  BarChart3,
 } from 'lucide-react';
 import { SearchInput, DropdownMenu } from '@study-karnataka/ui';
 import { PermissionKey } from '@study-karnataka/shared-types';
@@ -29,11 +36,33 @@ export interface MenuItem {
   path: string;
   icon: React.ComponentType<{ className?: string }>;
   permission?: PermissionKey;
+  subItems?: Array<{
+    name: string;
+    path: string;
+    icon?: React.ComponentType<{ className?: string }>;
+    permission?: PermissionKey;
+  }>;
 }
+
+export const EXAM_SUBMENU = [
+  { name: 'All Exams', path: '/exams', icon: GraduationCap, permission: 'exams.view' as PermissionKey },
+  { name: 'Add Exam', path: '/exams/new', icon: PlusCircle, permission: 'exams.create' as PermissionKey },
+  { name: 'Exam Stages', path: '/exams/stages', icon: Layers, permission: 'exams.view' as PermissionKey },
+  { name: 'Exam Pattern', path: '/exams/pattern', icon: FileText, permission: 'exams.view' as PermissionKey },
+  { name: 'Exam Syllabus', path: '/exams/syllabus', icon: ListTree, permission: 'exams.view' as PermissionKey },
+  { name: 'Syllabus Mapping', path: '/exams/syllabus-mapping', icon: Network, permission: 'exams.view' as PermissionKey },
+  { name: 'Exam Analytics', path: '/exams/analytics', icon: BarChart3, permission: 'exams.view' as PermissionKey },
+];
 
 export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard, permission: 'dashboard.view' },
-  { name: 'Exams', path: '/exams', icon: GraduationCap, permission: 'exams.view' },
+  {
+    name: 'Exams',
+    path: '/exams',
+    icon: GraduationCap,
+    permission: 'exams.view',
+    subItems: EXAM_SUBMENU,
+  },
   { name: 'Study Materials', path: '/study-materials', icon: BookOpen, permission: 'study_materials.view' },
   { name: 'MCQ Library & Tests', path: '/mcq-library', icon: HelpCircle, permission: 'mcq_tests.view' },
   { name: 'Study Plans', path: '/study-plans', icon: CalendarCheck, permission: 'study_plans.view' },
@@ -51,7 +80,9 @@ export const ADMIN_MENU_ITEMS = ALL_ADMIN_MENU_ITEMS;
 export const AdminLayout: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isExamsOpen, setIsExamsOpen] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Load user from localStorage
   const storedUserRaw = localStorage.getItem('admin_user');
@@ -61,11 +92,13 @@ export const AdminLayout: React.FC = () => {
 
   const isSuperAdmin = userRoles.includes('Super Admin');
 
+  const hasPermission = (perm?: PermissionKey) => {
+    if (isSuperAdmin || !perm) return true;
+    return userPermissions.includes(perm);
+  };
+
   // Filter sidebar items by user permissions
-  const visibleMenuItems = ALL_ADMIN_MENU_ITEMS.filter((item) => {
-    if (isSuperAdmin) return true;
-    return item.permission ? userPermissions.includes(item.permission) : true;
-  });
+  const visibleMenuItems = ALL_ADMIN_MENU_ITEMS.filter((item) => hasPermission(item.permission));
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
@@ -108,6 +141,55 @@ export const AdminLayout: React.FC = () => {
         <nav className="sidebar-nav">
           {visibleMenuItems.map((item) => {
             const Icon = item.icon;
+            const isExams = item.name === 'Exams';
+            const isExamsActive = location.pathname.startsWith('/exams');
+
+            if (isExams && !isCollapsed) {
+              const visibleSubItems = item.subItems?.filter((sub) => hasPermission(sub.permission)) || [];
+              return (
+                <div key={item.path} className="nav-group">
+                  <div
+                    className={`nav-item ${isExamsActive ? 'active' : ''}`}
+                    onClick={() => setIsExamsOpen(!isExamsOpen)}
+                    style={{ cursor: 'pointer', justifyContent: 'space-between' }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <Icon className="nav-icon" />
+                      <span className="nav-text">{item.name}</span>
+                    </div>
+                    <ChevronDown
+                      size={16}
+                      style={{
+                        transform: isExamsOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s',
+                      }}
+                    />
+                  </div>
+
+                  {isExamsOpen && (
+                    <div className="nav-submenu" style={{ paddingLeft: '28px', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
+                      {visibleSubItems.map((sub) => {
+                        const SubIcon = sub.icon || GraduationCap;
+                        return (
+                          <NavLink
+                            key={sub.path}
+                            to={sub.path}
+                            end={sub.path === '/exams'}
+                            className={({ isActive }) => `nav-item sub-item ${isActive ? 'active' : ''}`}
+                            style={{ fontSize: '13px', padding: '6px 12px' }}
+                            onClick={() => setIsMobileOpen(false)}
+                          >
+                            <SubIcon size={14} className="nav-icon" />
+                            <span className="nav-text">{sub.name}</span>
+                          </NavLink>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
             return (
               <NavLink
                 key={item.path}

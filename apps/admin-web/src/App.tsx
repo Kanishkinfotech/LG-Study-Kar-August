@@ -2,9 +2,12 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AdminLayout } from './components/AdminLayout';
 import { AdminLogin } from './pages/AdminLogin';
+import { ExamsList } from './pages/exams/ExamsList';
+import { ExamForm } from './pages/exams/ExamForm';
+import { ExamDetail } from './pages/exams/ExamDetail';
+import { ExamsPlaceholder } from './pages/exams/ExamsPlaceholder';
 import {
   DashboardPage,
-  ExamsPage,
   StudyMaterialsPage,
   McqLibraryPage,
   StudyPlansPage,
@@ -56,7 +59,34 @@ export const App: React.FC = () => (
         }
       >
         <Route index element={<DashboardPage />} />
-        <Route path="exams" element={<ExamsPage />} />
+
+        {/* Exams Domain Routes */}
+        <Route path="exams" element={<ExamsList />} />
+        <Route path="exams/new" element={<ExamForm />} />
+        <Route path="exams/:id/edit" element={<ExamForm />} />
+        <Route path="exams/:id" element={<ExamDetail />} />
+        <Route
+          path="exams/stages"
+          element={<ExamsPlaceholder moduleName="Exam Stages" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
+        />
+        <Route
+          path="exams/pattern"
+          element={<ExamsPlaceholder moduleName="Exam Pattern" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
+        />
+        <Route
+          path="exams/syllabus"
+          element={<ExamsPlaceholder moduleName="Exam Syllabus" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
+        />
+        <Route
+          path="exams/syllabus-mapping"
+          element={<ExamsPlaceholder moduleName="Syllabus Mapping" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
+        />
+        <Route
+          path="exams/analytics"
+          element={<ExamsPlaceholder moduleName="Exam Analytics" nextPrompt="Development Prompt 5 or later" />}
+        />
+
+        {/* Other Modules */}
         <Route path="study-materials" element={<StudyMaterialsPage />} />
         <Route path="mcq-library" element={<McqLibraryPage />} />
         <Route path="study-plans" element={<StudyPlansPage />} />
