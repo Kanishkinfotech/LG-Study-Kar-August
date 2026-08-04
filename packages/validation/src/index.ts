@@ -1,107 +1,126 @@
 import { z } from 'zod';
-import { PreparationLanguage } from '@study-karnataka/shared-types';
 
-/**
- * Language Architecture Schemas
- */
-export const PreparationLanguageSchema = z.nativeEnum(PreparationLanguage);
+// Regex Rules
+export const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
+export const OTP_REGEX = /^\d{6}$/;
 
-export const SelectLanguageSchema = z.object({
-  language: PreparationLanguageSchema,
+// Base Schemas
+export const IndianMobileNumberSchema = z
+  .string()
+  .trim()
+  .regex(INDIAN_MOBILE_REGEX, 'Invalid Indian 10-digit mobile number. Must start with 6, 7, 8, or 9');
+
+export const OtpCodeSchema = z
+  .string()
+  .trim()
+  .regex(OTP_REGEX, 'OTP must be a 6-digit numeric code');
+
+export const EmailSchema = z.string().trim().email('Invalid email address format');
+
+export const PasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters long');
+
+export const PreparationLanguageSchema = z.enum(['en', 'kn'], {
+  errorMap: () => ({ message: 'Preparation language must be Kannada (kn) or English (en)' }),
 });
 
-export const StudentOnboardingSchema = z.object({
-  fullName: z.string().min(2, 'Full name must be at least 2 characters'),
-  email: z.string().email('Invalid email address'),
-  phone: z.string().optional(),
-  preparationLanguage: PreparationLanguageSchema,
+export const DateOfBirthSchema = z.preprocess((arg) => {
+  if (typeof arg === 'string' || arg instanceof Date) return new Date(arg);
+  return arg;
+}, z.date({ invalid_type_error: 'Invalid date of birth' }).max(new Date(), 'Date of birth cannot be in the future'));
+
+export const UUIDSchema = z.string().uuid('Invalid UUID identifier');
+
+export const PaginationQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
 });
 
-/**
- * Helper to check if a student can update their preparation language.
- * Frozen rule: The preparation language becomes locked after the study plan begins.
- */
-export function canUpdatePreparationLanguage(isLanguageLocked: boolean): boolean {
-  return !isLanguageLocked;
+// Age Calculation Utilities
+export function calculateAge(dobInput: Date | string): number {
+  const dob = typeof dobInput === 'string' ? new Date(dobInput) : dobInput;
+  const today = new Date();
+
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age--;
+  }
+
+  return age;
+}
+
+export function isMinor(dobInput: Date | string): boolean {
+  return calculateAge(dobInput) < 18;
+}
+
+// Language Lock Helpers
+export function canUpdatePreparationLanguage(isLocked: boolean): boolean {
+  return !isLocked;
 }
 
 export function validateLanguageUpdate(
-  _currentLanguage: PreparationLanguage,
-  _newLanguage: PreparationLanguage,
+  currentLanguage: string,
+  newLanguage: string,
   isLocked: boolean
 ): { allowed: boolean; reason?: string } {
   if (isLocked) {
     return {
       allowed: false,
-      reason: 'Preparation language is locked once your study plan has commenced.',
+      reason: 'Preparation language is locked for active study plan.',
     };
   }
   return { allowed: true };
 }
 
-/**
- * Common Field & Format Validation Schemas
- */
-export const IndianMobileNumberSchema = z
-  .string()
-  .regex(/^[6-9]\d{9}$/, 'Invalid Indian mobile number. Must be 10 digits starting with 6-9.');
-
-export const UUIDSchema = z.string().uuid('Invalid UUID format');
-
-export const EmailSchema = z.string().email('Invalid email format');
-
-export const AccountStatusSchema = z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']);
-export const AccountTypeSchema = z.enum(['STUDENT', 'ADMIN']);
-
-export const PaginationQuerySchema = z.object({
-  page: z
-    .string()
-    .optional()
-    .transform((val) => (val ? parseInt(val, 10) : 1))
-    .pipe(z.number().min(1)),
-  limit: z
-    .string()
-    .optional()
-    .transform((val) => (val ? parseInt(val, 10) : 10))
-    .pipe(z.number().min(1).max(100)),
+// Student Registration & Auth Schemas
+export const RequestOtpSchema = z.object({
+  mobile: IndianMobileNumberSchema,
+  purpose: z.enum(['STUDENT_REGISTRATION', 'STUDENT_LOGIN', 'GUARDIAN_CONSENT']),
 });
 
-export const BasicAccountFieldsSchema = z.object({
-  fullName: z.string().min(2, 'Full name must be at least 2 characters'),
+export const VerifyOtpSchema = z.object({
+  mobile: IndianMobileNumberSchema,
+  otp: OtpCodeSchema,
+  purpose: z.enum(['STUDENT_REGISTRATION', 'STUDENT_LOGIN', 'GUARDIAN_CONSENT']),
+});
+
+export const GuardianDetailsSchema = z.object({
+  guardianName: z.string().trim().min(2, 'Guardian name is required'),
+  guardianRelationship: z.string().trim().min(2, 'Guardian relationship is required (e.g. Father, Mother, Legal Guardian)'),
+  guardianMobile: IndianMobileNumberSchema,
+});
+
+export const StudentRegistrationSchema = z
+  .object({
+    mobile: IndianMobileNumberSchema,
+    fullName: z.string().trim().min(2, 'Full name is required'),
+    dateOfBirth: DateOfBirthSchema,
+    preparationLanguage: PreparationLanguageSchema,
+    email: EmailSchema.optional().or(z.literal('')),
+    guardianDetails: GuardianDetailsSchema.optional(),
+  })
+  .refine(
+    (data) => {
+      const minor = isMinor(data.dateOfBirth);
+      if (minor) {
+        return data.guardianDetails !== undefined && data.guardianDetails !== null;
+      }
+      return true;
+    },
+    {
+      message: 'Guardian details are required for students under 18 years of age',
+      path: ['guardianDetails'],
+    }
+  );
+
+export const AdminLoginSchema = z.object({
   email: EmailSchema,
-  mobile: IndianMobileNumberSchema.optional(),
-  preparationLanguage: PreparationLanguageSchema.default(PreparationLanguage.KANNADA),
+  password: PasswordSchema,
 });
 
-/**
- * Environment Validation Schema
- */
-export const EnvSchema = z.object({
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  PORT: z.string().default('4000').transform((val) => parseInt(val, 10)),
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  APP_NAME: z.string().default('Study Karnataka Platform'),
-  APP_VERSION: z.string().default('1.0.0'),
-  PUBLIC_WEB_URL: z.string().default('http://localhost:3000'),
-  STUDENT_WEB_URL: z.string().default('http://localhost:3002'),
-  ADMIN_WEB_URL: z.string().default('http://localhost:3001'),
-  API_URL: z.string().default('http://localhost:4000'),
-});
-
-/**
- * User & Admin Validation Schemas
- */
-export const UserRegistrationSchema = z.object({
-  email: EmailSchema,
-  mobile: IndianMobileNumberSchema.optional(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  fullName: z.string().min(2),
-  preparationLanguage: PreparationLanguageSchema.default(PreparationLanguage.KANNADA),
-});
-
-export const AdminRegistrationSchema = z.object({
-  email: EmailSchema,
-  password: z.string().min(8),
-  fullName: z.string().min(2),
-  roleIds: z.array(UUIDSchema).min(1, 'At least one role must be assigned'),
+export const UpdatePreparationLanguageSchema = z.object({
+  preparationLanguage: PreparationLanguageSchema,
 });

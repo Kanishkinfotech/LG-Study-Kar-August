@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { ADMIN_MENU_ITEMS } from '../components/AdminLayout';
+import { ALL_ADMIN_MENU_ITEMS, MenuItem } from '../components/AdminLayout';
 
 describe('Admin Shell Routes & Menu Structure', () => {
   it('should contain exactly the 12 frozen sidebar main menus', () => {
-    const menuNames = ADMIN_MENU_ITEMS.map((item) => item.name);
+    const menuNames = ALL_ADMIN_MENU_ITEMS.map((item: MenuItem) => item.name);
 
     expect(menuNames).toEqual([
       'Dashboard',
@@ -22,7 +22,7 @@ describe('Admin Shell Routes & Menu Structure', () => {
   });
 
   it('should have unique paths for all menu routes', () => {
-    const paths = ADMIN_MENU_ITEMS.map((item) => item.path);
+    const paths = ALL_ADMIN_MENU_ITEMS.map((item: MenuItem) => item.path);
     const uniquePaths = new Set(paths);
     expect(uniquePaths.size).toBe(12);
   });

@@ -9,6 +9,31 @@ export enum PreparationLanguage {
   KANNADA = 'kn',
 }
 
+export type OtpPurpose = 'STUDENT_REGISTRATION' | 'STUDENT_LOGIN' | 'GUARDIAN_CONSENT';
+export type SessionPlatform = 'WEB' | 'ANDROID' | 'IOS' | 'ADMIN_WEB';
+export type ConsentStatus = 'NOT_REQUIRED' | 'PENDING' | 'VERIFIED' | 'REJECTED' | 'REVOKED';
+
+export type PermissionKey =
+  | 'dashboard.view'
+  | 'exams.view'
+  | 'study_materials.view'
+  | 'mcq_tests.view'
+  | 'study_plans.view'
+  | 'students.view'
+  | 'current_affairs.view'
+  | 'quick_revision.view'
+  | 'subscriptions_payments.view'
+  | 'team.view'
+  | 'support.view'
+  | 'settings.view'
+  | 'students.sensitive_dob.view'
+  | 'students.sensitive_guardian.view'
+  | 'auth.sessions.view'
+  | 'auth.sessions.revoke'
+  | 'admin.roles.view'
+  | 'admin.roles.manage'
+  | 'audit_logs.view';
+
 export interface StudentLanguagePreference {
   language: PreparationLanguage;
   isLocked: boolean;
@@ -31,7 +56,8 @@ export type AuditLogAction =
   | 'DELETE'
   | 'LOGIN'
   | 'LOGOUT'
-  | 'PERMISSION_CHANGE';
+  | 'PERMISSION_CHANGE'
+  | 'VIEW_SENSITIVE';
 
 export interface Role {
   id: string;
@@ -43,14 +69,40 @@ export interface Role {
 
 export interface Permission {
   id: string;
-  code: string;
+  code: PermissionKey | string;
   name: string;
   description?: string | null;
 }
 
+export interface StudentProfile {
+  id: string;
+  userId: string;
+  dateOfBirth: Date | string;
+  age?: number;
+  isMinor?: boolean;
+  preparationLanguage: PreparationLanguage;
+  preparationLanguageLockedAt?: Date | string | null;
+  profileCompletedAt?: Date | string | null;
+  guardianConsent?: GuardianConsent | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface GuardianConsent {
+  id: string;
+  studentUserId: string;
+  guardianName: string;
+  guardianRelationship: string;
+  guardianMobile: string;
+  consentStatus: ConsentStatus;
+  consentRequestedAt: Date | string;
+  consentVerifiedAt?: Date | string | null;
+  verificationMethod?: string | null;
+}
+
 export interface User {
   id: string;
-  email: string;
+  email?: string | null;
   mobile?: string | null;
   fullName: string;
   accountType: AccountType;
@@ -58,6 +110,10 @@ export interface User {
   preparationLanguage: PreparationLanguage;
   isLanguageLocked: boolean;
   isActive: boolean;
+  emailVerifiedAt?: Date | string | null;
+  mobileVerifiedAt?: Date | string | null;
+  lastLoginAt?: Date | string | null;
+  studentProfile?: StudentProfile | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -69,8 +125,23 @@ export interface AdminUser {
   accountStatus: AccountStatus;
   isActive: boolean;
   roles: Role[];
+  permissions?: PermissionKey[];
+  lastLoginAt?: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
+}
+
+export interface UserSession {
+  id: string;
+  userId: string;
+  deviceId?: string | null;
+  deviceName?: string | null;
+  platform: SessionPlatform;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  expiresAt: Date | string;
+  lastUsedAt: Date | string;
+  createdAt: Date | string;
 }
 
 export interface AdminAuditLog {
@@ -86,6 +157,21 @@ export interface AdminAuditLog {
   ipAddress?: string | null;
   userAgent?: string | null;
   createdAt: Date | string;
+}
+
+export interface TokenPayload {
+  userId: string;
+  accountType: AccountType;
+  roles?: string[];
+  permissions?: PermissionKey[];
+  sessionId: string;
+}
+
+export interface UserAuthResponse {
+  user: User | AdminUser;
+  accessToken: string;
+  refreshToken?: string;
+  expiresIn: number;
 }
 
 export interface PaginationMeta {

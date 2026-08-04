@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -21,32 +21,57 @@ import {
   HelpCircle as HelpIcon,
 } from 'lucide-react';
 import { SearchInput, DropdownMenu } from '@study-karnataka/ui';
+import { PermissionKey } from '@study-karnataka/shared-types';
 import './AdminLayout.css';
 
 export interface MenuItem {
   name: string;
   path: string;
   icon: React.ComponentType<{ className?: string }>;
+  permission?: PermissionKey;
 }
 
-export const ADMIN_MENU_ITEMS: MenuItem[] = [
-  { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'Exams', path: '/exams', icon: GraduationCap },
-  { name: 'Study Materials', path: '/study-materials', icon: BookOpen },
-  { name: 'MCQ Library & Tests', path: '/mcq-library', icon: HelpCircle },
-  { name: 'Study Plans', path: '/study-plans', icon: CalendarCheck },
-  { name: 'Students', path: '/students', icon: Users },
-  { name: 'Current Affairs', path: '/current-affairs', icon: Newspaper },
-  { name: 'Quick Revision', path: '/quick-revision', icon: Zap },
-  { name: 'Subscriptions & Payments', path: '/subscriptions', icon: CreditCard },
-  { name: 'Team', path: '/team', icon: UserCheck },
-  { name: 'Support', path: '/support', icon: LifeBuoy },
-  { name: 'Settings', path: '/settings', icon: Settings },
+export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
+  { name: 'Dashboard', path: '/', icon: LayoutDashboard, permission: 'dashboard.view' },
+  { name: 'Exams', path: '/exams', icon: GraduationCap, permission: 'exams.view' },
+  { name: 'Study Materials', path: '/study-materials', icon: BookOpen, permission: 'study_materials.view' },
+  { name: 'MCQ Library & Tests', path: '/mcq-library', icon: HelpCircle, permission: 'mcq_tests.view' },
+  { name: 'Study Plans', path: '/study-plans', icon: CalendarCheck, permission: 'study_plans.view' },
+  { name: 'Students', path: '/students', icon: Users, permission: 'students.view' },
+  { name: 'Current Affairs', path: '/current-affairs', icon: Newspaper, permission: 'current_affairs.view' },
+  { name: 'Quick Revision', path: '/quick-revision', icon: Zap, permission: 'quick_revision.view' },
+  { name: 'Subscriptions & Payments', path: '/subscriptions', icon: CreditCard, permission: 'subscriptions_payments.view' },
+  { name: 'Team', path: '/team', icon: UserCheck, permission: 'team.view' },
+  { name: 'Support', path: '/support', icon: LifeBuoy, permission: 'support.view' },
+  { name: 'Settings', path: '/settings', icon: Settings, permission: 'settings.view' },
 ];
+
+export const ADMIN_MENU_ITEMS = ALL_ADMIN_MENU_ITEMS;
 
 export const AdminLayout: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const navigate = useNavigate();
+
+  // Load user from localStorage
+  const storedUserRaw = localStorage.getItem('admin_user');
+  const user = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+  const userPermissions: PermissionKey[] = user?.permissions || [];
+  const userRoles: string[] = user?.roles || ['Super Admin'];
+
+  const isSuperAdmin = userRoles.includes('Super Admin');
+
+  // Filter sidebar items by user permissions
+  const visibleMenuItems = ALL_ADMIN_MENU_ITEMS.filter((item) => {
+    if (isSuperAdmin) return true;
+    return item.permission ? userPermissions.includes(item.permission) : true;
+  });
+
+  const handleLogout = () => {
+    localStorage.removeItem('admin_token');
+    localStorage.removeItem('admin_user');
+    navigate('/login');
+  };
 
   return (
     <div className="admin-layout">
@@ -81,7 +106,7 @@ export const AdminLayout: React.FC = () => {
         </div>
 
         <nav className="sidebar-nav">
-          {ADMIN_MENU_ITEMS.map((item) => {
+          {visibleMenuItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -117,32 +142,31 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           <div className="topbar-right">
-            {/* Help Button Placeholder */}
             <button className="header-action-btn" title="Help & Support">
               <HelpIcon size={18} />
             </button>
 
-            {/* Notifications Bell Placeholder */}
             <button className="header-action-btn" title="Notifications">
               <Bell size={18} />
               <span className="notification-badge" />
             </button>
 
-            {/* Admin Profile Dropdown Menu */}
             <DropdownMenu
               trigger={
                 <div className="user-profile">
-                  <div className="user-avatar">SA</div>
+                  <div className="user-avatar">
+                    {user?.fullName ? user.fullName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() : 'SA'}
+                  </div>
                   <div className="user-info">
-                    <span className="user-name">Super Admin</span>
-                    <span className="user-role">Administrator</span>
+                    <span className="user-name">{user?.fullName || 'Super Admin'}</span>
+                    <span className="user-role">{userRoles[0] || 'Administrator'}</span>
                   </div>
                 </div>
               }
               items={[
-                { label: 'Profile Settings', onClick: () => {} },
-                { label: 'System Logs', onClick: () => {} },
-                { label: 'Logout', onClick: () => {}, danger: true },
+                { label: `Logged in as: ${user?.email || 'admin@studykarnataka.gov.in'}`, onClick: () => {} },
+                { label: 'Role & Permissions', onClick: () => {} },
+                { label: 'Sign Out', onClick: handleLogout, danger: true },
               ]}
             />
           </div>

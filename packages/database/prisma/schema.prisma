@@ -23,37 +23,150 @@ enum AccountType {
   ADMIN
 }
 
+enum OtpPurpose {
+  STUDENT_REGISTRATION
+  STUDENT_LOGIN
+  GUARDIAN_CONSENT
+}
+
+enum SessionPlatform {
+  WEB
+  ANDROID
+  IOS
+  ADMIN_WEB
+}
+
+enum ConsentStatus {
+  NOT_REQUIRED
+  PENDING
+  VERIFIED
+  REJECTED
+  REVOKED
+}
+
 model User {
   id                  String              @id @default(uuid())
-  email               String              @unique
-  mobile              String?
+  email               String?             @unique
+  mobile              String?             @unique
   fullName            String
-  passwordHash        String
+  passwordHash        String?
   accountType         AccountType         @default(STUDENT)
   accountStatus       AccountStatus       @default(ACTIVE)
   preparationLanguage PreparationLanguage @default(kn)
   isLanguageLocked    Boolean             @default(false)
   isActive            Boolean             @default(true)
+  emailVerifiedAt     DateTime?
+  mobileVerifiedAt    DateTime?
+  lastLoginAt         DateTime?
+  failedLoginCount    Int                 @default(0)
+  lockedUntil         DateTime?
+  passwordChangedAt   DateTime?
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
-  userRoles UserRole[]
+  userRoles        UserRole[]
+  studentProfile   StudentProfile?
+  sessions         UserSession[]
+  guardianConsents GuardianConsent[]
 
   @@map("users")
 }
 
+model StudentProfile {
+  id                          String              @id @default(uuid())
+  userId                      String              @unique
+  dateOfBirth                 DateTime
+  preparationLanguage         PreparationLanguage @default(kn)
+  preparationLanguageLockedAt DateTime?
+  profileCompletedAt          DateTime?
+  createdAt                   DateTime            @default(now())
+  updatedAt                   DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_profiles")
+}
+
+model OTPChallenge {
+  id                String     @id @default(uuid())
+  mobile            String
+  purpose           OtpPurpose
+  hashedCode        String
+  expiresAt         DateTime
+  maximumAttempts   Int        @default(3)
+  attemptsUsed      Int        @default(0)
+  resendAvailableAt DateTime
+  consumedAt        DateTime?
+  requestIp         String?
+  userAgent         String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([mobile, purpose])
+  @@map("otp_challenges")
+}
+
+model UserSession {
+  id               String          @id @default(uuid())
+  userId           String?
+  adminUserId      String?
+  refreshTokenHash String
+  deviceId         String?
+  deviceName       String?
+  platform         SessionPlatform @default(WEB)
+  ipAddress        String?
+  userAgent        String?
+  expiresAt        DateTime
+  lastUsedAt       DateTime        @default(now())
+  revokedAt        DateTime?
+  revokeReason     String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  adminUser AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([adminUserId])
+  @@map("user_sessions")
+}
+
+model GuardianConsent {
+  id                   String        @id @default(uuid())
+  studentUserId        String
+  guardianName         String
+  guardianRelationship String
+  guardianMobile       String
+  consentStatus        ConsentStatus @default(PENDING)
+  consentRequestedAt   DateTime      @default(now())
+  consentVerifiedAt    DateTime?
+  verificationMethod   String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  studentUser User @relation(fields: [studentUserId], references: [id], onDelete: Cascade)
+
+  @@index([studentUserId])
+  @@map("guardian_consents")
+}
+
 model AdminUser {
-  id            String        @id @default(uuid())
-  email         String        @unique
-  fullName      String
-  passwordHash  String
-  accountStatus AccountStatus @default(ACTIVE)
-  isActive      Boolean       @default(true)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id                String        @id @default(uuid())
+  email             String        @unique
+  fullName          String
+  passwordHash      String
+  accountStatus     AccountStatus @default(ACTIVE)
+  isActive          Boolean       @default(true)
+  failedLoginCount  Int           @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  passwordChangedAt DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   adminRoles AdminRole[]
   auditLogs  AdminAuditLog[]
+  sessions   UserSession[]
 
   @@map("admin_users")
 }

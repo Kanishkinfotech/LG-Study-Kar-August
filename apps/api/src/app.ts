@@ -1,8 +1,13 @@
 import express, { Express, Request, Response } from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import path from 'path';
 import healthRoutes from './routes/health.routes';
+import authStudentRoutes from './routes/auth.student.routes';
+import authAdminRoutes from './routes/auth.admin.routes';
+import authSessionRoutes from './routes/auth.session.routes';
+import studentRoutes from './routes/student.routes';
 import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
 import { sendError } from './utils/response';
@@ -13,12 +18,25 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 export const app: Express = express();
 
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '2mb' }));
+app.use(cookieParser());
 app.use(requestLogger);
 
 // Health Routes
 app.use(healthRoutes);
+
+// API v1 Routes
+app.use('/api/v1', authStudentRoutes);
+app.use('/api/v1', authAdminRoutes);
+app.use('/api/v1', authSessionRoutes);
+app.use('/api/v1', studentRoutes);
+
+// Also mount without prefix for fallback convenience
+app.use(authStudentRoutes);
+app.use(authAdminRoutes);
+app.use(authSessionRoutes);
+app.use(studentRoutes);
 
 // 404 Not Found Handler
 app.use((req: Request, res: Response) => {

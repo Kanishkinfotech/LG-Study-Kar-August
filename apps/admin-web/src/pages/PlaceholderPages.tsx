@@ -7,6 +7,7 @@ import {
   Skeleton,
   Breadcrumb,
   Badge,
+  EmptyState,
 } from '@study-karnataka/ui';
 
 interface RoutePlaceholderProps {
@@ -204,4 +205,10 @@ export const SettingsPage: React.FC = () => (
     description="System configuration, security settings, and integration keys."
     routePath="/settings"
   />
+);
+
+export const NotFoundPage: React.FC = () => (
+  <div style={{ maxWidth: '500px', margin: '80px auto', textAlign: 'center' }}>
+    <EmptyState title="404 — Page Not Found" description="The requested administration page does not exist." />
+  </div>
 );
