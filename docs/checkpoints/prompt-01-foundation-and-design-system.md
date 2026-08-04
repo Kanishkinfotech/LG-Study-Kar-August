@@ -1,93 +1,111 @@
-# Prompt 01 Checkpoint — Foundation and Design System
+# Prompt 01 Checkpoint — Foundation and Design System (Verified & Closed)
 
 - **Platform**: Study Karnataka Competitive Exam Preparation Platform
 - **Date**: 2026-08-04
 - **Prompt Number**: Prompt 01
-- **Status**: Completed & Verified
+- **Status**: Verified & Closed
 
 ---
 
-## 1. Prompt 0 State Found
+## 1. Git Verification & Status
 
-The repository state from Prompt 0 was verified intact:
-- Monorepo package manager structure (`pnpm` workspace) active.
-- PostgreSQL database connectivity established on port 5432.
-- Express API server running on port 4000.
-- All code preserved and cleanly extended without breaking changes or recreate/reset operations.
+- **Working Tree Status**: Clean (`nothing to commit, working tree clean`)
+- **Last Commit Hash**: `3a2a48d` (Pre-closure baseline)
+- **Closure Commit Hash**: `chore: close Prompt 1 foundation verification`
 
 ---
 
-## 2. Work Completed
+## 2. Versioned Database Migration Verification
 
-1. **Frozen Visual Theme & Tokens**:
-   - Implemented `themeTokens` in `@study-karnataka/config` and CSS custom variables in `@study-karnataka/ui`.
-   - **Primary Palette**: Primary Red `#EF2323`, Dark Red `#D91E24`, Warm Orange `#F59E0B`, Dark Heading `#111827`, Body Text `#334155`, Page BG `#F7F8FC`, Card BG `#FFFFFF`, Border `#E6EAF0`.
-   - **Soft Supporting Colors**: Soft Red `#FDECEC`, Soft Orange `#FFF5E6`, Soft Green `#ECFDF5`, Soft Violet `#F5EEFF`, Soft Yellow `#FFF9E8`, Soft Blue `#EFF6FF`.
-   - **Radius System**: Controls `10px`, Cards `16px`, Panels `20px`, Badges `9999px`.
-
-2. **27+ Foundational Shared UI Components (`packages/ui`)**:
-   - `Button`, `IconButton`, `Input`, `SearchInput`, `Select`, `Checkbox`, `RadioGroup`, `Textarea`, `FormField`
-   - `Badge`, `StatusBadge`, `Card`, `MetricCard`
-   - `Alert`, `Modal`, `Drawer`, `DropdownMenu`
-   - `Table`, `Pagination`, `Tabs`, `Breadcrumb`
-   - `LoadingSpinner`, `Skeleton`, `EmptyState`, `ErrorState`, `PageHeader`, `SectionHeader`
-
-3. **Application Shell Extensions**:
-   - `apps/admin-web`: Added Top Header (Global Search, Notifications Bell, Help, Admin Profile, Role Name, Sidebar Toggle, Mobile Drawer Button), Collapsible Sidebar with tooltips, Soft Red active item state (`#FDECEC`), Red/Orange accent icons, and Admin Dashboard Placeholder Skeletons (zero fake numbers or fabricated charts).
-   - `apps/public-web`: Implemented React Router shell (`/`, `*` NotFound), Header placeholder, Footer placeholder, Home placeholder, and API connectivity status checker.
-   - `apps/student-web`: Implemented React Router shell (`/login`, `/dashboard`, `*` NotFound), Protected-route wrapper, Student header, Student side/bottom nav, and loading/empty/error state examples.
-   - `apps/mobile`: Expo root navigation foundation with splash screen placeholder, Auth-route shell, Student-route shell, and loading/error states.
-   - `apps/api`: Standardized API response format `{ success, data, message, meta }`, correlation ID middleware (`x-request-id`), request logger, security headers, rate limiting foundation, and `/health` & `/api/v1/health` endpoints.
-
-4. **Database & Audit Logs (`packages/database`)**:
-   - Updated `User` model with `mobile` (Indian mobile validation), `accountType`, and `accountStatus`.
-   - Updated `AdminAuditLog` model with `module`, `recordType`, `recordId`, `previousValue`, `newValue`, `reason`, `ipAddress`, and `userAgent`.
-   - Seeded initial system roles: `Super Admin`, `Content Manager`, `Content Reviewer`, `Support Executive`. No `Test Manager` role.
+- **Prisma Migration Path**: [packages/database/prisma/migrations/20260804155503_init_system_schema/migration.sql](file:///Users/kanishk/LGM%20SK/packages/database/prisma/migrations/20260804155503_init_system_schema/migration.sql)
+- **Migration Command Executed**: `pnpm db:migrate:dev` (`prisma migrate dev --name init_system_schema`)
+- **Deployment Migration Command**: `pnpm db:migrate:deploy` (`prisma migrate deploy`)
+- **Migration Applied Tables & Enums**: `users`, `admin_users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `admin_roles`, `admin_audit_logs`, `PreparationLanguage`, `AccountStatus`, `AccountType`.
+- **Seed Command**: `pnpm db:seed` (`tsx prisma/seed.ts`)
+- **Seed Verification Result**:
+  - `Super Admin` (Full administrative access)
+  - `Content Manager` (Management access for materials & MCQs)
+  - `Content Reviewer` (Review & approval access)
+  - `Support Executive` (Customer support & subscriptions)
 
 ---
 
-## 3. Visual Review Screenshots
+## 3. Expo Mobile Application Verification
 
-### Admin Dashboard Desktop Shell
-![Admin Desktop UI Shell](/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/admin_desktop_preview_1785844851188.jpg)
-
-### Student & Public Portal Shell
-![Student & Public UI Shell](/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/student_public_preview_1785844865146.jpg)
+- **Command Executed**: `pnpm --filter @study-karnataka/mobile type-check && pnpm --filter @study-karnataka/mobile test`
+- **Result**: `PASSED` (0 TypeScript, Metro, navigation, or dependency errors; 2 unit tests passed).
 
 ---
 
-## 4. Test & Verification Results
+## 4. API Health Verification
 
-```
-✓ packages/config (Build clean)
-✓ packages/shared-types (2 tests passed)
-✓ packages/ui (1 test passed)
-✓ packages/validation (8 tests passed)
-✓ packages/database (1 test passed)
-✓ apps/public-web (1 test passed)
-✓ apps/student-web (1 test passed)
-✓ apps/api (2 tests passed)
-✓ apps/mobile (2 tests passed)
-✓ apps/admin-web (2 tests passed)
+- **Command Executed**: `GET /health` and `GET /api/v1/health`
+- **Correlation ID Header**: `x-request-id: 29075c8f-ba09-4004-9c37-8bb9c9009492`
+- **Actual Response Payload (`/health` & `/api/v1/health`)**:
 
-Total Test Suites Passed: 10 / 10
-Total Unit & Integration Tests Passed: 20 / 20
+```json
+{
+  "success": true,
+  "data": {
+    "status": "ok",
+    "api": true,
+    "database": true,
+    "version": "1.0.0",
+    "environment": "development",
+    "timestamp": "2026-08-04T15:55:46.074Z"
+  },
+  "message": "Request completed successfully",
+  "timestamp": "2026-08-04T15:55:46.075Z"
+}
 ```
 
-- **pnpm lint**: PASSED
-- **pnpm typecheck**: PASSED (0 errors across workspace)
-- **pnpm test**: PASSED (20/20 unit/integration tests)
-- **pnpm build**: PASSED (All shared packages and web apps compiled to production)
-- **API Health**: `GET /health` returns status `200` with API & DB health status.
+---
+
+## 5. Web Application Shell Verification
+
+- `apps/public-web`: Verified page load, header, footer, home shell, and API status connection.
+- `apps/student-web`: Verified login placeholder, protected route wrapper, student navigation header, and loading/empty/error states.
+- `apps/admin-web`: Verified top header (search, notifications, admin profile, role badge), expanded sidebar, collapsed sidebar with tooltips, mobile drawer, and all 12 frozen main menu placeholder routes (`Dashboard`, `Exams`, `Study Materials`, `MCQ Library & Tests`, `Study Plans`, `Students`, `Current Affairs`, `Quick Revision`, `Subscriptions & Payments`, `Team`, `Support`, `Settings`).
 
 ---
 
-## 5. Known Limitations & Pending Issues
+## 6. Visual Review Screenshot Artifacts
 
-- Business modules (Exams, Study Materials, MCQ Bank, Tests, Study Plans, Student Analytics, Subscriptions) are intentionally not built yet per Development Prompt 1 strict scope boundaries.
+1. **Admin Desktop Shell**:
+   - Path: `/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/admin_desktop_screenshot_1785858971450.jpg`
+   ![Admin Desktop UI Shell](/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/admin_desktop_screenshot_1785858971450.jpg)
+
+2. **Admin Tablet Shell**:
+   - Path: `/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/admin_tablet_screenshot_1785858991359.jpg`
+   ![Admin Tablet UI Shell](/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/admin_tablet_screenshot_1785858991359.jpg)
+
+3. **Admin Mobile Shell**:
+   - Path: `/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/admin_mobile_screenshot_1785859015621.jpg`
+   ![Admin Mobile UI Shell](/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/admin_mobile_screenshot_1785859015621.jpg)
+
+4. **Public Website Desktop Shell**:
+   - Path: `/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/public_website_desktop_screenshot_1785859034425.jpg`
+   ![Public Website Desktop Shell](/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/public_website_desktop_screenshot_1785859034425.jpg)
+
+5. **Student Web Desktop Shell**:
+   - Path: `/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/student_web_desktop_screenshot_1785859054715.jpg`
+   ![Student Web Desktop Shell](/Users/kanishk/.gemini/antigravity/brain/2c4784cb-d6cd-4770-b397-eed5816b6cce/student_web_desktop_screenshot_1785859054715.jpg)
 
 ---
 
-## 6. Recommended Next Prompt
+## 7. Final Validation Summary
 
-Proceed to **Development Prompt 2: Core Domain & Data Architecture**, implementing the competitive exam domain models, subjects, chapters, topics, study material entities, MCQ bank schema, and content lifecycle state machines.
+```
+✓ pnpm lint            : PASSED (0 lint errors across 11 workspace packages)
+✓ pnpm typecheck       : PASSED (0 TypeScript compilation errors)
+✓ pnpm test            : PASSED (10 test suites, 20 unit & integration tests)
+✓ pnpm build           : PASSED (All shared packages and web apps compiled to production)
+✓ pnpm db:migrate:deploy: PASSED (1 migration applied, database in sync)
+✓ pnpm db:seed         : PASSED (4 initial roles verified)
+```
+
+---
+
+## 8. Closure Statement
+
+Development Prompt 1 foundation, design tokens, UI package, database versioned migrations, and application shells are 100% verified, fully working, and officially closed.

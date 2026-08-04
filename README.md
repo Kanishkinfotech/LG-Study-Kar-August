@@ -31,7 +31,7 @@ The repository is structured as a `pnpm` workspace containing 5 applications and
 │
 ├── packages/
 │   ├── config/        # Design Tokens, TSConfig & Tooling Configs
-│   ├── database/      # PostgreSQL Schema, Prisma ORM, Migrations & Seeds
+│   ├── database/      # PostgreSQL Schema, Prisma ORM, Versioned Migrations & Seeds
 │   ├── shared-types/  # Core TypeScript Types, Enums & Interfaces
 │   ├── ui/            # 27+ Reusable Shared React UI Components
 │   └── validation/    # Zod Schemas, Indian Mobile Regex & Language Rules
@@ -61,10 +61,18 @@ cp .env.example .env
 pnpm install
 ```
 
-### 3. Database Migration & Seeding
+### 3. Database Versioned Migration & Seeding
+
+Normal local development and production deployments use versioned Prisma migrations:
 
 ```bash
-pnpm db:push
+# Run local development migration
+pnpm db:migrate:dev
+
+# Deploy pending migrations in staging/production
+pnpm db:migrate:deploy
+
+# Seed initial system roles
 pnpm db:seed
 ```
 
