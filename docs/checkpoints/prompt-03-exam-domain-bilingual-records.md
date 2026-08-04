@@ -7,6 +7,9 @@ Development Prompt 3 successfully implements the foundational **Exam Domain Arch
 
 ## 1. Domain Architecture & Schema
 
+### Migration Details
+- **Exact Migration Path**: `packages/database/prisma/migrations/20260804180000_exam_domain_and_bilingual_records/migration.sql`
+
 ### Database Models (`packages/database/prisma/schema.prisma`)
 - **`ExamAuthority`**: Represents government examination bodies (e.g. KPSC, KEA). Fields: `id`, `code` (Unique), `nameEn`, `nameKn`, `officialWebsiteUrl`, `createdAt`, `updatedAt`.
 - **`ExamProgramme`**: Represents specific competitive examination streams (e.g. KAS, FDA, SDA). Fields: `id`, `authorityId`, `code` (Unique), `nameEn`, `nameKn`, `descriptionEn`, `descriptionKn`, `createdAt`, `updatedAt`.
@@ -44,17 +47,25 @@ graph TD
     DRAFT -->|Archive| ARCHIVED
 ```
 
-### Visibility Rules
-- `DRAFT` and `REVIEW_PENDING` must remain `PRIVATE`.
-- Only `PUBLISHED` records can be `PUBLIC` or `UNLISTED`.
-- `PUBLIC` records appear in public listing APIs (`GET /api/v1/exams`).
-- `UNLISTED` records are hidden from public lists but accessible via direct canonical slug (`GET /api/v1/exams/:slug`).
-- `PRIVATE` and `ARCHIVED` records return 404 on public APIs.
+### Visibility Rules & Public API Tests
+- `DRAFT` records are hidden from public list and slug endpoints.
+- `PRIVATE` records are hidden from public list and slug endpoints.
+- `PUBLIC` published records appear in public list (`GET /api/v1/exams`) and slug detail APIs (`GET /api/v1/exams/:slug`).
+- `UNLISTED` published records do not appear in public lists, but are accessible by exact canonical slug.
+- `ARCHIVED` records are hidden from public list and slug endpoints.
+- English requests (`language=en`) return English content only.
+- Kannada requests (`language=kn`) return Kannada content only.
 
 ---
 
-## 4. RBAC Permissions Matrix
+## 4. Permission Counts & RBAC Permissions Matrix
 
+### System Permission Counts
+- **Pre-existing Exam Permissions**: 1 (`exams.view`)
+- **New Exam Permissions Added in Prompt 3**: 10 (`exams.create`, `exams.update`, `exams.submit_review`, `exams.review`, `exams.approve`, `exams.publish`, `exams.close`, `exams.archive`, `exams.authorities.manage`, `exams.programmes.manage`)
+- **Total Exam Domain Permissions**: **11 Permissions**
+
+### Role Permission Matrix
 | Permission Key | Super Admin | Content Manager | Content Reviewer | Support Executive |
 | :--- | :---: | :---: | :---: | :---: |
 | `exams.view` | ✅ | ✅ | ✅ | ❌ |
@@ -72,6 +83,8 @@ graph TD
 ---
 
 ## 5. Visual Screenshot Evidence Index
+
+All 13 required screenshot evidence files exist under `docs/checkpoints/screenshots/prompt-03/`:
 
 | Screenshot File | Description |
 | :--- | :--- |
@@ -91,7 +104,7 @@ graph TD
 
 ---
 
-## 6. Verification Suite Results
+## 6. Verification Suite & Database Seeding Rules
 
 - **`pnpm lint`**: Clean (Exit code 0 across 10 workspace projects).
 - **`pnpm typecheck`**: Clean (Exit code 0 across all 10 workspace projects).
@@ -99,4 +112,5 @@ graph TD
 - **`pnpm build`**: Successful monorepo build (Exit code 0).
 - **`pnpm db:migrate:deploy`**: `20260804180000_exam_domain_and_bilingual_records` applied cleanly.
 - **`pnpm db:seed`**: 29 granular permissions & role mappings seeded idempotently.
+- **Fake Data Verification**: ZERO fake production `ExamAuthority` or `ExamCycle` records were seeded in `seed.ts`.
 - **Mobile (`apps/mobile`)**: Type-check and tests passed cleanly.
