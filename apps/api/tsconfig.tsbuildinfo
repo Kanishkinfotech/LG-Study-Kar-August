@@ -1,1 +1,1 @@
-{"root":["./src/app.ts","./src/index.ts","./src/__tests__/health.test.ts","./src/middleware/errorhandler.ts","./src/routes/health.routes.ts","./src/utils/response.ts"],"version":"5.9.3"}
+{"root":["./src/app.ts","./src/index.ts","./src/__tests__/health.test.ts","./src/middleware/errorhandler.ts","./src/middleware/requestlogger.ts","./src/routes/health.routes.ts","./src/utils/response.ts"],"version":"5.9.3"}

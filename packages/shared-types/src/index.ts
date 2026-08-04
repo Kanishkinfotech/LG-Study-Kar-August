@@ -22,6 +22,17 @@ export enum SystemRole {
   SUPPORT_EXECUTIVE = 'Support Executive',
 }
 
+export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+export type AccountType = 'STUDENT' | 'ADMIN';
+
+export type AuditLogAction =
+  | 'CREATE'
+  | 'UPDATE'
+  | 'DELETE'
+  | 'LOGIN'
+  | 'LOGOUT'
+  | 'PERMISSION_CHANGE';
+
 export interface Role {
   id: string;
   name: SystemRole | string;
@@ -40,8 +51,10 @@ export interface Permission {
 export interface User {
   id: string;
   email: string;
-  phone?: string | null;
+  mobile?: string | null;
   fullName: string;
+  accountType: AccountType;
+  accountStatus: AccountStatus;
   preparationLanguage: PreparationLanguage;
   isLanguageLocked: boolean;
   isActive: boolean;
@@ -53,6 +66,7 @@ export interface AdminUser {
   id: string;
   email: string;
   fullName: string;
+  accountStatus: AccountStatus;
   isActive: boolean;
   roles: Role[];
   createdAt: Date | string;
@@ -62,23 +76,35 @@ export interface AdminUser {
 export interface AdminAuditLog {
   id: string;
   adminUserId: string;
-  action: string;
-  entity: string;
-  entityId?: string | null;
-  details?: Record<string, unknown> | null;
+  action: AuditLogAction | string;
+  module: string;
+  recordType?: string | null;
+  recordId?: string | null;
+  previousValue?: Record<string, unknown> | null;
+  newValue?: Record<string, unknown> | null;
+  reason?: string | null;
   ipAddress?: string | null;
+  userAgent?: string | null;
   createdAt: Date | string;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 }
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
+  message?: string;
   error?: {
     code: string;
     message: string;
     details?: unknown;
   };
-  meta?: Record<string, unknown>;
+  meta?: PaginationMeta | Record<string, unknown>;
   timestamp: string;
 }
 

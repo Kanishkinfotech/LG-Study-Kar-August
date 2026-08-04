@@ -15,7 +15,8 @@
     "@study-karnataka/shared-types": "workspace:*",
     "@study-karnataka/ui": "workspace:*",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.1.5"
   },
   "devDependencies": {
     "@study-karnataka/config": "workspace:*",

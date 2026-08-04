@@ -12,12 +12,25 @@ enum PreparationLanguage {
   kn
 }
 
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum AccountType {
+  STUDENT
+  ADMIN
+}
+
 model User {
   id                  String              @id @default(uuid())
   email               String              @unique
-  phone               String?
+  mobile              String?
   fullName            String
   passwordHash        String
+  accountType         AccountType         @default(STUDENT)
+  accountStatus       AccountStatus       @default(ACTIVE)
   preparationLanguage PreparationLanguage @default(kn)
   isLanguageLocked    Boolean             @default(false)
   isActive            Boolean             @default(true)
@@ -30,13 +43,14 @@ model User {
 }
 
 model AdminUser {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  fullName     String
-  passwordHash String
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String        @id @default(uuid())
+  email         String        @unique
+  fullName      String
+  passwordHash  String
+  accountStatus AccountStatus @default(ACTIVE)
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   adminRoles AdminRole[]
   auditLogs  AdminAuditLog[]
@@ -108,14 +122,18 @@ model AdminRole {
 }
 
 model AdminAuditLog {
-  id          String   @id @default(uuid())
-  adminUserId String
-  action      String
-  entity      String
-  entityId    String?
-  details     Json?
-  ipAddress   String?
-  createdAt   DateTime @default(now())
+  id            String   @id @default(uuid())
+  adminUserId   String
+  action        String
+  module        String
+  recordType    String?
+  recordId      String?
+  previousValue Json?
+  newValue      Json?
+  reason        String?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
 
   adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
 

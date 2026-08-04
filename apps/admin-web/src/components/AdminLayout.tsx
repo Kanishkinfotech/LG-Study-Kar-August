@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -17,7 +17,10 @@ import {
   ChevronRight,
   Menu,
   X,
+  Bell,
+  HelpCircle as HelpIcon,
 } from 'lucide-react';
+import { SearchInput, DropdownMenu } from '@study-karnataka/ui';
 import './AdminLayout.css';
 
 export interface MenuItem {
@@ -44,17 +47,10 @@ export const ADMIN_MENU_ITEMS: MenuItem[] = [
 export const AdminLayout: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const location = useLocation();
-
-  const activeItem = ADMIN_MENU_ITEMS.find((item) =>
-    item.path === '/'
-      ? location.pathname === '/'
-      : location.pathname.startsWith(item.path)
-  ) || ADMIN_MENU_ITEMS[0];
 
   return (
     <div className="admin-layout">
-      {/* Mobile Backdrop */}
+      {/* Mobile Drawer Backdrop */}
       {isMobileOpen && (
         <div
           className="sidebar-backdrop"
@@ -68,10 +64,13 @@ export const AdminLayout: React.FC = () => {
         className={`admin-sidebar ${isCollapsed ? 'collapsed' : ''} ${
           isMobileOpen ? 'mobile-open' : ''
         }`}
-        aria-label="Admin Navigation"
+        aria-label="Admin Navigation Shell"
       >
         <div className="sidebar-header">
-          <span className="brand-title">Study Karnataka Admin</span>
+          <div className="brand-title">
+            <span className="brand-badge">SK</span>
+            <span className="brand-name">Study Karnataka</span>
+          </div>
           <button
             className="toggle-btn"
             onClick={() => setIsCollapsed(!isCollapsed)}
@@ -88,11 +87,9 @@ export const AdminLayout: React.FC = () => {
               <NavLink
                 key={item.path}
                 to={item.path}
-                className={({ isActive }) =>
-                  `nav-item ${isActive ? 'active' : ''}`
-                }
+                data-tooltip={item.name}
+                className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => setIsMobileOpen(false)}
-                title={item.name}
               >
                 <Icon className="nav-icon" />
                 <span className="nav-text">{item.name}</span>
@@ -104,7 +101,7 @@ export const AdminLayout: React.FC = () => {
 
       {/* Main Container */}
       <div className={`admin-main ${isCollapsed ? 'sidebar-collapsed' : ''}`}>
-        {/* Topbar */}
+        {/* Topbar Header */}
         <header className="admin-topbar">
           <div className="topbar-left">
             <button
@@ -114,17 +111,44 @@ export const AdminLayout: React.FC = () => {
             >
               {isMobileOpen ? <X /> : <Menu />}
             </button>
-            <h1 className="topbar-title">{activeItem.name}</h1>
-          </div>
-          <div className="topbar-right">
-            <div className="user-profile">
-              <div className="user-avatar">SA</div>
-              <span>Super Admin</span>
+            <div className="search-placeholder">
+              <SearchInput placeholder="Search students, exams, materials..." />
             </div>
+          </div>
+
+          <div className="topbar-right">
+            {/* Help Button Placeholder */}
+            <button className="header-action-btn" title="Help & Support">
+              <HelpIcon size={18} />
+            </button>
+
+            {/* Notifications Bell Placeholder */}
+            <button className="header-action-btn" title="Notifications">
+              <Bell size={18} />
+              <span className="notification-badge" />
+            </button>
+
+            {/* Admin Profile Dropdown Menu */}
+            <DropdownMenu
+              trigger={
+                <div className="user-profile">
+                  <div className="user-avatar">SA</div>
+                  <div className="user-info">
+                    <span className="user-name">Super Admin</span>
+                    <span className="user-role">Administrator</span>
+                  </div>
+                </div>
+              }
+              items={[
+                { label: 'Profile Settings', onClick: () => {} },
+                { label: 'System Logs', onClick: () => {} },
+                { label: 'Logout', onClick: () => {}, danger: true },
+              ]}
+            />
           </div>
         </header>
 
-        {/* Content Outlet */}
+        {/* Page Content Outlet */}
         <main className="admin-content">
           <Outlet />
         </main>

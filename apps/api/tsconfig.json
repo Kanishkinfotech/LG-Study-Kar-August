@@ -1,6 +1,10 @@
 {
-  "extends": "@study-karnataka/config/tsconfig.node.json",
+  "extends": "../../packages/config/tsconfig.node.json",
   "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
     "rootDir": "src",
     "outDir": "dist"
   },

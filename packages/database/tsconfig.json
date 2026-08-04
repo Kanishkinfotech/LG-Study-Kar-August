@@ -1,6 +1,7 @@
 {
-  "extends": "@study-karnataka/config/tsconfig.node.json",
+  "extends": "../config/tsconfig.node.json",
   "compilerOptions": {
+    "target": "ES2022",
     "rootDir": "src",
     "outDir": "dist"
   },

@@ -8,11 +8,15 @@
     "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
     "lint": "pnpm --recursive lint",
     "type-check": "pnpm --recursive type-check",
+    "typecheck": "pnpm --recursive type-check",
     "test": "pnpm --recursive test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md,css}\"",
     "db:generate": "pnpm --filter @study-karnataka/database db:generate",
     "db:push": "pnpm --filter @study-karnataka/database db:push",
     "db:migrate": "pnpm --filter @study-karnataka/database db:migrate",
-    "db:seed": "pnpm --filter @study-karnataka/database db:seed"
+    "db:seed": "pnpm --filter @study-karnataka/database db:seed",
+    "database:migrate": "pnpm db:migrate",
+    "database:seed": "pnpm db:seed"
   },
   "devDependencies": {
     "dotenv-cli": "^11.0.0",
