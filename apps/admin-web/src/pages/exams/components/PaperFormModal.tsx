@@ -119,7 +119,7 @@ export const PaperFormModal: React.FC<PaperFormModalProps> = ({
                 disabled={!!paper}
                 placeholder="GS_PAPER_1"
                 value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase().replace(/\s+/g, '_') })}
                 style={{ ...inputStyle, fontFamily: 'monospace', background: paper ? '#f1f5f9' : '#ffffff' }}
               />
             </div>

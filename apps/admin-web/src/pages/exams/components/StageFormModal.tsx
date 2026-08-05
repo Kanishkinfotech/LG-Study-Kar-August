@@ -128,7 +128,7 @@ export const StageFormModal: React.FC<StageFormModalProps> = ({
                 disabled={!!stage}
                 placeholder="PRELIMS"
                 value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase().replace(/\s+/g, '_') })}
                 style={{ ...inputStyle, fontFamily: 'monospace', background: stage ? '#f1f5f9' : '#ffffff' }}
               />
             </div>

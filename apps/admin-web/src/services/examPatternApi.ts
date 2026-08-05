@@ -15,6 +15,24 @@ function getAuthHeaders(): Record<string, string> {
   };
 }
 
+function formatErrorMessage(msg: any): string {
+  if (!msg) return '';
+  if (typeof msg === 'string') {
+    if (msg.trim().startsWith('[') || msg.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(msg);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((item: any) => item.message || JSON.stringify(item)).join('; ');
+        }
+      } catch (e) {
+        // use raw string
+      }
+    }
+    return msg;
+  }
+  return String(msg);
+}
+
 async function parseResponse(res: Response, defaultError: string) {
   const contentType = res.headers.get('content-type');
   if (contentType && contentType.includes('application/json')) {
@@ -25,7 +43,8 @@ async function parseResponse(res: Response, defaultError: string) {
         localStorage.removeItem('admin_user');
         window.location.href = '/login';
       }
-      throw new Error(data.error?.message || defaultError);
+      const rawMsg = data.error?.message || defaultError;
+      throw new Error(formatErrorMessage(rawMsg));
     }
     return data;
   }
@@ -36,7 +55,7 @@ async function parseResponse(res: Response, defaultError: string) {
       localStorage.removeItem('admin_user');
       window.location.href = '/login';
     }
-    throw new Error(text || `${defaultError} (HTTP ${res.status})`);
+    throw new Error(formatErrorMessage(text) || `${defaultError} (HTTP ${res.status})`);
   }
   return { data: text };
 }

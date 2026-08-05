@@ -109,7 +109,7 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
                 disabled={!!section}
                 placeholder="SEC_A"
                 value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase().replace(/\s+/g, '_') })}
                 style={{ ...inputStyle, fontFamily: 'monospace', background: section ? '#f1f5f9' : '#ffffff' }}
               />
             </div>

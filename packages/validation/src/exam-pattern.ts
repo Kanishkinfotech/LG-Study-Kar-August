@@ -107,7 +107,11 @@ export const updateExamPatternSchema = createExamPatternSchema.partial().extend(
 });
 
 export const createExamStageSchema = z.object({
-  code: z.string().min(1, 'Stage code is required').regex(/^[A-Z0-9_-]+$/, 'Code must contain uppercase letters, numbers, hyphens or underscores'),
+  code: z
+    .string()
+    .min(1, 'Stage code is required')
+    .transform((val) => val.trim().toUpperCase().replace(/\s+/g, '_'))
+    .pipe(z.string().regex(/^[A-Z0-9_-]+$/, 'Code must contain uppercase letters, numbers, hyphens or underscores')),
   stageType: ExamStageTypeEnum,
   nameEn: z.string().min(2, 'English stage name is required'),
   nameKn: z.string().min(2, 'Kannada stage name is required'),
@@ -132,7 +136,11 @@ export const updateExamStageSchema = createExamStageSchema.partial().extend({
 });
 
 export const createExamPaperSchema = z.object({
-  code: z.string().min(1, 'Paper code is required').regex(/^[A-Z0-9_-]+$/, 'Code must contain uppercase letters, numbers, hyphens or underscores'),
+  code: z
+    .string()
+    .min(1, 'Paper code is required')
+    .transform((val) => val.trim().toUpperCase().replace(/\s+/g, '_'))
+    .pipe(z.string().regex(/^[A-Z0-9_-]+$/, 'Code must contain uppercase letters, numbers, hyphens or underscores')),
   assessmentMode: ExamAssessmentModeEnum,
   nameEn: z.string().min(2, 'English paper name is required'),
   nameKn: z.string().min(2, 'Kannada paper name is required'),
@@ -167,7 +175,11 @@ export const updateExamPaperSchema = createExamPaperSchema.partial().extend({
 });
 
 export const createExamPaperSectionSchema = z.object({
-  code: z.string().min(1, 'Section code is required').regex(/^[A-Z0-9_-]+$/, 'Code must contain uppercase letters, numbers, hyphens or underscores'),
+  code: z
+    .string()
+    .min(1, 'Section code is required')
+    .transform((val) => val.trim().toUpperCase().replace(/\s+/g, '_'))
+    .pipe(z.string().regex(/^[A-Z0-9_-]+$/, 'Code must contain uppercase letters, numbers, hyphens or underscores')),
   questionFormat: ExamQuestionFormatEnum,
   nameEn: z.string().min(2, 'English section name is required'),
   nameKn: z.string().min(2, 'Kannada section name is required'),
