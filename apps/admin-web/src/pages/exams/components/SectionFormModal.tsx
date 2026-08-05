@@ -25,19 +25,10 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
     nameKn: section?.nameKn || '',
     descriptionEn: section?.descriptionEn || '',
     descriptionKn: section?.descriptionKn || '',
-    instructionsEn: section?.instructionsEn || '',
-    instructionsKn: section?.instructionsKn || '',
     displayOrder: section?.displayOrder || nextOrder,
     totalQuestions: section?.totalQuestions !== undefined && section?.totalQuestions !== null ? String(section.totalQuestions) : '50',
     questionsToAnswer: section?.questionsToAnswer !== undefined && section?.questionsToAnswer !== null ? String(section.questionsToAnswer) : '50',
     marksPerQuestion: section?.marksPerQuestion !== undefined && section?.marksPerQuestion !== null ? String(section.marksPerQuestion) : '2',
-    durationMinutes: section?.durationMinutes !== undefined && section?.durationMinutes !== null ? String(section.durationMinutes) : '',
-    negativeMarkingType: section?.negativeMarkingType || '',
-    negativeMarkingValue: section?.negativeMarkingValue !== undefined && section?.negativeMarkingValue !== null ? String(section.negativeMarkingValue) : '',
-    negativeFractionNumerator: section?.negativeFractionNumerator !== undefined && section?.negativeFractionNumerator !== null ? String(section.negativeFractionNumerator) : '',
-    negativeFractionDenominator: section?.negativeFractionDenominator !== undefined && section?.negativeFractionDenominator !== null ? String(section.negativeFractionDenominator) : '',
-    isQualifying: section?.isQualifying || false,
-    contributesToPaperMerit: section?.contributesToPaperMerit !== undefined ? section.contributesToPaperMerit : true,
   });
 
   const [saving, setSaving] = useState(false);
@@ -57,11 +48,6 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
         totalQuestions: Number(formData.totalQuestions),
         questionsToAnswer: Number(formData.questionsToAnswer),
         marksPerQuestion: Number(formData.marksPerQuestion),
-        durationMinutes: formData.durationMinutes ? Number(formData.durationMinutes) : null,
-        negativeMarkingType: formData.negativeMarkingType ? formData.negativeMarkingType : null,
-        negativeMarkingValue: formData.negativeMarkingValue ? Number(formData.negativeMarkingValue) : null,
-        negativeFractionNumerator: formData.negativeFractionNumerator ? Number(formData.negativeFractionNumerator) : null,
-        negativeFractionDenominator: formData.negativeFractionDenominator ? Number(formData.negativeFractionDenominator) : null,
       });
       onClose();
     } catch (err: any) {
@@ -71,42 +57,68 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
     }
   };
 
+  const overlayStyle: React.CSSProperties = {
+    position: 'fixed',
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    zIndex: 1000, padding: '16px',
+  };
+
+  const modalStyle: React.CSSProperties = {
+    background: '#ffffff', borderRadius: '16px',
+    maxWidth: '650px', width: '100%',
+    maxHeight: '90vh', overflowY: 'auto',
+    padding: '28px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+    border: '1px solid #fef3c7',
+  };
+
+  const labelStyle: React.CSSProperties = {
+    display: 'block', fontSize: '12px', fontWeight: 700,
+    textTransform: 'uppercase', color: '#475569', marginBottom: '6px',
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%', padding: '8px 12px', fontSize: '14px',
+    border: '1px solid #cbd5e1', borderRadius: '8px', outline: 'none', boxSizing: 'border-box',
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 my-8 border border-amber-100">
-        <div className="flex justify-between items-center pb-4 border-b border-gray-100 mb-4">
-          <h3 className="text-xl font-bold text-gray-900">
+    <div style={overlayStyle}>
+      <div style={modalStyle}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '12px', borderBottom: '1px solid #f1f5f9' }}>
+          <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: '#0f172a' }}>
             {section ? 'Edit Paper Section' : 'Add New Paper Section'}
           </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 font-bold text-xl">✕</button>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: '#94a3b8' }}>✕</button>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-200">
+          <div style={{ padding: '12px', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '8px', marginBottom: '16px', fontSize: '13px' }}>
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Section Code *</label>
+              <label style={labelStyle}>Section Code *</label>
               <input
                 type="text"
                 required
                 disabled={!!section}
-                placeholder="e.g. SEC_A"
+                placeholder="SEC_A"
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500 font-mono disabled:bg-gray-100"
+                style={{ ...inputStyle, fontFamily: 'monospace', background: section ? '#f1f5f9' : '#ffffff' }}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Question Format *</label>
+              <label style={labelStyle}>Question Format *</label>
               <select
                 value={formData.questionFormat}
                 onChange={(e) => setFormData({ ...formData, questionFormat: e.target.value as any })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500"
+                style={inputStyle}
               >
                 <option value="MCQ_SINGLE_CORRECT">MCQ_SINGLE_CORRECT</option>
                 <option value="MCQ_MULTIPLE_CORRECT">MCQ_MULTIPLE_CORRECT</option>
@@ -115,112 +127,70 @@ export const SectionFormModal: React.FC<SectionFormModalProps> = ({
                 <option value="SHORT_ANSWER">SHORT_ANSWER</option>
                 <option value="LONG_ANSWER">LONG_ANSWER</option>
                 <option value="ESSAY">ESSAY</option>
-                <option value="CASE_STUDY">CASE_STUDY</option>
-                <option value="INTERVIEW">INTERVIEW</option>
-                <option value="PRACTICAL">PRACTICAL</option>
-                <option value="SKILL">SKILL</option>
-                <option value="PHYSICAL">PHYSICAL</option>
-                <option value="OTHER">OTHER</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Display Order *</label>
+              <label style={labelStyle}>Order *</label>
               <input
                 type="number"
                 required
                 min={1}
                 value={formData.displayOrder}
                 onChange={(e) => setFormData({ ...formData, displayOrder: Number(e.target.value) })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500"
+                style={inputStyle}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">English Section Name *</label>
+              <label style={labelStyle}>English Section Name *</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Current Affairs & History"
+                placeholder="Current Affairs & History"
                 value={formData.nameEn}
                 onChange={(e) => setFormData({ ...formData, nameEn: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500"
+                style={inputStyle}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Kannada Section Name *</label>
+              <label style={labelStyle}>Kannada Section Name *</label>
               <input
                 type="text"
                 required
-                placeholder="ಉದಾ. ಪ್ರಸ್ತುತ ಘಟನೆಗಳು ಮತ್ತು ಇತಿಹಾಸ"
+                placeholder="ಪ್ರಸ್ತುತ ಘಟನೆಗಳು ಮತ್ತು ಇತಿಹಾಸ"
                 value={formData.nameKn}
                 onChange={(e) => setFormData({ ...formData, nameKn: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500"
+                style={inputStyle}
               />
             </div>
           </div>
 
-          <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '12px', padding: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '12px' }}>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Total Questions *</label>
-              <input
-                type="number"
-                required
-                min={1}
-                value={formData.totalQuestions}
-                onChange={(e) => setFormData({ ...formData, totalQuestions: e.target.value })}
-                className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white"
-              />
+              <label style={{ ...labelStyle, color: '#1e40af' }}>Total Qs *</label>
+              <input type="number" required min={1} value={formData.totalQuestions} onChange={(e) => setFormData({ ...formData, totalQuestions: e.target.value })} style={inputStyle} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Questions to Answer *</label>
-              <input
-                type="number"
-                required
-                min={1}
-                value={formData.questionsToAnswer}
-                onChange={(e) => setFormData({ ...formData, questionsToAnswer: e.target.value })}
-                className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white"
-              />
+              <label style={{ ...labelStyle, color: '#1e40af' }}>To Answer *</label>
+              <input type="number" required min={1} value={formData.questionsToAnswer} onChange={(e) => setFormData({ ...formData, questionsToAnswer: e.target.value })} style={inputStyle} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Marks per Question *</label>
-              <input
-                type="number"
-                required
-                step="0.01"
-                min={0.1}
-                value={formData.marksPerQuestion}
-                onChange={(e) => setFormData({ ...formData, marksPerQuestion: e.target.value })}
-                className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white"
-              />
+              <label style={{ ...labelStyle, color: '#1e40af' }}>Marks/Q *</label>
+              <input type="number" required step="0.01" min={0.1} value={formData.marksPerQuestion} onChange={(e) => setFormData({ ...formData, marksPerQuestion: e.target.value })} style={inputStyle} />
             </div>
             <div>
-              <label className="block text-xs font-bold text-blue-900 mb-1">Calculated Total Marks</label>
-              <input
-                type="text"
-                readOnly
-                disabled
-                value={calculatedMarks}
-                className="w-full px-3 py-1.5 bg-blue-100 border border-blue-300 rounded-lg text-sm font-bold text-blue-900 cursor-not-allowed"
-              />
+              <label style={{ ...labelStyle, color: '#1e3a8a' }}>Calculated Total</label>
+              <input type="text" readOnly disabled value={calculatedMarks} style={{ ...inputStyle, background: '#dbeafe', border: '1px solid #93c5fd', fontWeight: 700, color: '#1e3a8a', cursor: 'not-allowed' }} />
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg"
-            >
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
+            <button type="button" onClick={onClose} style={{ padding: '9px 18px', background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg disabled:opacity-50"
-            >
+            <button type="submit" disabled={saving} style={{ padding: '9px 20px', background: '#ef2323', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
               {saving ? 'Saving...' : section ? 'Update Section' : 'Create Section'}
             </button>
           </div>

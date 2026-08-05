@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { fetchExams } from '../../services/examApi';
-import { fetchPatterns, reorderStages, deleteDraftStage, createStage, updateStage } from '../../services/examPatternApi';
+import { fetchPatterns, reorderStages, deleteDraftStage, createStage, updateStage, createPattern } from '../../services/examPatternApi';
 import { ExamCycle, ExamPattern, ExamStage } from '@study-karnataka/shared-types';
 import { StageFormModal } from './components/StageFormModal';
 
@@ -11,6 +11,7 @@ export const ExamStagesPage: React.FC = () => {
   const [selectedPatternId, setSelectedPatternId] = useState<string>('');
   const [selectedPattern, setSelectedPattern] = useState<ExamPattern | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Modal State
@@ -71,6 +72,25 @@ export const ExamStagesPage: React.FC = () => {
     setSelectedPattern(found);
   };
 
+  const handleCreateInitialPattern = async () => {
+    const selectedExam = exams.find((e) => e.id === selectedExamId);
+    if (!selectedExam) return;
+    try {
+      setActionLoading(true);
+      await createPattern(selectedExamId, {
+        titleEn: `${selectedExam.titleEn} Pattern`,
+        titleKn: `${selectedExam.titleKn} ಪರೀಕ್ಷಾ ವಿಧಾನ`,
+        descriptionEn: `Official Academic Pattern for ${selectedExam.titleEn}`,
+        descriptionKn: `${selectedExam.titleKn} ಅಧಿಕೃತ ಪರೀಕ್ಷಾ ವಿಧಾನ`,
+      });
+      await loadPatterns(selectedExamId);
+    } catch (err: any) {
+      alert(err.message || 'Failed to create pattern');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleMoveStage = async (index: number, direction: 'UP' | 'DOWN') => {
     if (!selectedPattern || !selectedPattern.stages) return;
     const stages = [...selectedPattern.stages];
@@ -113,13 +133,15 @@ export const ExamStagesPage: React.FC = () => {
 
   const stages = selectedPattern?.stages || [];
   const isPublished = selectedPattern?.status === 'PUBLISHED';
+  const selectedExam = exams.find((e) => e.id === selectedExamId);
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div style={{ padding: '24px 32px', maxWidth: '1100px', margin: '0 auto' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Exam Stages</h1>
-          <p className="text-sm text-gray-600">Configure academic stages (Prelims, Mains, Interview) for exam patterns</p>
+          <h1 style={{ fontSize: '24px', fontWeight: 700, margin: '0 0 4px 0', color: '#0f172a' }}>Exam Stages</h1>
+          <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>Configure academic stages (Prelims, Mains, Interview) for exam patterns</p>
         </div>
 
         {selectedPattern && !isPublished && (
@@ -128,21 +150,43 @@ export const ExamStagesPage: React.FC = () => {
               setEditingStage(null);
               setIsModalOpen(true);
             }}
-            className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-sm flex items-center gap-2 self-start md:self-auto"
+            style={{
+              padding: '10px 18px',
+              background: '#ef2323',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 600,
+              fontSize: '13px',
+              cursor: 'pointer',
+            }}
           >
-            <span>+ Add Stage</span>
+            + Add Stage
           </button>
         )}
       </div>
 
-      {/* Selectors */}
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-amber-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Selectors Card */}
+      <div
+        style={{
+          background: '#ffffff',
+          borderRadius: '12px',
+          padding: '20px',
+          border: '1px solid #e2e8f0',
+          marginBottom: '24px',
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '20px',
+        }}
+      >
         <div>
-          <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Select Exam Cycle</label>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', color: '#475569', marginBottom: '6px' }}>
+            Select Exam Cycle
+          </label>
           <select
             value={selectedExamId}
             onChange={handleExamChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500 bg-white"
+            style={{ width: '100%', padding: '10px 12px', fontSize: '14px', border: '1px solid #cbd5e1', borderRadius: '8px', background: '#ffffff' }}
           >
             {exams.map((ex) => (
               <option key={ex.id} value={ex.id}>
@@ -153,56 +197,89 @@ export const ExamStagesPage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Pattern Revision</label>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', color: '#475569', marginBottom: '6px' }}>
+            Pattern Revision
+          </label>
           <select
             value={selectedPatternId}
             onChange={handlePatternChange}
             disabled={patterns.length === 0}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-red-500 bg-white disabled:bg-gray-100"
+            style={{ width: '100%', padding: '10px 12px', fontSize: '14px', border: '1px solid #cbd5e1', borderRadius: '8px', background: patterns.length === 0 ? '#f1f5f9' : '#ffffff' }}
           >
-            {patterns.map((p) => (
-              <option key={p.id} value={p.id}>
-                Revision {p.revisionNumber} ({p.status}) {p.isCurrent ? '★ Current' : ''}
-              </option>
-            ))}
+            {patterns.length === 0 ? (
+              <option value="">No Pattern Revisions Found</option>
+            ) : (
+              patterns.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Revision {p.revisionNumber} ({p.status}) {p.isCurrent ? '★ Current Active' : ''}
+                </option>
+              ))
+            )}
           </select>
         </div>
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-gray-500">Loading Exam Stages...</div>
+        <div style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>Loading Exam Stages...</div>
       ) : error ? (
-        <div className="p-4 bg-red-50 text-red-700 rounded-lg">{error}</div>
+        <div style={{ padding: '16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '8px' }}>{error}</div>
       ) : !selectedPattern ? (
-        <div className="bg-white p-12 rounded-xl text-center shadow-sm border border-gray-100">
-          <div className="text-4xl mb-3">📝</div>
-          <h3 className="text-lg font-bold text-gray-800 mb-1">No Exam Pattern Found</h3>
-          <p className="text-sm text-gray-500 mb-4">Create an initial Exam Pattern revision to start configuring Stages.</p>
-          <a
-            href={selectedExamId ? `/exams/${selectedExamId}/pattern` : '/exams/pattern'}
-            className="inline-block px-4 py-2 bg-red-600 text-white font-semibold text-sm rounded-lg hover:bg-red-700"
+        <div
+          style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            padding: '48px',
+            textAlign: 'center',
+            border: '1px solid #e2e8f0',
+          }}
+        >
+          <div style={{ fontSize: '40px', marginBottom: '12px' }}>📝</div>
+          <h3 style={{ margin: '0 0 6px 0', fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>No Exam Pattern Found</h3>
+          <p style={{ margin: '0 0 20px 0', fontSize: '14px', color: '#64748b' }}>
+            Create an initial Exam Pattern revision for {selectedExam?.titleEn || 'this exam'} to start configuring Stages.
+          </p>
+          <button
+            onClick={handleCreateInitialPattern}
+            disabled={actionLoading}
+            style={{
+              padding: '10px 20px',
+              background: '#ef2323',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 600,
+              fontSize: '14px',
+              cursor: 'pointer',
+            }}
           >
             Create Exam Pattern
-          </a>
+          </button>
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="bg-white rounded-xl shadow-sm border border-amber-100 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-amber-50/50">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', background: '#fffbeb', borderBottom: '1px solid #fde68a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <span className="text-xs font-bold uppercase text-red-700 tracking-wider">Pattern Revision {selectedPattern.revisionNumber}</span>
-                <h3 className="text-base font-bold text-gray-900">{selectedPattern.titleEn}</h3>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Pattern Revision {selectedPattern.revisionNumber}
+                </span>
+                <h3 style={{ margin: '2px 0 0 0', fontSize: '16px', fontWeight: 700, color: '#78350f' }}>{selectedPattern.titleEn}</h3>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
-                  selectedPattern.status === 'PUBLISHED' ? 'bg-green-100 text-green-800' :
-                  selectedPattern.status === 'APPROVED' ? 'bg-blue-100 text-blue-800' :
-                  'bg-yellow-100 text-yellow-800'
-                }`}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <span
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    borderRadius: '12px',
+                    background: selectedPattern.status === 'PUBLISHED' ? '#dcfce7' : selectedPattern.status === 'APPROVED' ? '#dbeafe' : '#fef9c3',
+                    color: selectedPattern.status === 'PUBLISHED' ? '#166534' : selectedPattern.status === 'APPROVED' ? '#1e40af' : '#854d0e',
+                  }}
+                >
                   {selectedPattern.status}
                 </span>
                 {selectedPattern.isCurrent && (
-                  <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">
+                  <span style={{ padding: '4px 10px', fontSize: '12px', fontWeight: 700, borderRadius: '12px', background: '#f3e8ff', color: '#6b21a8' }}>
                     Current Active
                   </span>
                 )}
@@ -210,88 +287,84 @@ export const ExamStagesPage: React.FC = () => {
             </div>
 
             {stages.length === 0 ? (
-              <div className="p-12 text-center text-gray-500">
+              <div style={{ padding: '48px', textAlign: 'center', color: '#94a3b8' }}>
                 No stages added yet to Revision {selectedPattern.revisionNumber}.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50 text-gray-600 font-semibold border-b border-gray-200">
-                      <th className="py-3 px-4 w-16">Order</th>
-                      <th className="py-3 px-4">Code</th>
-                      <th className="py-3 px-4">English Name</th>
-                      <th className="py-3 px-4">Kannada Name</th>
-                      <th className="py-3 px-4">Type</th>
-                      <th className="py-3 px-4 text-center">Papers</th>
-                      <th className="py-3 px-4 text-center">Merit</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '14px' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', color: '#475569', fontWeight: 600, borderBottom: '1px solid #e2e8f0' }}>
+                    <th style={{ padding: '12px 16px', width: '60px' }}>Order</th>
+                    <th style={{ padding: '12px 16px' }}>Code</th>
+                    <th style={{ padding: '12px 16px' }}>English Name</th>
+                    <th style={{ padding: '12px 16px' }}>Kannada Name</th>
+                    <th style={{ padding: '12px 16px' }}>Type</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center' }}>Papers</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center' }}>Merit</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stages.map((stage, idx) => (
+                    <tr key={stage.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '12px 16px', fontWeight: 700, color: '#64748b' }}>{stage.displayOrder}</td>
+                      <td style={{ padding: '12px 16px', fontFamily: 'monospace', fontWeight: 700, color: '#0f172a' }}>{stage.code}</td>
+                      <td style={{ padding: '12px 16px', fontWeight: 600, color: '#0f172a' }}>{stage.nameEn}</td>
+                      <td style={{ padding: '12px 16px', color: '#334155' }}>{stage.nameKn}</td>
+                      <td style={{ padding: '12px 16px' }}>
+                        <span style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 700, background: '#f1f5f9', color: '#475569', borderRadius: '4px' }}>
+                          {stage.stageType}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 600, color: '#334155' }}>
+                        {stage.papers?.length || 0}
+                      </td>
+                      <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                        {stage.contributesToFinalMerit ? (
+                          <span style={{ color: '#16a34a', fontWeight: 700 }}>Yes</span>
+                        ) : (
+                          <span style={{ color: '#94a3b8' }}>Qualifying</span>
+                        )}
+                      </td>
+                      <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                        {!isPublished && (
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                            <button
+                              disabled={idx === 0}
+                              onClick={() => handleMoveStage(idx, 'UP')}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: idx === 0 ? '#cbd5e1' : '#475569', fontWeight: 'bold' }}
+                            >
+                              ▲
+                            </button>
+                            <button
+                              disabled={idx === stages.length - 1}
+                              onClick={() => handleMoveStage(idx, 'DOWN')}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: idx === stages.length - 1 ? '#cbd5e1' : '#475569', fontWeight: 'bold' }}
+                            >
+                              ▼
+                            </button>
+                            <button
+                              onClick={() => {
+                                setEditingStage(stage);
+                                setIsModalOpen(true);
+                              }}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#2563eb', fontWeight: 600, fontSize: '13px' }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => handleDeleteStage(stage.id)}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', fontWeight: 600, fontSize: '13px' }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {stages.map((stage, idx) => (
-                      <tr key={stage.id} className="hover:bg-gray-50/80">
-                        <td className="py-3 px-4 font-bold text-gray-500">{stage.displayOrder}</td>
-                        <td className="py-3 px-4 font-mono font-semibold text-gray-900">{stage.code}</td>
-                        <td className="py-3 px-4 font-medium text-gray-900">{stage.nameEn}</td>
-                        <td className="py-3 px-4 text-gray-800">{stage.nameKn}</td>
-                        <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 text-xs font-semibold bg-gray-100 text-gray-700 rounded">
-                            {stage.stageType}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-center font-semibold text-gray-700">
-                          {stage.papers?.length || 0}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          {stage.contributesToFinalMerit ? (
-                            <span className="text-green-600 font-bold">Yes</span>
-                          ) : (
-                            <span className="text-gray-400">Qualifying only</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right space-x-2">
-                          {!isPublished && (
-                            <>
-                              <button
-                                disabled={idx === 0}
-                                onClick={() => handleMoveStage(idx, 'UP')}
-                                className="p-1 text-gray-500 hover:text-gray-900 disabled:opacity-30"
-                                title="Move Up"
-                              >
-                                ▲
-                              </button>
-                              <button
-                                disabled={idx === stages.length - 1}
-                                onClick={() => handleMoveStage(idx, 'DOWN')}
-                                className="p-1 text-gray-500 hover:text-gray-900 disabled:opacity-30"
-                                title="Move Down"
-                              >
-                                ▼
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setEditingStage(stage);
-                                  setIsModalOpen(true);
-                                }}
-                                className="px-2 py-1 text-xs font-semibold text-blue-600 hover:text-blue-800"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => handleDeleteStage(stage.id)}
-                                className="px-2 py-1 text-xs font-semibold text-red-600 hover:text-red-800"
-                              >
-                                Delete
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             )}
           </div>
         </div>
