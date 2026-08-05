@@ -3,6 +3,8 @@ import request from 'supertest';
 import { app } from '../app';
 import { prisma, seedDatabase } from '@study-karnataka/database';
 
+import { assertTestDatabase } from './testGuard';
+
 describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Integration Tests', () => {
   let superAdminToken: string;
   let contentManagerToken: string;
@@ -24,6 +26,7 @@ describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Int
   let topicId: string;
 
   beforeAll(async () => {
+    assertTestDatabase();
     // 1. Login Super Admin
     const superAdminRes = await request(app)
       .post('/api/v1/auth/admin/login')
@@ -478,6 +481,48 @@ describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Int
       const res = await request(app).get(`/api/v1/exams/${testExamSlug}/syllabus?language=en&stage=prelims`);
       expect(res.status).toBe(200);
       expect(res.body.data.tree.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('6. Loading, Missing ExamId & Error Edge Cases', () => {
+    it('returns empty array when exam cycle has no syllabus revisions', async () => {
+      const emptyCycle = await prisma.examCycle.create({
+        data: {
+          programmeId: testProgrammeId,
+          cycleCode: `CYCLE_EMPTY_${Date.now()}`,
+          cycleYear: 2026,
+          titleEn: 'Empty Syllabus Cycle',
+          titleKn: 'ಖಾಲಿ ಸಿಲಬಸ್ ಪರೀಕ್ಷೆ',
+          status: 'DRAFT',
+          visibility: 'PRIVATE',
+        },
+      });
+
+      const res = await request(app)
+        .get(`/api/v1/admin/exams/${emptyCycle.id}/syllabi`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual([]);
+    });
+
+    it('returns 404 error when fetching syllabus for invalid exam ID', async () => {
+      const invalidId = '00000000-0000-0000-0000-000000000000';
+      const res = await request(app)
+        .get(`/api/v1/admin/exams/${invalidId}/syllabi/00000000-0000-0000-0000-000000000000`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('EXAM_SYLLABUS_NOT_FOUND');
+    });
+
+    it('returns 400 error when creating syllabus with missing pattern ID', async () => {
+      const res = await request(app)
+        .post(`/api/v1/admin/exams/${testExamCycleId}/syllabi`)
+        .set('Authorization', `Bearer ${contentManagerToken}`)
+        .send({
+          titleEn: 'Invalid Syllabus',
+          titleKn: 'ಅಮಾನ್ಯ ಸಿಲಬಸ್',
+        });
+      expect(res.status).toBe(400);
     });
   });
 });

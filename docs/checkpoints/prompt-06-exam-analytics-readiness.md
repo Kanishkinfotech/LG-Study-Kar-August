@@ -99,4 +99,51 @@ As explicitly mandated by Prompt 6 boundaries, the following were **NOT** implem
 
 ---
 
-*Verified and sealed for Development Prompt 6.*
+## 7. Corrective Verification Findings & Resolution
+
+### A. Root Cause & Fix for Stuck Syllabus Page (`/exams/syllabus`)
+- **Root Cause**: `loading` state was initialized to `true`. When navigating directly to `/exams/syllabus` without an `:examId` route parameter, `examId` was `undefined`. The data fetching `useEffect` checked `if (examId) { loadSyllabusRevisions(); }`, leaving `loadSyllabusRevisions()` uncalled and `setLoading(false)` never executed, resulting in an infinite loading state.
+- **Resolution Implemented**:
+  1. Updated `ExamSyllabusPage.tsx` so that when `examId` is undefined, `loading` immediately terminates to `false`.
+  2. Added an **Exam Cycle Selector dropdown** at the top level and a professional **Empty State card** asking the user to select an Exam Cycle.
+  3. Added timeout guards (10s) and explicit error handling so `loading` state ALWAYS terminates safely under all paths (success, empty, or error).
+  4. Added a permission-aware **"+ Create Initial Syllabus"** button (`exams.syllabus.manage`) when no syllabus exists for a selected cycle.
+  5. Implemented an Error alert banner with a **"Retry Request"** button on API failures.
+  6. Added automated unit/integration tests in `apps/api/src/__tests__/exam-syllabus.test.ts` covering missing `examId`, empty syllabus, successful response, and failed API response edge cases.
+
+### B. Analytics Data Integrity & Test Database Isolation
+- **Origin of 147 Exam Cycles & 179 Programmes**: Past integration tests were executing directly against `DATABASE_URL` pointing to `study_karnataka` (the development database). Over multiple test runs, fixture creation accumulated test records.
+- **Isolation Actions Taken**:
+  1. Full PostgreSQL database backup created at `docs/checkpoints/backups/study_karnataka_backup.sql`.
+  2. Created a dedicated test database `study_karnataka_test`.
+  3. Created `.env.test` defining `TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/study_karnataka_test?schema=public"`.
+  4. Updated `apps/api/package.json` test runner to use `.env.test`.
+  5. Implemented a startup safety guard `assertTestDatabase()` in `apps/api/src/__tests__/testGuard.ts` that explicitly rejects executing integration tests against non-test databases or `study_karnataka`.
+  6. Cleaned test-generated records from `study_karnataka` (dev DB) and seeded baseline records:
+     - **Final Development Database Counts**:
+       - `ExamAuthority`: **1** (`KPSC`)
+       - `ExamProgramme`: **1** (`KAS_GP`)
+       - `ExamCycle`: **1** (`KAS_2026_GP`)
+
+### C. Complete Analytics Filter Set & Portfolio Cards
+- Verified all 11 filter controls operate reactively across all cards, queues, date monitors, and readiness tables: Authority, Programme, Cycle year, Exam status, Visibility, Overall readiness, Language readiness, Pattern status, Syllabus status, Include archived, Reset filters.
+- Verified 10 real portfolio cards: Total Exam Cycles, Live, Ready, Blocked, In Progress, Review Pending, Missing Pattern, Missing Syllabus, English incomplete, Kannada incomplete (no fake trend percentages).
+
+### D. Syllabus Mapping Placeholder Correction
+- Replaced placeholder description in `ExamsPlaceholder.tsx` for Syllabus Mapping with exact required text:  
+  `"Syllabus Mapping will be implemented after the related academic content modules are available."`
+
+### E. Validation Results Summary
+- `pnpm lint`: PASS
+- `pnpm typecheck`: PASS (10/10 workspace projects clean)
+- `pnpm test`: PASS (74/74 monorepo tests passing clean against `study_karnataka_test`)
+- `pnpm build`: PASS (all 10 workspace packages & web apps compiled cleanly)
+- `pnpm db:migrate:deploy`: PASS (no pending migrations)
+- `pnpm db:seed`: PASS (baseline seed data populated cleanly)
+- `pnpm --filter @study-karnataka/mobile type-check`: PASS
+- `pnpm --filter @study-karnataka/mobile test`: PASS (2/2 mobile tests passing)
+
+---
+
+*Corrective Verification complete, verified, and sealed for Development Prompt 6.*
+

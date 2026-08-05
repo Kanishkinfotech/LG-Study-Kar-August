@@ -74,4 +74,50 @@ export async function seedDatabase() {
       create: { adminUserId: adminUser.id, roleId: superAdminRole },
     });
   }
+
+  // 5. Seed Baseline Exam Authority, Programme, and Exam Cycle
+  const authority = await prisma.examAuthority.upsert({
+    where: { code: 'KPSC' },
+    update: { nameEn: 'Karnataka Public Service Commission', nameKn: 'ಕರ್ನಾಟಕ ಲೋಕಸೇವಾ ಆಯೋಗ', isActive: true },
+    create: {
+      code: 'KPSC',
+      nameEn: 'Karnataka Public Service Commission',
+      nameKn: 'ಕರ್ನಾಟಕ ಲೋಕಸೇವಾ ಆಯೋಗ',
+      officialWebsiteUrl: 'https://kpsc.kar.nic.in',
+      isActive: true,
+    },
+  });
+
+  const programme = await prisma.examProgramme.upsert({
+    where: { code: 'KAS_GP' },
+    update: { nameEn: 'Gazetted Probationers (KAS)', nameKn: 'ಗೆಜೆಟೆಡ್ ಪ್ರೊಬೇಷನರ್ಸ್ (ಕೆಎಎಸ್)', isActive: true },
+    create: {
+      authorityId: authority.id,
+      code: 'KAS_GP',
+      nameEn: 'Gazetted Probationers (KAS)',
+      nameKn: 'ಗೆಜೆಟೆಡ್ ಪ್ರೊಬೇಷನರ್ಸ್ (ಕೆಎಎಸ್)',
+      isActive: true,
+    },
+  });
+
+  await prisma.examCycle.upsert({
+    where: {
+      programmeId_cycleCode: { programmeId: programme.id, cycleCode: 'KAS_2026_GP' },
+    },
+    update: { titleEn: 'KAS Gazetted Probationers Exam 2026', titleKn: 'ಕೆಎಎಸ್ ಗೆಜೆಟೆಡ್ ಪ್ರೊಬೇಷನರ್ಸ್ ಪರೀಕ್ಷೆ ೨೦೨೬' },
+    create: {
+      programmeId: programme.id,
+      cycleCode: 'KAS_2026_GP',
+      cycleYear: 2026,
+      titleEn: 'KAS Gazetted Probationers Exam 2026',
+      titleKn: 'ಕೆಎಎಸ್ ಗೆಜೆಟೆಡ್ ಪ್ರೊಬೇಷನರ್ಸ್ ಪರೀಕ್ಷೆ ೨೦೨೬',
+      descriptionEn: 'Karnataka Administrative Service Gazetted Probationers Competitive Examination 2026',
+      descriptionKn: 'ಕರ್ನಾಟಕ ಆಡಳಿತ ಸೇವೆ ಗೆಜೆಟೆಡ್ ಪ್ರೊಬೇಷನರ್ಸ್ ಸ್ಪರ್ಧಾತ್ಮಕ ಪರೀಕ್ಷೆ ೨೦೨೬',
+      notificationNumber: 'KPSC/GP/2026/01',
+      status: 'DRAFT',
+      visibility: 'PRIVATE',
+      createdByAdminId: adminUser.id,
+      updatedByAdminId: adminUser.id,
+    },
+  });
 }

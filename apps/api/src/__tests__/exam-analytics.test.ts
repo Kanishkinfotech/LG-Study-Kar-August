@@ -4,6 +4,8 @@ import { app } from '../app';
 import { prisma, seedDatabase } from '@study-karnataka/database';
 import { signAccessToken } from '../utils/jwt';
 
+import { assertTestDatabase } from './testGuard';
+
 describe('Development Prompt 6 — Exam Analytics & Readiness API Integration Tests', { timeout: 30000 }, () => {
   let superAdminToken: string;
   let contentManagerToken: string;
@@ -15,6 +17,7 @@ describe('Development Prompt 6 — Exam Analytics & Readiness API Integration Te
   let testExamCycleId: string;
 
   beforeAll(async () => {
+    assertTestDatabase();
     await seedDatabase();
 
     superAdminToken = signAccessToken({
