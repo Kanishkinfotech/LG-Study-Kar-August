@@ -379,6 +379,7 @@ model ExamCycle {
   importantDates    ExamImportantDate[]
   officialResources ExamOfficialResource[]
   seo               ExamSEO?
+  patterns          ExamPattern[]
 
   @@unique([programmeId, cycleCode])
   @@map("exam_cycles")
@@ -411,6 +412,7 @@ model ExamEligibility {
 model ExamImportantDate {
   id           String            @id @default(uuid())
   examCycleId  String
+  examStageId  String?
   type         ImportantDateType @default(CUSTOM)
   labelEn      String
   labelKn      String
@@ -421,7 +423,8 @@ model ExamImportantDate {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
-  examCycle ExamCycle @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  examCycle ExamCycle  @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  examStage ExamStage? @relation(fields: [examStageId], references: [id], onDelete: SetNull)
 
   @@map("exam_important_dates")
 }
@@ -464,4 +467,237 @@ model ExamSEO {
   examCycle ExamCycle @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
 
   @@map("exam_seo")
+}
+
+// -----------------------------------------------------------------------------
+// EXAM PATTERN & ACADEMIC STRUCTURE ENUMS & MODELS (PROMPT 4)
+// -----------------------------------------------------------------------------
+
+enum ExamPatternStatus {
+  DRAFT
+  REVIEW_PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ExamStageType {
+  PRELIMINARY
+  MAIN
+  INTERVIEW
+  PHYSICAL_TEST
+  SKILL_TEST
+  PRACTICAL_TEST
+  DOCUMENT_VERIFICATION
+  MEDICAL_TEST
+  OTHER
+}
+
+enum ExamAssessmentMode {
+  OBJECTIVE
+  DESCRIPTIVE
+  INTERVIEW
+  PRACTICAL
+  SKILL
+  PHYSICAL
+  DOCUMENT_VERIFICATION
+  MEDICAL
+  OTHER
+}
+
+enum ExamQuestionFormat {
+  MCQ_SINGLE_CORRECT
+  MCQ_MULTIPLE_CORRECT
+  TRUE_FALSE
+  MATCHING
+  SHORT_ANSWER
+  LONG_ANSWER
+  ESSAY
+  CASE_STUDY
+  INTERVIEW
+  PRACTICAL
+  SKILL
+  PHYSICAL
+  OTHER
+}
+
+enum ExamMediumRule {
+  BILINGUAL
+  KANNADA
+  ENGLISH
+  CANDIDATE_CHOICE
+  NOT_APPLICABLE
+  CUSTOM
+}
+
+enum NegativeMarkingType {
+  NONE
+  FIXED_MARKS
+  PERCENTAGE_OF_QUESTION_MARKS
+  FRACTION_OF_QUESTION_MARKS
+}
+
+enum QualifyingRuleType {
+  NONE
+  MARKS
+  PERCENTAGE
+  AGGREGATE_MARKS
+  AGGREGATE_PERCENTAGE
+  ALL_QUALIFYING_PAPERS
+  CUSTOM
+}
+
+model ExamPattern {
+  id                    String            @id @default(uuid())
+  examCycleId           String
+  revisionNumber        Int
+  sourcePatternId       String?
+  titleEn               String
+  titleKn               String
+  descriptionEn         String?           @db.Text
+  descriptionKn         String?           @db.Text
+  generalInstructionsEn String?           @db.Text
+  generalInstructionsKn String?           @db.Text
+  sourceResourceId      String?
+  sourceReference       String?
+  status                ExamPatternStatus @default(DRAFT)
+  isCurrent             Boolean           @default(false)
+  reviewSubmittedAt     DateTime?
+  reviewedAt            DateTime?
+  reviewedByAdminId     String?
+  approvedAt            DateTime?
+  approvedByAdminId     String?
+  publishedAt           DateTime?
+  publishedByAdminId    String?
+  archivedAt            DateTime?
+  createdByAdminId      String?
+  updatedByAdminId      String?
+  version               Int               @default(1)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  examCycle ExamCycle   @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  stages    ExamStage[]
+
+  @@unique([examCycleId, revisionNumber])
+  @@index([examCycleId])
+  @@map("exam_patterns")
+}
+
+model ExamStage {
+  id                      String             @id @default(uuid())
+  examPatternId           String
+  code                    String
+  stageType               ExamStageType
+  nameEn                  String
+  nameKn                  String
+  shortNameEn             String?
+  shortNameKn             String?
+  descriptionEn           String?            @db.Text
+  descriptionKn           String?            @db.Text
+  instructionsEn          String?            @db.Text
+  instructionsKn          String?            @db.Text
+  displayOrder            Int
+  isQualifying            Boolean            @default(false)
+  contributesToFinalMerit Boolean            @default(true)
+  qualificationRuleType   QualifyingRuleType @default(NONE)
+  qualificationValue      Decimal?           @db.Decimal(10, 2)
+  qualificationRuleEn     String?            @db.Text
+  qualificationRuleKn     String?            @db.Text
+  isActive                Boolean            @default(true)
+  version                 Int                @default(1)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  examPattern    ExamPattern         @relation(fields: [examPatternId], references: [id], onDelete: Cascade)
+  papers         ExamPaper[]
+  importantDates ExamImportantDate[]
+
+  @@unique([examPatternId, code])
+  @@unique([examPatternId, displayOrder])
+  @@index([examPatternId])
+  @@map("exam_stages")
+}
+
+model ExamPaper {
+  id                                 String              @id @default(uuid())
+  examStageId                        String
+  code                               String
+  assessmentMode                     ExamAssessmentMode
+  nameEn                             String
+  nameKn                             String
+  shortNameEn                        String?
+  shortNameKn                        String?
+  descriptionEn                      String?             @db.Text
+  descriptionKn                      String?             @db.Text
+  instructionsEn                     String?             @db.Text
+  instructionsKn                     String?             @db.Text
+  mediumRule                         ExamMediumRule      @default(BILINGUAL)
+  mediumInstructionsEn               String?             @db.Text
+  mediumInstructionsKn               String?             @db.Text
+  displayOrder                       Int
+  durationMinutes                    Int?
+  totalQuestions                     Int?
+  questionsToAnswer                  Int?
+  totalMarks                         Decimal             @db.Decimal(10, 2)
+  isQualifying                       Boolean             @default(false)
+  contributesToStageMerit            Boolean             @default(true)
+  qualifyingRuleType                 QualifyingRuleType  @default(NONE)
+  qualifyingValue                    Decimal?            @db.Decimal(10, 2)
+  defaultNegativeMarkingType         NegativeMarkingType @default(NONE)
+  defaultNegativeMarkingValue        Decimal?            @db.Decimal(10, 2)
+  defaultNegativeFractionNumerator   Int?
+  defaultNegativeFractionDenominator Int?
+  calculatorEnabled                  Boolean             @default(false)
+  isActive                           Boolean             @default(true)
+  version                            Int                 @default(1)
+  createdAt                          DateTime            @default(now())
+  updatedAt                          DateTime            @updatedAt
+
+  examStage ExamStage          @relation(fields: [examStageId], references: [id], onDelete: Cascade)
+  sections  ExamPaperSection[]
+
+  @@unique([examStageId, code])
+  @@unique([examStageId, displayOrder])
+  @@index([examStageId])
+  @@map("exam_papers")
+}
+
+model ExamPaperSection {
+  id                          String              @id @default(uuid())
+  examPaperId                 String
+  code                        String
+  questionFormat              ExamQuestionFormat
+  nameEn                      String
+  nameKn                      String
+  descriptionEn               String?             @db.Text
+  descriptionKn               String?             @db.Text
+  instructionsEn              String?             @db.Text
+  instructionsKn              String?             @db.Text
+  displayOrder                Int
+  totalQuestions              Int
+  questionsToAnswer           Int
+  marksPerQuestion            Decimal             @db.Decimal(10, 2)
+  calculatedTotalMarks        Decimal             @db.Decimal(10, 2)
+  durationMinutes             Int?
+  negativeMarkingType         NegativeMarkingType?
+  negativeMarkingValue        Decimal?            @db.Decimal(10, 2)
+  negativeFractionNumerator   Int?
+  negativeFractionDenominator Int?
+  isQualifying                Boolean             @default(false)
+  qualifyingRuleType          QualifyingRuleType  @default(NONE)
+  qualifyingValue             Decimal?            @db.Decimal(10, 2)
+  contributesToPaperMerit     Boolean             @default(true)
+  isActive                    Boolean             @default(true)
+  version                     Int                 @default(1)
+  createdAt                   DateTime            @default(now())
+  updatedAt                   DateTime            @updatedAt
+
+  examPaper ExamPaper @relation(fields: [examPaperId], references: [id], onDelete: Cascade)
+
+  @@unique([examPaperId, code])
+  @@unique([examPaperId, displayOrder])
+  @@index([examPaperId])
+  @@map("exam_paper_sections")
 }

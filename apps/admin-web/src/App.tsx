@@ -5,6 +5,8 @@ import { AdminLogin } from './pages/AdminLogin';
 import { ExamsList } from './pages/exams/ExamsList';
 import { ExamForm } from './pages/exams/ExamForm';
 import { ExamDetail } from './pages/exams/ExamDetail';
+import { ExamStagesPage } from './pages/exams/ExamStagesPage';
+import { ExamPatternBuilderPage } from './pages/exams/ExamPatternBuilderPage';
 import { ExamsPlaceholder } from './pages/exams/ExamsPlaceholder';
 import {
   DashboardPage,
@@ -64,26 +66,21 @@ export const App: React.FC = () => (
         <Route path="exams" element={<ExamsList />} />
         <Route path="exams/new" element={<ExamForm />} />
         <Route path="exams/:id/edit" element={<ExamForm />} />
+        <Route path="exams/:id/pattern" element={<ExamPatternBuilderPage />} />
         <Route path="exams/:id" element={<ExamDetail />} />
-        <Route
-          path="exams/stages"
-          element={<ExamsPlaceholder moduleName="Exam Stages" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
-        />
-        <Route
-          path="exams/pattern"
-          element={<ExamsPlaceholder moduleName="Exam Pattern" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
-        />
+        <Route path="exams/stages" element={<ExamStagesPage />} />
+        <Route path="exams/pattern" element={<ExamPatternBuilderPage />} />
         <Route
           path="exams/syllabus"
-          element={<ExamsPlaceholder moduleName="Exam Syllabus" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
+          element={<ExamsPlaceholder moduleName="Exam Syllabus" nextPrompt="Development Prompt 5 — Exam Syllabus Tree and Bilingual Syllabus Management" />}
         />
         <Route
           path="exams/syllabus-mapping"
-          element={<ExamsPlaceholder moduleName="Syllabus Mapping" nextPrompt="Development Prompt 4 — Exam Stages, Papers and Exam Pattern" />}
+          element={<ExamsPlaceholder moduleName="Syllabus Mapping" nextPrompt="Development Prompt 5 — Exam Syllabus Tree and Bilingual Syllabus Management" />}
         />
         <Route
           path="exams/analytics"
-          element={<ExamsPlaceholder moduleName="Exam Analytics" nextPrompt="Development Prompt 5 or later" />}
+          element={<ExamsPlaceholder moduleName="Exam Analytics" nextPrompt="Development Prompt 6 or later" />}
         />
 
         {/* Other Modules */}

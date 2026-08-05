@@ -26,6 +26,9 @@ export type PermissionKey =
   | 'exams.archive'
   | 'exams.authorities.manage'
   | 'exams.programmes.manage'
+  | 'exams.stages.manage'
+  | 'exams.papers.manage'
+  | 'exams.pattern.manage'
   | 'study_materials.view'
   | 'mcq_tests.view'
   | 'study_plans.view'
@@ -214,4 +217,4 @@ export interface HealthStatus {
 }
 
 export * from './exam.types';
-
+export * from './exam-pattern.types';

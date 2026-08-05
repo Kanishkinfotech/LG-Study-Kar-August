@@ -183,6 +183,55 @@ export const ExamDetail: React.FC = () => {
             </p>
           </Card>
 
+          {/* Exam Pattern & Stages Summary Card */}
+          <Card style={{ padding: '24px', border: '1px solid #fde68a', background: '#fffbeb' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', color: '#78350f' }}>Exam Pattern & Academic Stages</h3>
+                <span style={{ fontSize: '12px', color: '#92400e' }}>Configured stages, papers, and mark rollups</span>
+              </div>
+              <Link
+                to={`/exams/${exam.id}/pattern`}
+                style={{
+                  padding: '8px 16px',
+                  background: '#ef2323',
+                  color: '#ffffff',
+                  borderRadius: '8px',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  textDecoration: 'none',
+                }}
+              >
+                Open Pattern Builder →
+              </Link>
+            </div>
+
+            {(exam as any).patterns && (exam as any).patterns.length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', textAlign: 'center' }}>
+                <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
+                  <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 600 }}>REVISION</div>
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#78350f' }}>Rev {(exam as any).patterns[0].revisionNumber}</div>
+                </div>
+                <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
+                  <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 600 }}>STAGES</div>
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#78350f' }}>{(exam as any).patterns[0].stages?.length || 0}</div>
+                </div>
+                <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
+                  <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 600 }}>TOTAL MARKS</div>
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#ef2323' }}>{(exam as any).patterns[0].totals?.totalMarks || 0}</div>
+                </div>
+                <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
+                  <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 600 }}>STATUS</div>
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#78350f', marginTop: '2px' }}>{(exam as any).patterns[0].status}</div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: '13px', color: '#92400e' }}>
+                No exam pattern configured for this cycle. Click <strong>Open Pattern Builder</strong> to initialize Revision 1.
+              </div>
+            )}
+          </Card>
+
           {/* Eligibility Card */}
           <Card style={{ padding: '24px' }}>
             <h3 style={{ margin: '0 0 16px 0', fontSize: '18px' }}>Eligibility Criteria</h3>

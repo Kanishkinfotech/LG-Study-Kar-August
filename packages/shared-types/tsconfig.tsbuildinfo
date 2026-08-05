@@ -1,1 +1,1 @@
-{"root":["./src/exam.types.ts","./src/index.ts","./src/__tests__/types.test.ts"],"version":"5.9.3"}
+{"root":["./src/exam-pattern.types.ts","./src/exam.types.ts","./src/index.ts","./src/__tests__/types.test.ts"],"version":"5.9.3"}
