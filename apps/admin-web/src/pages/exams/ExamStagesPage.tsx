@@ -219,6 +219,32 @@ export const ExamStagesPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Published Lock Notice Banner */}
+      {isPublished && (
+        <div
+          style={{
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            borderRadius: '12px',
+            padding: '16px 20px',
+            marginBottom: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+          }}
+        >
+          <span style={{ fontSize: '24px' }}>🔒</span>
+          <div>
+            <h4 style={{ margin: '0 0 2px 0', fontSize: '14px', fontWeight: 700, color: '#166534' }}>
+              This Published Revision is Locked & Immutable
+            </h4>
+            <p style={{ margin: 0, fontSize: '13px', color: '#15803d' }}>
+              Published exam pattern stages are read-only. Switch to an active DRAFT revision or create a new revision in the Exam Pattern Builder to edit stages.
+            </p>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>Loading Exam Stages...</div>
       ) : error ? (

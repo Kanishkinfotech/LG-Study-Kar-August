@@ -398,6 +398,52 @@ export const ExamPatternBuilderPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Published Lock Notice Banner */}
+      {isPublished && (
+        <div
+          style={{
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            borderRadius: '12px',
+            padding: '16px 20px',
+            marginBottom: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontSize: '24px' }}>🔒</span>
+            <div>
+              <h4 style={{ margin: '0 0 2px 0', fontSize: '14px', fontWeight: 700, color: '#166534' }}>
+                This Published Revision is Locked & Immutable
+              </h4>
+              <p style={{ margin: 0, fontSize: '13px', color: '#15803d' }}>
+                Published exam patterns are read-only to safeguard live student & exam data. Click <strong>+ Create New Revision</strong> to clone this pattern into an editable DRAFT.
+              </p>
+            </div>
+          </div>
+          <button
+            disabled={actionLoading}
+            onClick={handleCloneRevision}
+            style={{
+              padding: '9px 16px',
+              background: '#9333ea',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 600,
+              fontSize: '13px',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            + Create New Revision
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div style={{ padding: '48px', textAlign: 'center', color: '#64748b' }}>Loading Exam Pattern...</div>
       ) : !patternDetail ? (
