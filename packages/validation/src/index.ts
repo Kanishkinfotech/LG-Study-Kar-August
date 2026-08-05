@@ -128,3 +128,4 @@ export const UpdatePreparationLanguageSchema = z.object({
 export * from './exam';
 export * from './exam-pattern';
 export * from './exam-syllabus';
+export * from './exam-analytics';

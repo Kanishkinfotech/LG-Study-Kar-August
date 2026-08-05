@@ -51,7 +51,7 @@ export const EXAM_SUBMENU = [
   { name: 'Exam Pattern', path: '/exams/pattern', icon: FileText, permission: 'exams.view' as PermissionKey },
   { name: 'Exam Syllabus', path: '/exams/syllabus', icon: ListTree, permission: 'exams.view' as PermissionKey },
   { name: 'Syllabus Mapping', path: '/exams/syllabus-mapping', icon: Network, permission: 'exams.view' as PermissionKey },
-  { name: 'Exam Analytics', path: '/exams/analytics', icon: BarChart3, permission: 'exams.view' as PermissionKey },
+  { name: 'Exam Analytics', path: '/exams/analytics', icon: BarChart3, permission: 'exams.analytics.view' as PermissionKey },
 ];
 
 export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [

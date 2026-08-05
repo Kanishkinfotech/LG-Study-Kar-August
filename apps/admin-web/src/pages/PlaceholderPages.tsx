@@ -52,72 +52,127 @@ export const ModuleRoutePlaceholder: React.FC<RoutePlaceholderProps> = ({
   </div>
 );
 
-export const DashboardPage: React.FC = () => (
-  <div>
-    <Breadcrumb items={[{ label: 'Admin', href: '/' }, { label: 'Dashboard' }]} />
+export const DashboardPage: React.FC = () => {
+  const [overview, setOverview] = React.useState<any>(null);
 
-    {/* Welcome Banner */}
-    <div
-      style={{
-        backgroundColor: '#FFFFFF',
-        borderRadius: '16px',
-        border: '1px solid #E6EAF0',
-        padding: '24px',
-        marginBottom: '24px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        boxShadow: '0 4px 12px 0 rgba(0, 0, 0, 0.03)',
-      }}
-    >
-      <div>
-        <Badge label="System Shell Ready" variant="success" />
-        <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#111827', margin: '8px 0 4px 0' }}>
-          Welcome to Study Karnataka Admin Panel
-        </h2>
-        <p style={{ fontSize: '14px', color: '#64748B', margin: 0 }}>
-          Platform management shell for KPSC, KAS, PSI, and Karnataka state competitive exams.
-        </p>
-      </div>
-      <div style={{ padding: '8px 16px', backgroundColor: '#FDECEC', color: '#EF2323', borderRadius: '10px', fontWeight: 600, fontSize: '13px' }}>
-        Prompt 01 Architecture
-      </div>
-    </div>
+  React.useEffect(() => {
+    const userRaw = localStorage.getItem('admin_user');
+    const user = userRaw ? JSON.parse(userRaw) : null;
+    const perms = user?.permissions || [];
+    const isSuperAdmin = user?.roles?.includes('Super Admin');
 
-    {/* Metric Skeletons (No Fake Data / Fabricated Numbers) */}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-      <MetricCard title="Registered Students" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
-      <MetricCard title="Exam Categories" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
-      <MetricCard title="Study Material Items" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
-      <MetricCard title="MCQ Bank Records" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
-    </div>
+    if (isSuperAdmin || perms.includes('exams.analytics.view')) {
+      import('../services/exam-analytics.service')
+        .then((mod) => mod.fetchPortfolioOverview())
+        .then((data) => setOverview(data))
+        .catch(() => {});
+    }
+  }, []);
 
-    {/* Analytics & Activity Skeleton Grid */}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '24px' }}>
-      <Card title="Activity & Analytics Overview" subtitle="Real-time operational visualizer foundation">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <Skeleton height="32px" />
-          <Skeleton height="32px" />
-          <Skeleton height="32px" />
-          <p style={{ fontSize: '12px', color: '#94A3B8', textAlign: 'center', margin: '8px 0 0 0' }}>
-            Data streams will connect when Prompt 2 domain services are deployed.
+  return (
+    <div>
+      <Breadcrumb items={[{ label: 'Admin', href: '/' }, { label: 'Dashboard' }]} />
+
+      {/* Welcome Banner */}
+      <div
+        style={{
+          backgroundColor: '#FFFFFF',
+          borderRadius: '16px',
+          border: '1px solid #E6EAF0',
+          padding: '24px',
+          marginBottom: '24px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          boxShadow: '0 4px 12px 0 rgba(0, 0, 0, 0.03)',
+        }}
+      >
+        <div>
+          <Badge label="Exams Domain Operational" variant="success" />
+          <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#111827', margin: '8px 0 4px 0' }}>
+            Welcome to Study Karnataka Admin Panel
+          </h2>
+          <p style={{ fontSize: '14px', color: '#64748B', margin: 0 }}>
+            Platform management shell for KPSC, KAS, PSI, and Karnataka state competitive exams.
           </p>
         </div>
-      </Card>
-
-      <Card title="Recent Admin Audit Logs" subtitle="System events and security audit trail">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <Skeleton height="28px" />
-          <Skeleton height="28px" />
-          <Skeleton height="28px" />
-          <p style={{ fontSize: '12px', color: '#94A3B8', textAlign: 'center', margin: '8px 0 0 0' }}>
-            Audit log records will stream here.
-          </p>
+        <div style={{ padding: '8px 16px', backgroundColor: '#FDECEC', color: '#EF2323', borderRadius: '10px', fontWeight: 600, fontSize: '13px' }}>
+          Prompt 06 Exam Analytics
         </div>
-      </Card>
+      </div>
+
+      {/* Exam Readiness Widget (Prompt 6) */}
+      {overview && (
+        <Card title="Exam Portfolio Readiness Overview" subtitle="Real-time exam readiness diagnostics & publication readiness" style={{ marginBottom: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginTop: '12px' }}>
+            <div style={{ padding: '12px', backgroundColor: '#ECFDF5', borderRadius: '8px', borderLeft: '4px solid #10B981' }}>
+              <div style={{ fontSize: '11px', color: '#047857', fontWeight: 700 }}>LIVE EXAMS</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#065F46' }}>{overview.readinessCounts.LIVE || 0}</div>
+            </div>
+            <div style={{ padding: '12px', backgroundColor: '#E0F2FE', borderRadius: '8px', borderLeft: '4px solid #0EA5E9' }}>
+              <div style={{ fontSize: '11px', color: '#0369A1', fontWeight: 700 }}>READY EXAMS</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#075985' }}>{overview.readinessCounts.READY || 0}</div>
+            </div>
+            <div style={{ padding: '12px', backgroundColor: '#FEF2F2', borderRadius: '8px', borderLeft: '4px solid #EF4444' }}>
+              <div style={{ fontSize: '11px', color: '#991B1B', fontWeight: 700 }}>BLOCKED EXAMS</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#7F1D1D' }}>{overview.readinessCounts.BLOCKED || 0}</div>
+            </div>
+            <div style={{ padding: '12px', backgroundColor: '#FFFBEB', borderRadius: '8px', borderLeft: '4px solid #F59E0B' }}>
+              <div style={{ fontSize: '11px', color: '#92400E', fontWeight: 700 }}>REVIEW PENDING</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#78350F' }}>{overview.statusCounts.REVIEW_PENDING || 0}</div>
+            </div>
+            <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '8px', borderLeft: '4px solid #64748B' }}>
+              <div style={{ fontSize: '11px', color: '#475569', fontWeight: 700 }}>MISSING PATTERN</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#1E293B' }}>{overview.patternReadinessCounts.missingPattern || 0}</div>
+            </div>
+            <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '8px', borderLeft: '4px solid #64748B' }}>
+              <div style={{ fontSize: '11px', color: '#475569', fontWeight: 700 }}>MISSING SYLLABUS</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#1E293B' }}>{overview.syllabusReadinessCounts.missingSyllabus || 0}</div>
+            </div>
+          </div>
+          <div style={{ marginTop: '16px', textAlign: 'right' }}>
+            <a href="/exams/analytics" style={{ color: '#D97706', textDecoration: 'none', fontWeight: 600, fontSize: '14px' }}>
+              Open Exam Analytics Dashboard &rarr;
+            </a>
+          </div>
+        </Card>
+      )}
+
+      {/* Metric Skeletons (No Fake Data / Fabricated Numbers) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+        <MetricCard title="Registered Students" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
+        <MetricCard title="Exam Categories" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
+        <MetricCard title="Study Material Items" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
+        <MetricCard title="MCQ Bank Records" value="--" badgeText="Pending Module" changeLabel="Data will be available once business modules are activated." />
+      </div>
+
+      {/* Analytics & Activity Skeleton Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '24px' }}>
+        <Card title="Activity & Analytics Overview" subtitle="Real-time operational visualizer foundation">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <Skeleton height="32px" />
+            <Skeleton height="32px" />
+            <Skeleton height="32px" />
+            <p style={{ fontSize: '12px', color: '#94A3B8', textAlign: 'center', margin: '8px 0 0 0' }}>
+              Data streams will connect when Prompt 2 domain services are deployed.
+            </p>
+          </div>
+        </Card>
+
+        <Card title="Recent Admin Audit Logs" subtitle="System events and security audit trail">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <Skeleton height="28px" />
+            <Skeleton height="28px" />
+            <Skeleton height="28px" />
+            <p style={{ fontSize: '12px', color: '#94A3B8', textAlign: 'center', margin: '8px 0 0 0' }}>
+              Audit log records will stream here.
+            </p>
+          </div>
+        </Card>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const ExamsPage: React.FC = () => (
   <ModuleRoutePlaceholder

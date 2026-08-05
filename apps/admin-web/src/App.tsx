@@ -8,6 +8,8 @@ import { ExamDetail } from './pages/exams/ExamDetail';
 import { ExamStagesPage } from './pages/exams/ExamStagesPage';
 import { ExamPatternBuilderPage } from './pages/exams/ExamPatternBuilderPage';
 import { ExamSyllabusPage } from './pages/exams/ExamSyllabusPage';
+import { ExamAnalyticsPage } from './pages/exams/ExamAnalyticsPage';
+import { ExamReadinessDetailPage } from './pages/exams/ExamReadinessDetailPage';
 import { ExamsPlaceholder } from './pages/exams/ExamsPlaceholder';
 import {
   DashboardPage,
@@ -66,6 +68,8 @@ export const App: React.FC = () => (
         {/* Exams Domain Routes */}
         <Route path="exams" element={<ExamsList />} />
         <Route path="exams/new" element={<ExamForm />} />
+        <Route path="exams/analytics" element={<ExamAnalyticsPage />} />
+        <Route path="exams/:id/analytics" element={<ExamReadinessDetailPage />} />
         <Route path="exams/:id/edit" element={<ExamForm />} />
         <Route path="exams/:id/pattern" element={<ExamPatternBuilderPage />} />
         <Route path="exams/:examId/syllabus" element={<ExamSyllabusPage />} />
@@ -75,11 +79,7 @@ export const App: React.FC = () => (
         <Route path="exams/syllabus" element={<ExamSyllabusPage />} />
         <Route
           path="exams/syllabus-mapping"
-          element={<ExamsPlaceholder moduleName="Syllabus Mapping" nextPrompt="Development Prompt 5 — Exam Syllabus Tree and Bilingual Syllabus Management" />}
-        />
-        <Route
-          path="exams/analytics"
-          element={<ExamsPlaceholder moduleName="Exam Analytics" nextPrompt="Development Prompt 6 or later" />}
+          element={<ExamsPlaceholder moduleName="Syllabus Mapping" nextPrompt="Development Prompt 7 or later" />}
         />
 
         {/* Other Modules */}

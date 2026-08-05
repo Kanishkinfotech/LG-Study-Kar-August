@@ -389,6 +389,10 @@ model ExamCycle {
   syllabi           ExamSyllabus[]
 
   @@unique([programmeId, cycleCode])
+  @@index([status, visibility])
+  @@index([cycleYear])
+  @@index([programmeId, status])
+  @@index([updatedAt])
   @@map("exam_cycles")
 }
 
@@ -433,6 +437,8 @@ model ExamImportantDate {
   examCycle ExamCycle  @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
   examStage ExamStage? @relation(fields: [examStageId], references: [id], onDelete: SetNull)
 
+  @@index([examCycleId, startAt])
+  @@index([examStageId])
   @@map("exam_important_dates")
 }
 
@@ -591,6 +597,8 @@ model ExamPattern {
 
   @@unique([examCycleId, revisionNumber])
   @@index([examCycleId])
+  @@index([examCycleId, status, isCurrent])
+  @@index([updatedAt])
   @@map("exam_patterns")
 }
 
@@ -788,6 +796,8 @@ model ExamSyllabus {
   @@unique([examCycleId, revisionNumber])
   @@index([examCycleId])
   @@index([examPatternId])
+  @@index([examCycleId, status, isCurrent])
+  @@index([updatedAt])
   @@map("exam_syllabi")
 }
 
@@ -827,5 +837,7 @@ model ExamSyllabusNode {
   @@index([parentId])
   @@index([examStageId])
   @@index([examPaperId])
+  @@index([examSyllabusId, isActive])
+  @@index([examSyllabusId, nodeType])
   @@map("exam_syllabus_nodes")
 }

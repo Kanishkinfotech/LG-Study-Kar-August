@@ -30,6 +30,7 @@ export type PermissionKey =
   | 'exams.papers.manage'
   | 'exams.pattern.manage'
   | 'exams.syllabus.manage'
+  | 'exams.analytics.view'
   | 'study_materials.view'
   | 'mcq_tests.view'
   | 'study_plans.view'
@@ -220,3 +221,4 @@ export interface HealthStatus {
 export * from './exam.types';
 export * from './exam-pattern.types';
 export * from './exam-syllabus.types';
+export * from './exam-analytics.types';
