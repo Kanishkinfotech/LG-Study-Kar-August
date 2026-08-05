@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Edit3, Globe, ExternalLink, CheckCircle, Send } from 'lucide-react';
+import { ArrowLeft, Edit3, Globe, ExternalLink, CheckCircle, Send, BookOpen } from 'lucide-react';
 import { Button, Card, Badge } from '@study-karnataka/ui';
 import { ExamCycle, PermissionKey } from '@study-karnataka/shared-types';
 import { fetchExamById, triggerWorkflowAction } from '../../services/examApi';
@@ -116,6 +116,12 @@ export const ExamDetail: React.FC = () => {
               ಕನ್ನಡ
             </button>
           </div>
+
+          <Link to={`/exams/${exam.id}/syllabus`}>
+            <Button variant="primary">
+              <BookOpen size={16} style={{ marginRight: '6px' }} /> Exam Syllabus
+            </Button>
+          </Link>
 
           {hasPerm('exams.update') && (
             <Link to={`/exams/${exam.id}/edit`}>

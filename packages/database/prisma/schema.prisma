@@ -168,6 +168,12 @@ model AdminUser {
   auditLogs  AdminAuditLog[]
   sessions   UserSession[]
 
+  syllabiReviewed  ExamSyllabus[] @relation("SyllabusReviewedBy")
+  syllabiApproved  ExamSyllabus[] @relation("SyllabusApprovedBy")
+  syllabiPublished ExamSyllabus[] @relation("SyllabusPublishedBy")
+  syllabiCreated   ExamSyllabus[] @relation("SyllabusCreatedBy")
+  syllabiUpdated   ExamSyllabus[] @relation("SyllabusUpdatedBy")
+
   @@map("admin_users")
 }
 
@@ -380,6 +386,7 @@ model ExamCycle {
   officialResources ExamOfficialResource[]
   seo               ExamSEO?
   patterns          ExamPattern[]
+  syllabi           ExamSyllabus[]
 
   @@unique([programmeId, cycleCode])
   @@map("exam_cycles")
@@ -441,7 +448,8 @@ model ExamOfficialResource {
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
-  examCycle ExamCycle @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  examCycle ExamCycle      @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  syllabi   ExamSyllabus[]
 
   @@map("exam_official_resources")
 }
@@ -579,6 +587,7 @@ model ExamPattern {
 
   examCycle ExamCycle   @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
   stages    ExamStage[]
+  syllabi   ExamSyllabus[]
 
   @@unique([examCycleId, revisionNumber])
   @@index([examCycleId])
@@ -613,6 +622,7 @@ model ExamStage {
   examPattern    ExamPattern         @relation(fields: [examPatternId], references: [id], onDelete: Cascade)
   papers         ExamPaper[]
   importantDates ExamImportantDate[]
+  syllabusNodes  ExamSyllabusNode[]
 
   @@unique([examPatternId, code])
   @@unique([examPatternId, displayOrder])
@@ -655,8 +665,9 @@ model ExamPaper {
   createdAt                          DateTime            @default(now())
   updatedAt                          DateTime            @updatedAt
 
-  examStage ExamStage          @relation(fields: [examStageId], references: [id], onDelete: Cascade)
-  sections  ExamPaperSection[]
+  examStage     ExamStage          @relation(fields: [examStageId], references: [id], onDelete: Cascade)
+  sections      ExamPaperSection[]
+  syllabusNodes ExamSyllabusNode[]
 
   @@unique([examStageId, code])
   @@unique([examStageId, displayOrder])
@@ -700,4 +711,121 @@ model ExamPaperSection {
   @@unique([examPaperId, displayOrder])
   @@index([examPaperId])
   @@map("exam_paper_sections")
+}
+
+// -----------------------------------------------------------------------------
+// PROMPT 5: EXAM SYLLABUS TREE & BILINGUAL SYLLABUS MANAGEMENT
+// -----------------------------------------------------------------------------
+
+enum ExamSyllabusStatus {
+  DRAFT
+  REVIEW_PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ExamSyllabusNodeType {
+  SUBJECT
+  SECTION
+  UNIT
+  TOPIC
+  SUBTOPIC
+  KNOWLEDGE_AREA
+  THEME
+  OTHER
+}
+
+enum ExamSyllabusScopeType {
+  GLOBAL
+  STAGE
+  PAPER
+}
+
+model ExamSyllabus {
+  id                    String             @id @default(uuid())
+  examCycleId           String
+  examPatternId         String
+  revisionNumber        Int
+  sourceSyllabusId      String?
+  titleEn               String
+  titleKn               String
+  descriptionEn         String?            @db.Text
+  descriptionKn         String?            @db.Text
+  generalInstructionsEn String?            @db.Text
+  generalInstructionsKn String?            @db.Text
+  sourceResourceId      String?
+  sourceReference       String?
+  status                ExamSyllabusStatus @default(DRAFT)
+  isCurrent             Boolean            @default(false)
+  reviewSubmittedAt     DateTime?
+  reviewedAt            DateTime?
+  reviewedByAdminId     String?
+  approvedAt            DateTime?
+  approvedByAdminId     String?
+  publishedAt           DateTime?
+  publishedByAdminId    String?
+  archivedAt            DateTime?
+  createdByAdminId      String?
+  updatedByAdminId      String?
+  version               Int                @default(1)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  examCycle         ExamCycle             @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  examPattern       ExamPattern           @relation(fields: [examPatternId], references: [id], onDelete: Cascade)
+  sourceSyllabus    ExamSyllabus?         @relation("SyllabusCloningRelation", fields: [sourceSyllabusId], references: [id], onDelete: SetNull)
+  derivedSyllabi    ExamSyllabus[]        @relation("SyllabusCloningRelation")
+  sourceResource    ExamOfficialResource? @relation(fields: [sourceResourceId], references: [id], onDelete: SetNull)
+  reviewedByAdmin   AdminUser?            @relation("SyllabusReviewedBy", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+  approvedByAdmin   AdminUser?            @relation("SyllabusApprovedBy", fields: [approvedByAdminId], references: [id], onDelete: SetNull)
+  publishedByAdmin  AdminUser?            @relation("SyllabusPublishedBy", fields: [publishedByAdminId], references: [id], onDelete: SetNull)
+  createdByAdmin    AdminUser?            @relation("SyllabusCreatedBy", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  updatedByAdmin    AdminUser?            @relation("SyllabusUpdatedBy", fields: [updatedByAdminId], references: [id], onDelete: SetNull)
+  nodes             ExamSyllabusNode[]
+
+  @@unique([examCycleId, revisionNumber])
+  @@index([examCycleId])
+  @@index([examPatternId])
+  @@map("exam_syllabi")
+}
+
+model ExamSyllabusNode {
+  id              String                @id @default(uuid())
+  examSyllabusId  String
+  parentId        String?
+  code            String
+  nodeType        ExamSyllabusNodeType
+  scopeType       ExamSyllabusScopeType @default(GLOBAL)
+  examStageId     String?
+  examPaperId     String?
+  nameEn          String
+  nameKn          String
+  shortNameEn     String?
+  shortNameKn     String?
+  descriptionEn   String?               @db.Text
+  descriptionKn   String?               @db.Text
+  officialTextEn  String?               @db.Text
+  officialTextKn  String?               @db.Text
+  sourceReference String?
+  displayOrder    Int
+  depth           Int                   @default(1)
+  isActive        Boolean               @default(true)
+  version         Int                   @default(1)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  examSyllabus ExamSyllabus       @relation(fields: [examSyllabusId], references: [id], onDelete: Cascade)
+  parent       ExamSyllabusNode?  @relation("SyllabusNodeHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children     ExamSyllabusNode[] @relation("SyllabusNodeHierarchy")
+  examStage    ExamStage?         @relation(fields: [examStageId], references: [id], onDelete: SetNull)
+  examPaper    ExamPaper?         @relation(fields: [examPaperId], references: [id], onDelete: SetNull)
+
+  @@unique([examSyllabusId, code])
+  @@index([examSyllabusId])
+  @@index([parentId])
+  @@index([examStageId])
+  @@index([examPaperId])
+  @@map("exam_syllabus_nodes")
 }

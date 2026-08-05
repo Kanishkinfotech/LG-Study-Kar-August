@@ -12,6 +12,8 @@ import examAdminRoutes from './routes/exam.admin.routes';
 import examPublicRoutes from './routes/exam.public.routes';
 import { examPatternAdminRoutes } from './routes/exam-pattern.admin.routes';
 import { examPatternPublicRoutes } from './routes/exam-pattern.public.routes';
+import { examSyllabusAdminRoutes } from './routes/exam-syllabus.admin.routes';
+import { examSyllabusPublicRoutes } from './routes/exam-syllabus.public.routes';
 import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
 import { sendError } from './utils/response';
@@ -39,6 +41,8 @@ app.use('/api/v1', examAdminRoutes);
 app.use('/api/v1', examPublicRoutes);
 app.use('/api/v1', examPatternAdminRoutes);
 app.use('/api/v1', examPatternPublicRoutes);
+app.use('/api/v1', examSyllabusAdminRoutes);
+app.use('/api/v1', examSyllabusPublicRoutes);
 
 // Also mount without prefix for fallback convenience
 app.use(authStudentRoutes);
@@ -49,6 +53,8 @@ app.use(examAdminRoutes);
 app.use(examPublicRoutes);
 app.use(examPatternAdminRoutes);
 app.use(examPatternPublicRoutes);
+app.use(examSyllabusAdminRoutes);
+app.use(examSyllabusPublicRoutes);
 
 // 404 Not Found Handler
 app.use((req: Request, res: Response) => {
