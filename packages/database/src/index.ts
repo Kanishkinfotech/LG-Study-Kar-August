@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 
 export * from '@prisma/client';
 export * from './seedData';
+export * from './seed';
 
 let globalPrisma: PrismaClient | undefined;
 

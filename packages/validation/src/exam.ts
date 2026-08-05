@@ -150,6 +150,7 @@ export const ExamImportantDateInputSchema = z.object({
   endAt: z.preprocess((val) => (val && typeof val === 'string' ? new Date(val) : val), z.date().optional().nullable()),
   isTentative: z.boolean().default(false),
   displayOrder: z.number().int().default(0),
+  examStageId: z.string().uuid().optional().nullable(),
 });
 
 export const ExamOfficialResourceInputSchema = z.object({

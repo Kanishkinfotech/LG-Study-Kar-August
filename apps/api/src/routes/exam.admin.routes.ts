@@ -961,6 +961,18 @@ router.post(
         return;
       }
 
+      if (parseResult.data.examStageId) {
+        const stage = await prisma.examStage.findFirst({
+          where: { id: parseResult.data.examStageId },
+          include: { examPattern: true },
+        });
+
+        if (!stage || stage.examPattern.examCycleId !== examCycleId) {
+          res.status(400).json(sendError('CROSS_CYCLE_STAGE_LINKING_REJECTED', 'Cross-cycle stage linking is rejected. A Stage-linked important date can only reference a Stage belonging to the same Exam Cycle.'));
+          return;
+        }
+      }
+
       const created = await prisma.examImportantDate.create({
         data: { examCycleId, ...parseResult.data },
       });
