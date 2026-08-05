@@ -14,11 +14,25 @@ async function parseResponse(res: Response, defaultError: string) {
   const contentType = res.headers.get('content-type');
   if (contentType && contentType.includes('application/json')) {
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || defaultError);
+    if (!res.ok) {
+      if (res.status === 401) {
+        localStorage.removeItem('admin_token');
+        localStorage.removeItem('admin_user');
+        window.location.href = '/login';
+      }
+      throw new Error(data.error?.message || defaultError);
+    }
     return data;
   }
   const text = await res.text();
-  if (!res.ok) throw new Error(text || `${defaultError} (HTTP ${res.status})`);
+  if (!res.ok) {
+    if (res.status === 401) {
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_user');
+      window.location.href = '/login';
+    }
+    throw new Error(text || `${defaultError} (HTTP ${res.status})`);
+  }
   return { data: text };
 }
 
