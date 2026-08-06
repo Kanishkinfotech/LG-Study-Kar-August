@@ -136,7 +136,7 @@ As explicitly mandated by Prompt 6 boundaries, the following were **NOT** implem
 ### E. Validation Results Summary
 - `pnpm lint`: PASS
 - `pnpm typecheck`: PASS (10/10 workspace projects clean)
-- `pnpm test`: PASS (74/74 monorepo tests passing clean against `study_karnataka_test`)
+- `pnpm test`: PASS (77/77 monorepo tests passing clean against `study_karnataka_test`)
 - `pnpm build`: PASS (all 10 workspace packages & web apps compiled cleanly)
 - `pnpm db:migrate:deploy`: PASS (no pending migrations)
 - `pnpm db:seed`: PASS (baseline seed data populated cleanly)
@@ -145,5 +145,41 @@ As explicitly mandated by Prompt 6 boundaries, the following were **NOT** implem
 
 ---
 
-*Corrective Verification complete, verified, and sealed for Development Prompt 6.*
+## 8. Final Repository-Safety Closure
+
+### A. Git Commit Hashes
+- **Prompt 6 Closure Commit Hash**: `19371e7b46c6531df1f362efab03c00d98fbaa0d` (`chore: close Prompt 6 analytics and syllabus loading verification`)
+- **Safety Finalization Commit Hash**: `bfb8064af7414f7560d3aac240080f87b9ab8248` (`chore: finalize Prompt 6 test database safety`)
+
+### B. Backup-File Safety
+- Untracked `study_karnataka_backup.sql` and `study_karnataka_dev_backup.sql` from Git index.
+- Added `*.sql` and `docs/checkpoints/backups/` to `.gitignore`.
+- Verified `git ls-files | grep -E "(study_karnataka_backup\.sql|\.env\.test)$"` returns 0 tracked files.
+- Preserved verified copies of PostgreSQL dumps outside repository in `/Users/kanishk/.gemini/antigravity/backups/`.
+
+### C. Test-Environment Safety
+- Untracked `.env.test` containing credentials from Git index and added `.env.test` to `.gitignore`.
+- Created `.env.test.example` with sanitized placeholder configuration for test setup documentation.
+- Verified automated integration tests execute against `TEST_DATABASE_URL` (`study_karnataka_test`).
+- Added unit tests in `apps/api/src/__tests__/testGuard.test.ts` validating `assertTestDatabase()` rejection of `study_karnataka`, production database names, and non-test URLs, while accepting `study_karnataka_test`.
+
+### D. Development Database Counts Verification
+- **Legitimate Baseline Records**: `KPSC` Authority, `KAS_GP` Programme, and `KAS_2026_GP` Exam Cycle.
+- **Before `pnpm test` Execution**:
+  - `ExamAuthority`: **1**
+  - `ExamProgramme`: **1**
+  - `ExamCycle`: **1**
+- **After `pnpm test` Execution**:
+  - `ExamAuthority`: **1**
+  - `ExamProgramme`: **1**
+  - `ExamCycle`: **1**
+- Zero test fixture leakage into development database confirmed.
+
+### E. Working Tree Status
+- `git status`: `nothing to commit, working tree clean`
+
+---
+
+*Verified, repository-safe, and sealed for Development Prompt 6.*
+
 
