@@ -10,10 +10,14 @@ import { ExamPatternBuilderPage } from './pages/exams/ExamPatternBuilderPage';
 import { ExamSyllabusPage } from './pages/exams/ExamSyllabusPage';
 import { ExamAnalyticsPage } from './pages/exams/ExamAnalyticsPage';
 import { ExamReadinessDetailPage } from './pages/exams/ExamReadinessDetailPage';
-import { ExamsPlaceholder } from './pages/exams/ExamsPlaceholder';
+import { AcademicCategoriesPage } from './pages/taxonomy/AcademicCategoriesPage';
+import { AcademicSubcategoriesPage } from './pages/taxonomy/AcademicSubcategoriesPage';
+import { AllContentPage } from './pages/study-materials/AllContentPage';
+import { StudyMaterialFormPage } from './pages/study-materials/StudyMaterialFormPage';
+import { StudyMaterialDetailPage } from './pages/study-materials/StudyMaterialDetailPage';
+import { StudyMaterialsPlaceholder } from './pages/study-materials/StudyMaterialsPlaceholder';
 import {
   DashboardPage,
-  StudyMaterialsPage,
   McqLibraryPage,
   StudyPlansPage,
   StudentsPage,
@@ -77,13 +81,24 @@ export const App: React.FC = () => (
         <Route path="exams/stages" element={<ExamStagesPage />} />
         <Route path="exams/pattern" element={<ExamPatternBuilderPage />} />
         <Route path="exams/syllabus" element={<ExamSyllabusPage />} />
-        <Route
-          path="exams/syllabus-mapping"
-          element={<ExamsPlaceholder moduleName="Syllabus Mapping" nextPrompt="Development Prompt 7 or later" />}
-        />
+        <Route path="exams/syllabus-mapping" element={<StudyMaterialsPlaceholder />} />
+
+        {/* Academic Taxonomy Routes */}
+        <Route path="taxonomy/categories" element={<AcademicCategoriesPage />} />
+        <Route path="taxonomy/subcategories" element={<AcademicSubcategoriesPage />} />
+
+        {/* Study Materials Foundation Routes */}
+        <Route path="study-materials" element={<AllContentPage />} />
+        <Route path="study-materials/new" element={<StudyMaterialFormPage />} />
+        <Route path="study-materials/:studyMaterialId/edit" element={<StudyMaterialFormPage />} />
+        <Route path="study-materials/:studyMaterialId" element={<StudyMaterialDetailPage />} />
+        <Route path="study-materials/subject-modules" element={<StudyMaterialsPlaceholder />} />
+        <Route path="study-materials/revision-notes" element={<StudyMaterialsPlaceholder />} />
+        <Route path="study-materials/kannada-learning" element={<StudyMaterialsPlaceholder />} />
+        <Route path="study-materials/review-queue" element={<StudyMaterialsPlaceholder />} />
+        <Route path="study-materials/publication-history" element={<StudyMaterialsPlaceholder />} />
 
         {/* Other Modules */}
-        <Route path="study-materials" element={<StudyMaterialsPage />} />
         <Route path="mcq-library" element={<McqLibraryPage />} />
         <Route path="study-plans" element={<StudyPlansPage />} />
         <Route path="students" element={<StudentsPage />} />

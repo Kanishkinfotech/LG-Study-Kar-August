@@ -129,3 +129,5 @@ export * from './exam';
 export * from './exam-pattern';
 export * from './exam-syllabus';
 export * from './exam-analytics';
+export * from './academic-taxonomy';
+export * from './study-material';

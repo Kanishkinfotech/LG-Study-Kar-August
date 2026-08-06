@@ -26,6 +26,10 @@ import {
   ListTree,
   Network,
   BarChart3,
+  FolderTree,
+  Globe,
+  CheckSquare,
+  History,
 } from 'lucide-react';
 import { SearchInput, DropdownMenu } from '@study-karnataka/ui';
 import { PermissionKey } from '@study-karnataka/shared-types';
@@ -54,6 +58,18 @@ export const EXAM_SUBMENU = [
   { name: 'Exam Analytics', path: '/exams/analytics', icon: BarChart3, permission: 'exams.analytics.view' as PermissionKey },
 ];
 
+export const STUDY_MATERIALS_SUBMENU = [
+  { name: 'All Content', path: '/study-materials', icon: BookOpen, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Add Content', path: '/study-materials/new', icon: PlusCircle, permission: 'study_materials.create' as PermissionKey },
+  { name: 'Categories', path: '/taxonomy/categories', icon: FolderTree, permission: 'academic_taxonomy.manage' as PermissionKey },
+  { name: 'Subcategories & Taxonomy Tree', path: '/taxonomy/subcategories', icon: Network, permission: 'academic_taxonomy.manage' as PermissionKey },
+  { name: 'Subject Modules', path: '/study-materials/subject-modules', icon: Layers, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Revision Notes', path: '/study-materials/revision-notes', icon: FileText, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Kannada Learning', path: '/study-materials/kannada-learning', icon: Globe, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Content Review Queue', path: '/study-materials/review-queue', icon: CheckSquare, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Publication History', path: '/study-materials/publication-history', icon: History, permission: 'study_materials.view' as PermissionKey },
+];
+
 export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard, permission: 'dashboard.view' },
   {
@@ -63,7 +79,13 @@ export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
     permission: 'exams.view',
     subItems: EXAM_SUBMENU,
   },
-  { name: 'Study Materials', path: '/study-materials', icon: BookOpen, permission: 'study_materials.view' },
+  {
+    name: 'Study Materials',
+    path: '/study-materials',
+    icon: BookOpen,
+    permission: 'study_materials.view',
+    subItems: STUDY_MATERIALS_SUBMENU,
+  },
   { name: 'MCQ Library & Tests', path: '/mcq-library', icon: HelpCircle, permission: 'mcq_tests.view' },
   { name: 'Study Plans', path: '/study-plans', icon: CalendarCheck, permission: 'study_plans.view' },
   { name: 'Students', path: '/students', icon: Users, permission: 'students.view' },

@@ -52,6 +52,11 @@ export const INITIAL_PERMISSIONS = [
   { code: 'admin.roles.view', name: 'View Roles and Permissions', description: 'View role permission matrices' },
   { code: 'admin.roles.manage', name: 'Manage System Roles', description: 'Assign or modify administrative roles' },
   { code: 'audit_logs.view', name: 'View Audit Trail', description: 'View system and security audit logs' },
+  { code: 'academic_taxonomy.manage', name: 'Manage Academic Taxonomy', description: 'Create, edit, reorder, move, activate, deactivate, and manage academic taxonomy hierarchy' },
+  { code: 'study_materials.create', name: 'Create Study Materials', description: 'Create canonical study material records and English/Kannada draft locales' },
+  { code: 'study_materials.update', name: 'Update Study Materials', description: 'Update canonical study material details, draft locales, and taxonomy mappings' },
+  { code: 'study_materials.archive', name: 'Archive Study Materials', description: 'Archive and restore canonical study material records' },
+  { code: 'study_materials.delete_draft', name: 'Delete Draft Study Materials', description: 'Delete eligible draft study material records' },
 ];
 
 export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
@@ -70,11 +75,16 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
     'exams.syllabus.manage',
     'exams.analytics.view',
     'study_materials.view',
+    'academic_taxonomy.manage',
+    'study_materials.create',
+    'study_materials.update',
+    'study_materials.archive',
+    'study_materials.delete_draft',
     'mcq_tests.view',
     'study_plans.view',
     'current_affairs.view',
     'quick_revision.view',
   ],
-  'Content Reviewer': ['dashboard.view', 'exams.view', 'exams.review', 'exams.approve', 'exams.analytics.view'],
+  'Content Reviewer': ['dashboard.view', 'exams.view', 'exams.review', 'exams.approve', 'exams.analytics.view', 'study_materials.view'],
   'Support Executive': ['dashboard.view', 'students.view', 'subscriptions_payments.view', 'support.view'],
 };

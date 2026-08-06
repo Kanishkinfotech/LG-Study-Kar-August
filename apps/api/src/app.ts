@@ -15,6 +15,8 @@ import { examPatternPublicRoutes } from './routes/exam-pattern.public.routes';
 import { examSyllabusAdminRoutes } from './routes/exam-syllabus.admin.routes';
 import { examSyllabusPublicRoutes } from './routes/exam-syllabus.public.routes';
 import { examAnalyticsAdminRoutes } from './routes/exam-analytics.admin.routes';
+import academicTaxonomyAdminRoutes from './routes/academic-taxonomy.admin.routes';
+import studyMaterialAdminRoutes from './routes/study-material.admin.routes';
 import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
 import { sendError } from './utils/response';
@@ -45,6 +47,8 @@ app.use('/api/v1', examPatternPublicRoutes);
 app.use('/api/v1', examSyllabusAdminRoutes);
 app.use('/api/v1', examSyllabusPublicRoutes);
 app.use('/api/v1', examAnalyticsAdminRoutes);
+app.use('/api/v1/admin/academic-taxonomy', academicTaxonomyAdminRoutes);
+app.use('/api/v1/admin/study-materials', studyMaterialAdminRoutes);
 
 // Also mount without prefix for fallback convenience
 app.use(authStudentRoutes);

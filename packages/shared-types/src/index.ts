@@ -47,7 +47,12 @@ export type PermissionKey =
   | 'auth.sessions.revoke'
   | 'admin.roles.view'
   | 'admin.roles.manage'
-  | 'audit_logs.view';
+  | 'audit_logs.view'
+  | 'academic_taxonomy.manage'
+  | 'study_materials.create'
+  | 'study_materials.update'
+  | 'study_materials.archive'
+  | 'study_materials.delete_draft';
 
 export interface StudentLanguagePreference {
   language: PreparationLanguage;
@@ -222,3 +227,5 @@ export * from './exam.types';
 export * from './exam-pattern.types';
 export * from './exam-syllabus.types';
 export * from './exam-analytics.types';
+export * from './academic-taxonomy.types';
+export * from './study-material.types';

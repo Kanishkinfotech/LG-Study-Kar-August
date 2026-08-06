@@ -841,3 +841,228 @@ model ExamSyllabusNode {
   @@index([examSyllabusId, nodeType])
   @@map("exam_syllabus_nodes")
 }
+
+// ==========================================
+// PROMPT 07: SHARED ACADEMIC TAXONOMY MODELS
+// ==========================================
+
+model AcademicCategory {
+  id               String   @id @default(uuid())
+  code             String   @unique
+  nameEn           String
+  nameKn           String
+  shortNameEn      String?
+  shortNameKn      String?
+  slugEn           String   @unique
+  slugKn           String   @unique
+  descriptionEn    String?  @db.Text
+  descriptionKn    String?  @db.Text
+  displayOrder     Int      @default(1)
+  isActive         Boolean  @default(true)
+  createdByAdminId String?
+  updatedByAdminId String?
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  subcategories         AcademicSubcategory[]
+  studyMaterialMappings StudyMaterialTaxonomyMapping[]
+
+  @@index([code])
+  @@index([isActive, displayOrder])
+  @@map("academic_categories")
+}
+
+model AcademicSubcategory {
+  id               String   @id @default(uuid())
+  categoryId       String
+  code             String
+  nameEn           String
+  nameKn           String
+  shortNameEn      String?
+  shortNameKn      String?
+  slugEn           String
+  slugKn           String
+  descriptionEn    String?  @db.Text
+  descriptionKn    String?  @db.Text
+  displayOrder     Int      @default(1)
+  isActive         Boolean  @default(true)
+  createdByAdminId String?
+  updatedByAdminId String?
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  category              AcademicCategory               @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  topics                AcademicTopic[]
+  studyMaterialMappings StudyMaterialTaxonomyMapping[]
+
+  @@unique([categoryId, code])
+  @@unique([categoryId, slugEn])
+  @@unique([categoryId, slugKn])
+  @@index([categoryId, displayOrder])
+  @@index([categoryId, isActive])
+  @@map("academic_subcategories")
+}
+
+model AcademicTopic {
+  id               String   @id @default(uuid())
+  subcategoryId    String
+  code             String
+  nameEn           String
+  nameKn           String
+  shortNameEn      String?
+  shortNameKn      String?
+  slugEn           String
+  slugKn           String
+  descriptionEn    String?  @db.Text
+  descriptionKn    String?  @db.Text
+  displayOrder     Int      @default(1)
+  isActive         Boolean  @default(true)
+  createdByAdminId String?
+  updatedByAdminId String?
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  subcategory           AcademicSubcategory            @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+  knowledgeAreas        AcademicKnowledgeArea[]
+  studyMaterialMappings StudyMaterialTaxonomyMapping[]
+
+  @@unique([subcategoryId, code])
+  @@unique([subcategoryId, slugEn])
+  @@unique([subcategoryId, slugKn])
+  @@index([subcategoryId, displayOrder])
+  @@index([subcategoryId, isActive])
+  @@map("academic_topics")
+}
+
+model AcademicKnowledgeArea {
+  id               String   @id @default(uuid())
+  topicId          String
+  code             String
+  nameEn           String
+  nameKn           String
+  shortNameEn      String?
+  shortNameKn      String?
+  slugEn           String
+  slugKn           String
+  descriptionEn    String?  @db.Text
+  descriptionKn    String?  @db.Text
+  displayOrder     Int      @default(1)
+  isActive         Boolean  @default(true)
+  createdByAdminId String?
+  updatedByAdminId String?
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  topic                 AcademicTopic                  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  studyMaterialMappings StudyMaterialTaxonomyMapping[]
+
+  @@unique([topicId, code])
+  @@unique([topicId, slugEn])
+  @@unique([topicId, slugKn])
+  @@index([topicId, displayOrder])
+  @@index([topicId, isActive])
+  @@map("academic_knowledge_areas")
+}
+
+// ==========================================
+// PROMPT 07: STUDY MATERIAL FOUNDATION MODELS
+// ==========================================
+
+enum StudyMaterialContentType {
+  ARTICLE
+  STUDY_NOTE
+  LESSON
+  CHAPTER
+  GUIDE
+  REFERENCE
+}
+
+enum StudyMaterialRecordStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum StudyMaterialLocaleStatus {
+  DRAFT
+}
+
+model StudyMaterial {
+  id                String                    @id @default(uuid())
+  code              String                    @unique
+  contentType       StudyMaterialContentType
+  recordStatus      StudyMaterialRecordStatus @default(ACTIVE)
+  createdByAdminId  String?
+  updatedByAdminId  String?
+  archivedAt        DateTime?
+  archivedByAdminId String?
+  version           Int                       @default(1)
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  locales          StudyMaterialLocale[]
+  taxonomyMappings StudyMaterialTaxonomyMapping[]
+
+  @@index([code])
+  @@index([contentType, recordStatus])
+  @@index([updatedAt])
+  @@map("study_materials")
+}
+
+model StudyMaterialLocale {
+  id               String                    @id @default(uuid())
+  studyMaterialId  String
+  language         String
+  title            String
+  shortTitle       String?
+  slug             String
+  summary          String?                   @db.Text
+  contentJson      Json?
+  plainTextContent String?                   @db.Text
+  localeStatus     StudyMaterialLocaleStatus @default(DRAFT)
+  createdByAdminId String?
+  updatedByAdminId String?
+  version          Int                       @default(1)
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  studyMaterial StudyMaterial @relation(fields: [studyMaterialId], references: [id], onDelete: Cascade)
+
+  @@unique([studyMaterialId, language])
+  @@unique([language, slug])
+  @@index([language, slug])
+  @@index([studyMaterialId, language])
+  @@map("study_material_locales")
+}
+
+model StudyMaterialTaxonomyMapping {
+  id               String   @id @default(uuid())
+  studyMaterialId  String
+  categoryId       String
+  subcategoryId    String
+  topicId          String
+  knowledgeAreaId  String?
+  isPrimary        Boolean  @default(false)
+  createdByAdminId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  studyMaterial StudyMaterial          @relation(fields: [studyMaterialId], references: [id], onDelete: Cascade)
+  category      AcademicCategory       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  subcategory   AcademicSubcategory    @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+  topic         AcademicTopic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  knowledgeArea AcademicKnowledgeArea? @relation(fields: [knowledgeAreaId], references: [id], onDelete: SetNull)
+
+  @@unique([studyMaterialId, categoryId, subcategoryId, topicId, knowledgeAreaId])
+  @@index([studyMaterialId])
+  @@index([categoryId])
+  @@index([subcategoryId])
+  @@index([topicId])
+  @@index([knowledgeAreaId])
+  @@index([studyMaterialId, isPrimary])
+  @@map("study_material_taxonomy_mappings")
+}
+
