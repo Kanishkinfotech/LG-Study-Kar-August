@@ -17,8 +17,15 @@ During the initial Prompt 7 pass, `apps/admin-web/src/api/study-materials.api.ts
 ### Corrective Fixes Applied
 1. **Authentication Fix**: Unified API client request helpers (`study-materials.api.ts` and `academic-taxonomy.api.ts`) to read `admin_token` from `localStorage`. Added automatic 401 session-expired redirect handling and 403 Forbidden error classification without leaking raw backend security strings to administrators.
 2. **Page State Exclusivity**: Rebuilt `AllContentPage`, `AcademicCategoriesPage`, and `AcademicSubcategoriesPage` to enforce strict, mutually exclusive page states (`LOADING`, `ERROR`, `UNAUTHORIZED`, `EMPTY`, `SUCCESS WITH RECORDS`). Prevented simultaneous error alert and empty state rendering.
-3. **Frozen Design System Integration**: Replaced raw browser HTML elements with frozen Study Karnataka UI components from `@study-karnataka/ui` (`PageHeader`, `Card`, `Button`, `SearchInput`, `Select`, `Checkbox`, `Badge`, `StatusBadge`, `EmptyState`, `ErrorState`, `LoadingSpinner`, `Modal`, `FormField`, `Input`, `Textarea`). Applied primary red `#EF2323`, background `#F7F8FC`, card `#FFFFFF` (16px radius), and border `#E6EAF0`.
-4. **Submenu Restoration**: Restored the exact 8-item Study Materials sidebar submenu (`All Content`, `Add Content`, `Categories`, `Subcategories`, `Bulk Import`, `Review Queue`, `Content Dashboard`, `Content Reports`) with expandable navigation and active red accent highlighting.
+3. **Responsive Bilingual Workspace**: Rebuilt `StudyMaterialFormPage.tsx` with a high-efficiency responsive layout:
+   - **Desktop `>= 1200px`**: Equal 50%/50% side-by-side English and Kannada draft locale cards with field-for-field alignment (Title, Short Title, URL Slug, Summary, Content Editor Placeholder, and Locale Readiness Indicator).
+   - **Tablet/Mobile `< 1200px`**: Accessible language tab buttons (`English Draft` / `Kannada Draft`) rendering the selected active language editor at 100% full width.
+   - **Content Editor Placeholder**: Styled preview container displaying: `"Rich Study Material Editor — implemented in Development Prompt 8"` with muted note `"Planned editor: Tiptap structured rich-text editor."` (zero external packages installed).
+   - **Academic Taxonomy**: Full-width card below bilingual workspace with 2x2 grid (Category | Subcategory, Topic | Knowledge Area) maintaining cascading dropdown dependencies.
+   - **Foundation Readiness Summary**: 5-point live status grid (1. Canonical, 2. English, 3. Kannada, 4. Taxonomy, 5. Overall Status).
+   - **Sticky Bottom Action Bar**: Sticky container (`position: sticky`, `bottom: 16px`, `zIndex: 30`, background `#FFFFFF`, shadow `0 -4px 20px rgba(0,0,0,0.08)`) holding Cancel and Save Draft (`#EF2323`) CTA buttons.
+4. **Frozen Design System Integration**: Replaced raw browser HTML elements with frozen Study Karnataka UI components from `@study-karnataka/ui` (`PageHeader`, `Card`, `Button`, `SearchInput`, `Select`, `Checkbox`, `Badge`, `StatusBadge`, `EmptyState`, `ErrorState`, `LoadingSpinner`, `Modal`, `FormField`, `Input`, `Textarea`). Applied primary red `#EF2323`, background `#F7F8FC`, card `#FFFFFF` (16px radius), and border `#E6EAF0`.
+5. **Submenu Restoration**: Restored the exact 8-item Study Materials sidebar submenu (`All Content`, `Add Content`, `Categories`, `Subcategories`, `Bulk Import`, `Review Queue`, `Content Dashboard`, `Content Reports`) with expandable navigation and active red accent highlighting.
 
 ---
 
@@ -62,8 +69,8 @@ All 30 screenshot artifacts stored under [`docs/checkpoints/screenshots/prompt-0
 15. `15-reorder-topics-modal.png`
 16. `16-all-content-page.png`
 17. `17-content-filter-bar-applied.png`
-18. `18-add-content-form.png`
-19. `19-add-content-kannada-locale.png`
+18. `18-add-content-form.png` (Desktop 50/50 Side-by-Side Workspace)
+19. `19-add-content-kannada-locale.png` (Tablet/Mobile Tabbed Language View)
 20. `20-study-material-detail-page.png`
 21. `21-foundation-readiness-diagnostics.png`
 22. `22-side-by-side-locales-view.png`
