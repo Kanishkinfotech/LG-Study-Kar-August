@@ -36,6 +36,7 @@ import {
   RefreshCw,
   Globe,
   BookOpen,
+  HelpCircle,
 } from 'lucide-react';
 
 export const StudyMaterialFormPage: React.FC = () => {
@@ -963,6 +964,54 @@ export const StudyMaterialFormPage: React.FC = () => {
                 ]}
               />
             </FormField>
+          </div>
+        </Card>
+
+        {/* D. Related Practice & MCQs (Deferred Integration State for Prompt 8) */}
+        <Card style={{ backgroundColor: '#FAF9FF', border: '1px solid #E2E8F0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px', marginBottom: '16px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#1E1B4B', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <HelpCircle size={20} color="#6366F1" />
+                Related Practice & MCQs
+              </h3>
+              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748B' }}>
+                Link practice question sets, subject quizzes and previous year MCQ banks to this study material.
+              </p>
+            </div>
+            <Badge label="MCQ Integration Deferred" variant="neutral" />
+          </div>
+
+          <div style={{ backgroundColor: '#F1F5F9', border: '1px dashed #CBD5E1', borderRadius: '8px', padding: '14px 16px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontSize: '13px', fontWeight: 500 }}>
+              <AlertCircle size={16} color="#6366F1" />
+              <span>MCQ Set linking will become available after the MCQ Library and Test modules are implemented.</span>
+            </div>
+          </div>
+
+          {/* Prepared Disabled Selector UI Controls */}
+          <div style={{ opacity: 0.6, pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+              <FormField label="Search MCQ Sets">
+                <Input placeholder="Search MCQ sets by title or code..." disabled />
+              </FormField>
+              <FormField label="Category Filter">
+                <Select disabled options={[{ value: '', label: 'All Categories' }]} />
+              </FormField>
+              <FormField label="Subcategory Filter">
+                <Select disabled options={[{ value: '', label: 'All Subcategories' }]} />
+              </FormField>
+              <FormField label="Topic Filter">
+                <Select disabled options={[{ value: '', label: 'All Topics' }]} />
+              </FormField>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', paddingTop: '4px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>Related MCQ Sets:</span>
+              <div style={{ fontSize: '12px', color: '#94A3B8', fontStyle: 'italic', padding: '6px 12px', border: '1px solid #E2E8F0', borderRadius: '6px', backgroundColor: '#FFFFFF' }}>
+                No MCQ Sets Linked (Linking controls enabled in future MCQ module)
+              </div>
+            </div>
           </div>
         </Card>
 

@@ -51,6 +51,7 @@ import {
   CheckCircle,
   AlertCircle,
   RefreshCw,
+  FileText,
 } from 'lucide-react';
 import { Button, Input, FormField } from '@study-karnataka/ui';
 
@@ -174,6 +175,17 @@ export const CALLOUT_TYPES = [
     bgColor: '#F0FDFA',
     borderColor: '#14B8A6',
     textColor: '#115E59',
+  },
+  {
+    id: 'SHORT_NOTE',
+    labelEn: 'Short Note',
+    labelKn: 'ಕಿರು ಟಿಪ್ಪಣಿ',
+    descEn: 'Concise revision summary or takeaway note',
+    descKn: 'ಸಂಕ್ಷಿಪ್ತ ಪುನರಾವರ್ತನಾ ಟಿಪ್ಪಣಿ',
+    icon: FileText,
+    bgColor: '#F1F5F9',
+    borderColor: '#475569',
+    textColor: '#0F172A',
   },
 ];
 

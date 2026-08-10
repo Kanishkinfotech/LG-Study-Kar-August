@@ -24,8 +24,12 @@ Development Prompt 8 has successfully implemented the versioned locale-revision 
    - Page order: A. Header (Title, Status, Type, Material ID, Autosave), B. Bilingual Authoring Workspace (Desktop 50/50 split), C. Academic Taxonomy Mapping, D. Action Bar.
 4. **Tiptap Structured Content Editor (`apps/admin-web`)**:
    - Integrated `@tiptap/react` and `@tiptap/starter-kit`.
-   - Built 10 custom competitive-exam callout blocks (`IMPORTANT_POINT`, `EXAM_TIP`, `REMEMBER`, `DEFINITION`, `IMPORTANT_DATE`, `IMPORTANT_PERSON`, `CONSTITUTIONAL_PROVISION`, `DATA_STATISTIC`, `PYQ_REFERENCE`, `RELATED_TOPIC`).
+   - Built 11 custom competitive-exam callout blocks (`IMPORTANT_POINT`, `EXAM_TIP`, `REMEMBER`, `DEFINITION`, `IMPORTANT_DATE`, `IMPORTANT_PERSON`, `CONSTITUTIONAL_PROVISION`, `DATA_STATISTIC`, `PYQ_REFERENCE`, `RELATED_TOPIC`, `SHORT_NOTE`).
    - Integrated URL & node sanitization, word count, character count, and reading time estimation.
+5. **Related Practice & MCQs (Deferred Integration Section)**:
+   - Added full-width section below Academic Taxonomy Mapping for linking MCQ sets.
+   - Displayed disabled integration state and notice (*"MCQ Set linking will become available after the MCQ Library and Test modules are implemented."*).
+   - Prepared disabled search, category filter, subcategory filter, topic filter, and chip controls for future Prompt 10 activation.
 5. **Debounced Autosave (2.5s)**:
    - Debounced autosave automatically persists editable `DRAFT` and `CHANGES_REQUESTED` revisions without blocking user interaction.
 6. **Editorial Review Workflow**:

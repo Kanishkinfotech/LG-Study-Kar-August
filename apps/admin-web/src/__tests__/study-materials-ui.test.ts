@@ -38,4 +38,12 @@ describe('Study Materials UI & Submenu Unit Tests', () => {
     expect(typeof StudyMaterialApi.createStudyMaterial).toBe('function');
     expect(typeof StudyMaterialApi.updateStudyMaterial).toBe('function');
   });
+
+  it('should include SHORT_NOTE in CALLOUT_TYPES array', async () => {
+    const { CALLOUT_TYPES } = await import('../components/editor/TiptapEditor');
+    const shortNote = CALLOUT_TYPES.find((c) => c.id === 'SHORT_NOTE');
+    expect(shortNote).toBeDefined();
+    expect(shortNote?.labelEn).toBe('Short Note');
+    expect(shortNote?.labelKn).toBe('ಕಿರು ಟಿಪ್ಪಣಿ');
+  });
 });
