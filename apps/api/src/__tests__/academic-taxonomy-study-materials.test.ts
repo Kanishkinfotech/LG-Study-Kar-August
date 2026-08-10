@@ -258,16 +258,18 @@ describe('Prompt 7: Academic Taxonomy & Study Materials Foundation API', () => {
     it('should return 401 Unauthorized when requesting without auth token', async () => {
       const res = await request(app).get('/api/v1/admin/study-materials');
       expect(res.status).toBe(401);
-      expect(res.body.error.code).toBe('AUTHENTICATION_REQUIRED');
+      expect(res.body.error.code).toBe('UNAUTHENTICATED');
     });
 
     it('should return 403 Forbidden for user lacking study_materials.view permission', async () => {
-      // Create a restricted user token without study_materials.view permission
-      const jwt = (await import('jsonwebtoken')).default;
-      const restrictedToken = jwt.sign(
-        { userId: 'test-user-id', roles: ['Support Executive'], permissions: ['support.view'] },
-        process.env.JWT_SECRET || 'test_jwt_secret_key_change_in_production_min_32_chars'
-      );
+      const { signAccessToken } = await import('../utils/jwt');
+      const restrictedToken = signAccessToken({
+        userId: 'test-user-id',
+        sessionId: 'test-session-id',
+        accountType: 'ADMIN',
+        roles: ['Support Executive'],
+        permissions: ['support.view' as any],
+      });
 
       const res = await request(app)
         .get('/api/v1/admin/study-materials')
@@ -278,11 +280,14 @@ describe('Prompt 7: Academic Taxonomy & Study Materials Foundation API', () => {
     });
 
     it('should allow read-only GET access but reject POST create for Content Reviewer without create permission', async () => {
-      const jwt = (await import('jsonwebtoken')).default;
-      const reviewerToken = jwt.sign(
-        { userId: 'reviewer-user-id', roles: ['Content Reviewer'], permissions: ['study_materials.view'] },
-        process.env.JWT_SECRET || 'test_jwt_secret_key_change_in_production_min_32_chars'
-      );
+      const { signAccessToken } = await import('../utils/jwt');
+      const reviewerToken = signAccessToken({
+        userId: 'reviewer-user-id',
+        sessionId: 'reviewer-session-id',
+        accountType: 'ADMIN',
+        roles: ['Content Reviewer'],
+        permissions: ['study_materials.view' as any],
+      });
 
       // GET should succeed (200)
       const getRes = await request(app)
