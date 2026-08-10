@@ -117,7 +117,7 @@ export function evaluateStudyMaterialFoundationReadiness(
 
 // Zod Schemas for Study Material APIs
 export const createStudyMaterialSchema = z.object({
-  code: z.string().min(3).max(100).transform(toUpperSnakeCase),
+  code: z.string().min(2).max(100).transform(toUpperSnakeCase).optional().nullable(),
   contentType: z.enum(['ARTICLE', 'STUDY_NOTE', 'LESSON', 'CHAPTER', 'GUIDE', 'REFERENCE']),
   initialEnglishLocale: z
     .object({

@@ -284,20 +284,69 @@ export class StudyMaterialService {
     } as any;
   }
 
+  static async generateNextStudyMaterialCode(tx?: any): Promise<string> {
+    const db = tx || prisma;
+    const highestRecord = await db.studyMaterial.findFirst({
+      where: { code: { startsWith: 'SM_' } },
+      orderBy: { code: 'desc' },
+      select: { code: true },
+    });
+
+    let nextNumber = 1;
+    if (highestRecord && highestRecord.code) {
+      const match = highestRecord.code.match(/^SM_(\d+)$/);
+      if (match) {
+        nextNumber = parseInt(match[1], 10) + 1;
+      } else {
+        const count = await db.studyMaterial.count();
+        nextNumber = count + 1;
+      }
+    } else {
+      const count = await db.studyMaterial.count();
+      if (count > 0) nextNumber = count + 1;
+    }
+
+    const padded = String(nextNumber).padStart(6, '0');
+    return `SM_${padded}`;
+  }
+
   static async createStudyMaterial(payload: any, adminUserId: string): Promise<StudyMaterialDetail> {
     const parsed = createStudyMaterialSchema.parse(payload);
 
-    const existingCode = await prisma.studyMaterial.findUnique({ where: { code: parsed.code } });
-    if (existingCode) throw new StudyMaterialError(`Study Material code '${parsed.code}' already exists`, 'STUDY_MATERIAL_CODE_EXISTS', 409);
+    let finalCode = parsed.code || undefined;
+    let sm;
+    let attempts = 0;
 
-    const sm = await prisma.studyMaterial.create({
-      data: {
-        code: parsed.code,
-        contentType: parsed.contentType,
-        createdByAdminId: adminUserId,
-        updatedByAdminId: adminUserId,
-      },
-    });
+    while (!sm && attempts < 10) {
+      attempts++;
+      if (!finalCode) {
+        finalCode = await StudyMaterialService.generateNextStudyMaterialCode();
+      }
+
+      try {
+        sm = await prisma.studyMaterial.create({
+          data: {
+            code: finalCode,
+            contentType: parsed.contentType,
+            createdByAdminId: adminUserId,
+            updatedByAdminId: adminUserId,
+          },
+        });
+      } catch (err: any) {
+        if (err.code === 'P2002' && (!parsed.code || attempts > 1)) {
+          finalCode = undefined;
+          continue;
+        }
+        if (err.code === 'P2002') {
+          throw new StudyMaterialError(`Study Material code '${finalCode}' already exists`, 'STUDY_MATERIAL_CODE_EXISTS', 409);
+        }
+        throw err;
+      }
+    }
+
+    if (!sm) {
+      throw new StudyMaterialError('Failed to generate unique Study Material code', 'CODE_GENERATION_FAILED', 500);
+    }
 
     // Optional Initial English Locale
     if (parsed.initialEnglishLocale) {
@@ -370,8 +419,7 @@ export class StudyMaterialService {
     }
 
     if (parsed.code && parsed.code !== existing.code) {
-      const existingCode = await prisma.studyMaterial.findUnique({ where: { code: parsed.code } });
-      if (existingCode) throw new StudyMaterialError(`Code '${parsed.code}' already exists`, 'STUDY_MATERIAL_CODE_EXISTS', 409);
+      throw new StudyMaterialError('Study Material system code is immutable and cannot be modified', 'STUDY_MATERIAL_CODE_IMMUTABLE', 400);
     }
 
     const updated = await prisma.studyMaterial.update({

@@ -14,27 +14,34 @@ Development Prompt 8 has successfully implemented the versioned locale-revision 
 1. **Versioned Locale-Revision Schema (`packages/database`)**:
    - Migration `20260810215600_study_material_editor_workflow_and_seo` created and deployed.
    - Introduced `StudyMaterialLocaleRevision` and `StudyMaterialReviewEvent` models with explicit PostgreSQL index identifiers.
-2. **Tiptap Structured Content Editor (`apps/admin-web`)**:
+2. **Automatic Immutable Material Code Generation (`apps/api`)**:
+   - Removed manual code input requirement. System code is generated server-side automatically as `SM_000001`, `SM_000002`, etc.
+   - Guaranteed atomic generation, uniqueness, and complete immutability after creation.
+   - Displayed as read-only badge `Material ID: SM_000124` on Edit/View pages.
+3. **Streamlined Add/Edit Page Layout & Header Integration**:
+   - Removed "Canonical Record Identity" card.
+   - Content Type selector moved to the Page Header beside status badge.
+   - Page order: A. Header (Title, Status, Type, Material ID, Autosave), B. Bilingual Authoring Workspace (Desktop 50/50 split), C. Academic Taxonomy Mapping, D. Action Bar.
+4. **Tiptap Structured Content Editor (`apps/admin-web`)**:
    - Integrated `@tiptap/react` and `@tiptap/starter-kit`.
    - Built 10 custom competitive-exam callout blocks (`IMPORTANT_POINT`, `EXAM_TIP`, `REMEMBER`, `DEFINITION`, `IMPORTANT_DATE`, `IMPORTANT_PERSON`, `CONSTITUTIONAL_PROVISION`, `DATA_STATISTIC`, `PYQ_REFERENCE`, `RELATED_TOPIC`).
    - Integrated URL & node sanitization, word count, character count, and reading time estimation.
-3. **Debounced Autosave (2.5s)**:
+5. **Debounced Autosave (2.5s)**:
    - Debounced autosave automatically persists editable `DRAFT` and `CHANGES_REQUESTED` revisions without blocking user interaction.
-4. **Editorial Review Workflow**:
+6. **Editorial Review Workflow**:
    - Revision state machine transitions: `DRAFT` / `CHANGES_REQUESTED` -> `REVIEW_PENDING` -> `APPROVED` -> `PUBLISHED` -> `ARCHIVED`.
    - `cloneNewRevision`: Clones published revision into a new DRAFT revision without modifying live published content.
-5. **Review Queue & Review Screen**:
+7. **Review Queue & Review Screen**:
    - `/study-materials/review-queue`: Dashboard with tabs (`Awaiting Review`, `Changes Requested`, `Approved`, `Recently Published`).
    - `/study-materials/:id/locales/:language/revisions/:revisionId/review`: Dedicated review screen with side-by-side inspection, plain text extract audit, SEO audit, review event log, and review actions (`Request Changes`, `Approve`, `Publish`, `Clone`).
-6. **Authenticated Student Portal Internal Preview**:
+8. **Authenticated Student Portal Internal Preview**:
    - `/study-materials/:id/locales/:language/revisions/:revisionId/preview`: Renders note content in the Study Karnataka UI theme.
-7. **Independent English & Kannada SEO**:
+9. **Independent English & Kannada SEO**:
    - Meta title, meta description, social title, social description, canonical URL, robots index/follow, and live Google search result preview.
-8. **RBAC Security Matrix**:
-   - Added 4 new permissions (`study_materials.submit_review`, `study_materials.review`, `study_materials.approve`, `study_materials.publish`).
-   - System total permissions: **43** (up from 39).
-9. **Automated Integration & Unit Tests (`apps/api`)**:
-   - Test suite `study-material-workflow.test.ts` passed 100%. Monorepo total: 108/108 tests passing clean.
+10. **RBAC Security Matrix**:
+    - Added 4 new permissions (`study_materials.submit_review`, `study_materials.review`, `study_materials.approve`, `study_materials.publish`). Total permissions = **43**.
+11. **Automated Integration & Unit Tests (`apps/api`)**:
+    - Expanded test suite `study-material-workflow.test.ts` to 21 tests (total monorepo tests: **114/114** passing 100% clean).
 
 ---
 

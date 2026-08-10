@@ -34,6 +34,8 @@ import {
   Eye,
   Send,
   RefreshCw,
+  Globe,
+  BookOpen,
 } from 'lucide-react';
 
 export const StudyMaterialFormPage: React.FC = () => {
@@ -291,7 +293,7 @@ export const StudyMaterialFormPage: React.FC = () => {
 
     try {
       if (isEditing && studyMaterialId) {
-        await StudyMaterialApi.updateStudyMaterial(studyMaterialId, { code, contentType, version });
+        await StudyMaterialApi.updateStudyMaterial(studyMaterialId, { contentType, version });
         if (enRevId) {
           await StudyMaterialApi.saveRevision(studyMaterialId, 'en', enRevId, {
             title: enTitle,
@@ -340,7 +342,6 @@ export const StudyMaterialFormPage: React.FC = () => {
         navigate('/study-materials');
       } else {
         await StudyMaterialApi.createStudyMaterial({
-          code,
           contentType,
           initialEnglishLocale: enTitle
             ? {
@@ -420,7 +421,7 @@ export const StudyMaterialFormPage: React.FC = () => {
     }
   };
 
-  if (isLoading && !code) {
+  if (isLoading && !code && isEditing) {
     return (
       <div style={{ textAlign: 'center', padding: '64px 0' }}>
         <LoadingSpinner size="lg" />
@@ -431,15 +432,48 @@ export const StudyMaterialFormPage: React.FC = () => {
 
   return (
     <div style={{ padding: '24px', paddingBottom: '140px', minHeight: '100vh', backgroundColor: '#F7F8FC' }}>
-      {/* Header */}
+      {/* A. Page Header with Compact Content Type Selector & Read-only Material ID */}
       <PageHeader
-        title={isEditing ? `Edit Study Material: ${code}` : 'Create Study Material'}
-        subtitle="Bilingual structured rich-text content editor with 10 competitive exam blocks, review workflow & independent SEO"
+        title={isEditing ? `Edit Study Material` : 'Add Study Material'}
+        subtitle="Bilingual structured rich-text content editor with competitive exam blocks & independent SEO"
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+            {/* Draft Status Badge */}
+            <Badge label={isEditing ? enStatus : 'Draft'} variant="neutral" />
+
+            {/* Content Type Selector */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#FFFFFF', padding: '4px 10px', borderRadius: '8px', border: '1px solid #E6EAF0' }}>
+              <BookOpen size={14} color="#EF2323" />
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Type:</span>
+              <Select
+                value={contentType}
+                onChange={(e) => {
+                  setContentType(e.target.value as StudyMaterialContentType);
+                  markUnsaved();
+                }}
+                style={{ height: '32px', fontSize: '13px', border: 'none', backgroundColor: 'transparent', padding: '0 4px', cursor: 'pointer' }}
+                options={[
+                  { value: 'ARTICLE', label: 'Article' },
+                  { value: 'STUDY_NOTE', label: 'Study Note' },
+                  { value: 'LESSON', label: 'Lesson' },
+                  { value: 'CHAPTER', label: 'Chapter' },
+                  { value: 'GUIDE', label: 'Guide' },
+                  { value: 'REFERENCE', label: 'Reference' },
+                ]}
+              />
+            </div>
+
+            {/* Material ID (Read-only metadata when editing) */}
+            {isEditing && code && (
+              <div style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#F1F5F9', padding: '6px 12px', borderRadius: '8px', border: '1px solid #E2E8F0', color: '#475569' }}>
+                <FileCode size={14} color="#64748B" />
+                <span>Material ID: <strong style={{ color: '#0F172A', fontFamily: 'monospace' }}>{code}</strong></span>
+              </div>
+            )}
+
             {/* Autosave Status Indicator */}
             {isEditing && (
-              <div style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '6px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', color: '#475569' }}>
+              <div style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '8px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', color: '#475569' }}>
                 {autosaveStatus === 'SAVING' && <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500" />}
                 {autosaveStatus === 'SAVED' && <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />}
                 {autosaveStatus === 'UNSAVED' && <AlertCircle className="w-3.5 h-3.5 text-amber-500" />}
@@ -464,50 +498,8 @@ export const StudyMaterialFormPage: React.FC = () => {
       {error && <ErrorState title="Save Operation Error" message={error} onRetry={() => setError(null)} />}
 
       <form onSubmit={handleFullSave} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        {/* 1. Canonical Record Identity Card */}
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '12px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0' }}>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <FileCode size={20} color="#EF2323" />
-              Canonical Record Identity
-            </h3>
-            {isEditing && (
-              <Badge label={`Revision Version #${version || 1}`} variant="neutral" />
-            )}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-            <FormField label="Material System Code (Unique ID)" required helperText="Standard identifier format, e.g. KPSC_KAS_HIS_01">
-              <Input
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value.toUpperCase());
-                  markUnsaved();
-                }}
-                placeholder="KPSC_KAS_HIS_01"
-                required
-              />
-            </FormField>
-            <FormField label="Content Classification Type" required helperText="Determines organizational category & icon">
-              <Select
-                value={contentType}
-                onChange={(e) => {
-                  setContentType(e.target.value as StudyMaterialContentType);
-                  markUnsaved();
-                }}
-                options={[
-                  { value: 'ARTICLE', label: 'Article' },
-                  { value: 'STUDY_NOTE', label: 'Study Note' },
-                  { value: 'LESSON', label: 'Lesson' },
-                  { value: 'CHAPTER', label: 'Chapter' },
-                  { value: 'GUIDE', label: 'Guide' },
-                  { value: 'REFERENCE', label: 'Reference Material' },
-                ]}
-              />
-            </FormField>
-          </div>
-        </Card>
 
-        {/* Responsive Layout Switcher for Mobile / Tablet */}
+        {/* Responsive Language Switcher for Mobile / Tablet */}
         {!isDesktop && (
           <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #E6EAF0', paddingBottom: '8px' }}>
             <button
@@ -555,353 +547,362 @@ export const StudyMaterialFormPage: React.FC = () => {
           </div>
         )}
 
-        {/* 2. Bilingual Workspace (50/50 Desktop Split) */}
-        <div style={{ display: 'grid', gridTemplateColumns: isDesktop ? '1fr 1fr' : '1fr', gap: '24px' }}>
-          {/* ENGLISH LOCALE CARD */}
-          {(isDesktop || activeTab === 'en') && (
-            <Card style={{ borderTop: '4px solid #2563EB', padding: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '14px', marginBottom: '16px' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '18px' }}>🇬🇧</span>
-                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827' }}>English Workspace</h3>
-                    <Badge label={`Rev #${enRevNumber}`} variant="neutral" />
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
-                    <Badge label={enTitle ? 'Content Ready' : 'Incomplete'} variant={enTitle ? 'success' : 'neutral'} />
-                    <Badge label={enMetaTitle ? 'SEO Ready' : 'Missing SEO'} variant={enMetaTitle ? 'info' : 'neutral'} />
-                  </div>
-                </div>
-                <div>{renderStatusBadge(enStatus)}</div>
-              </div>
+        {/* B. Bilingual Authoring Workspace (50/50 Desktop Split) */}
+        <div>
+          <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Globe size={18} color="#EF2323" />
+            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#111827' }}>
+              Bilingual Authoring Workspace
+            </h2>
+          </div>
 
-              <FormField label="English Title" required>
-                <Input
-                  value={enTitle}
-                  onChange={(e) => {
-                    setEnTitle(e.target.value);
-                    if (!enSlug) setEnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
-                    markUnsaved();
-                  }}
-                  placeholder="e.g. Modern History of Karnataka"
-                  required
-                />
-              </FormField>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <FormField label="English Short Title">
-                  <Input
-                    value={enShortTitle}
-                    onChange={(e) => {
-                      setEnShortTitle(e.target.value);
-                      markUnsaved();
-                    }}
-                    placeholder="Short title for cards"
-                  />
-                </FormField>
-                <FormField label="English URL Slug">
-                  <Input
-                    value={enSlug}
-                    onChange={(e) => {
-                      setEnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
-                      markUnsaved();
-                    }}
-                    placeholder="modern-history-karnataka"
-                  />
-                </FormField>
-              </div>
-
-              <FormField label="English Summary">
-                <Textarea
-                  value={enSummary}
-                  onChange={(e) => {
-                    setEnSummary(e.target.value);
-                    markUnsaved();
-                  }}
-                  rows={2}
-                  placeholder="Brief summary overview in English..."
-                />
-              </FormField>
-
-              {/* Tiptap Structured Editor */}
-              <FormField label="English Structured Content Editor">
-                <TiptapEditor
-                  content={enContentJson}
-                  onChange={(json, plainText) => {
-                    setEnContentJson(json);
-                    setEnPlainText(plainText);
-                    markUnsaved();
-                  }}
-                  language="en"
-                  placeholder="Start writing the English study material here..."
-                  autosaveStatus={autosaveStatus}
-                  lastSavedAt={lastSavedAt}
-                />
-              </FormField>
-
-              {/* Independent English SEO Accordion */}
-              <div style={{ border: '1px solid #E6EAF0', borderRadius: '10px', padding: '14px', backgroundColor: '#F8FAFC', marginTop: '20px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowEnSeo(!showEnSeo)}
-                  style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
-                >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Search size={16} color="#2563EB" />
-                    English SEO & Search Preview Settings
-                  </span>
-                  <span>{showEnSeo ? '▲ Hide' : '▼ Expand'}</span>
-                </button>
-
-                {showEnSeo && (
-                  <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
-                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '8px', marginBottom: '12px' }}>
-                      <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
-                        https://studykarnataka.com/study-notes/{enSlug || 'url-slug'}
-                      </div>
-                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#1E40AF', marginTop: '2px' }}>
-                        {enMetaTitle || enTitle || 'English Title Placeholder'} | Study Karnataka
-                      </div>
-                      <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
-                        {enMetaDescription || enSummary || 'English meta description snippet will appear here in Google search results...'}
-                      </div>
+          <div style={{ display: 'grid', gridTemplateColumns: isDesktop ? '1fr 1fr' : '1fr', gap: '24px' }}>
+            {/* ENGLISH LOCALE CARD */}
+            {(isDesktop || activeTab === 'en') && (
+              <Card style={{ borderTop: '4px solid #2563EB', padding: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '14px', marginBottom: '16px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '18px' }}>🇬🇧</span>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827' }}>English Workspace</h3>
+                      <Badge label={`Rev #${enRevNumber}`} variant="neutral" />
                     </div>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                      <Badge label={enTitle ? 'Content Ready' : 'Incomplete'} variant={enTitle ? 'success' : 'neutral'} />
+                      <Badge label={enMetaTitle ? 'SEO Ready' : 'Missing SEO'} variant={enMetaTitle ? 'info' : 'neutral'} />
+                    </div>
+                  </div>
+                  <div>{renderStatusBadge(enStatus)}</div>
+                </div>
 
-                    <FormField label="English Meta Title (SEO)">
-                      <Input
-                        value={enMetaTitle}
-                        onChange={(e) => {
-                          setEnMetaTitle(e.target.value);
-                          markUnsaved();
-                        }}
-                        placeholder="Optimized meta title for search engines"
-                      />
-                    </FormField>
+                <FormField label="English Title" required>
+                  <Input
+                    value={enTitle}
+                    onChange={(e) => {
+                      setEnTitle(e.target.value);
+                      if (!enSlug) setEnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                      markUnsaved();
+                    }}
+                    placeholder="e.g. Modern History of Karnataka"
+                    required
+                  />
+                </FormField>
 
-                    <FormField label="English Meta Description (SEO)">
-                      <Textarea
-                        value={enMetaDescription}
-                        onChange={(e) => {
-                          setEnMetaDescription(e.target.value);
-                          markUnsaved();
-                        }}
-                        rows={2}
-                        placeholder="Compelling 150-160 character description..."
-                      />
-                    </FormField>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <FormField label="English Short Title">
+                    <Input
+                      value={enShortTitle}
+                      onChange={(e) => {
+                        setEnShortTitle(e.target.value);
+                        markUnsaved();
+                      }}
+                      placeholder="Short title for cards"
+                    />
+                  </FormField>
+                  <FormField label="English URL Slug">
+                    <Input
+                      value={enSlug}
+                      onChange={(e) => {
+                        setEnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                        markUnsaved();
+                      }}
+                      placeholder="modern-history-karnataka"
+                    />
+                  </FormField>
+                </div>
+
+                <FormField label="English Summary">
+                  <Textarea
+                    value={enSummary}
+                    onChange={(e) => {
+                      setEnSummary(e.target.value);
+                      markUnsaved();
+                    }}
+                    rows={2}
+                    placeholder="Brief summary overview in English..."
+                  />
+                </FormField>
+
+                {/* Tiptap Structured Editor */}
+                <FormField label="English Structured Content Editor">
+                  <TiptapEditor
+                    content={enContentJson}
+                    onChange={(json, plainText) => {
+                      setEnContentJson(json);
+                      setEnPlainText(plainText);
+                      markUnsaved();
+                    }}
+                    language="en"
+                    placeholder="Start writing the English study material here..."
+                    autosaveStatus={autosaveStatus}
+                    lastSavedAt={lastSavedAt}
+                  />
+                </FormField>
+
+                {/* Independent English SEO Accordion */}
+                <div style={{ border: '1px solid #E6EAF0', borderRadius: '10px', padding: '14px', backgroundColor: '#F8FAFC', marginTop: '20px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowEnSeo(!showEnSeo)}
+                    style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Search size={16} color="#2563EB" />
+                      English SEO & Search Preview Settings
+                    </span>
+                    <span>{showEnSeo ? '▲ Hide' : '▼ Expand'}</span>
+                  </button>
+
+                  {showEnSeo && (
+                    <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
+                      <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '8px', marginBottom: '12px' }}>
+                        <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
+                          https://studykarnataka.com/study-notes/{enSlug || 'url-slug'}
+                        </div>
+                        <div style={{ fontSize: '14px', fontWeight: 600, color: '#1E40AF', marginTop: '2px' }}>
+                          {enMetaTitle || enTitle || 'English Title Placeholder'} | Study Karnataka
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                          {enMetaDescription || enSummary || 'English meta description snippet will appear here in Google search results...'}
+                        </div>
+                      </div>
+
+                      <FormField label="English Meta Title (SEO)">
+                        <Input
+                          value={enMetaTitle}
+                          onChange={(e) => {
+                            setEnMetaTitle(e.target.value);
+                            markUnsaved();
+                          }}
+                          placeholder="Optimized meta title for search engines"
+                        />
+                      </FormField>
+
+                      <FormField label="English Meta Description (SEO)">
+                        <Textarea
+                          value={enMetaDescription}
+                          onChange={(e) => {
+                            setEnMetaDescription(e.target.value);
+                            markUnsaved();
+                          }}
+                          rows={2}
+                          placeholder="Compelling 150-160 character description..."
+                        />
+                      </FormField>
+                    </div>
+                  )}
+                </div>
+
+                {/* Locale Workflow Action Button */}
+                {isEditing && (
+                  <div style={{ paddingTop: '14px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    {(enStatus === 'DRAFT' || enStatus === 'CHANGES_REQUESTED') && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleReviewSubmission('en')}
+                        leftIcon={<Send size={14} />}
+                      >
+                        Submit English for Review
+                      </Button>
+                    )}
+                    {enRevId && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/study-materials/${studyMaterialId}/locales/en/revisions/${enRevId}/preview`)}
+                        leftIcon={<Eye size={14} />}
+                      >
+                        Preview English Note
+                      </Button>
+                    )}
                   </div>
                 )}
-              </div>
+              </Card>
+            )}
 
-              {/* Locale Workflow Action Button */}
-              {isEditing && (
-                <div style={{ paddingTop: '14px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  {(enStatus === 'DRAFT' || enStatus === 'CHANGES_REQUESTED') && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleReviewSubmission('en')}
-                      leftIcon={<Send size={14} />}
-                    >
-                      Submit English for Review
-                    </Button>
-                  )}
-                  {enRevId && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => navigate(`/study-materials/${studyMaterialId}/locales/en/revisions/${enRevId}/preview`)}
-                      leftIcon={<Eye size={14} />}
-                    >
-                      Preview English Note
-                    </Button>
-                  )}
-                </div>
-              )}
-            </Card>
-          )}
-
-          {/* KANNADA LOCALE CARD */}
-          {(isDesktop || activeTab === 'kn') && (
-            <Card style={{ borderTop: '4px solid #059669', padding: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '14px', marginBottom: '16px' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '18px' }}>🇮🇳</span>
-                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827' }}>ಕನ್ನಡ ಆವೃತ್ತಿಯ ಕರಡು ಪಠ್ಯ</h3>
-                    <Badge label={`Rev #${knRevNumber}`} variant="neutral" />
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
-                    <Badge label={knTitle ? 'Content Ready' : 'Incomplete'} variant={knTitle ? 'success' : 'neutral'} />
-                    <Badge label={knMetaTitle ? 'SEO Ready' : 'Missing SEO'} variant={knMetaTitle ? 'info' : 'neutral'} />
-                  </div>
-                </div>
-                <div>{renderStatusBadge(knStatus)}</div>
-              </div>
-
-              <FormField label="Kannada Title (ಕನ್ನಡ ಶೀರ್ಷಿಕೆ)" required>
-                <Input
-                  value={knTitle}
-                  onChange={(e) => {
-                    setKnTitle(e.target.value);
-                    if (!knSlug) setKnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
-                    markUnsaved();
-                  }}
-                  placeholder="ಉದಾ. ಕರ್ನಾಟಕದ ಆಧುನಿಕ ಇತಿಹಾಸ"
-                  required
-                />
-              </FormField>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <FormField label="Kannada Short Title">
-                  <Input
-                    value={knShortTitle}
-                    onChange={(e) => {
-                      setKnShortTitle(e.target.value);
-                      markUnsaved();
-                    }}
-                    placeholder="ಸಣ್ಣ ಶೀರ್ಷಿಕೆ"
-                  />
-                </FormField>
-                <FormField label="Kannada URL Slug">
-                  <Input
-                    value={knSlug}
-                    onChange={(e) => {
-                      setKnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
-                      markUnsaved();
-                    }}
-                    placeholder="karnataka-adhunika-itihasa"
-                  />
-                </FormField>
-              </div>
-
-              <FormField label="Kannada Summary (ಸಾರಾಂಶ)">
-                <Textarea
-                  value={knSummary}
-                  onChange={(e) => {
-                    setKnSummary(e.target.value);
-                    markUnsaved();
-                  }}
-                  rows={2}
-                  placeholder="ಕನ್ನಡದಲ್ಲಿ ಕಿರು ಸಾರಾಂಶ ಬರೆಯಿರಿ..."
-                />
-              </FormField>
-
-              {/* Tiptap Structured Editor */}
-              <FormField label="Kannada Structured Content Editor (ಸಂಪಾದಕ)">
-                <TiptapEditor
-                  content={knContentJson}
-                  onChange={(json, plainText) => {
-                    setKnContentJson(json);
-                    setKnPlainText(plainText);
-                    markUnsaved();
-                  }}
-                  language="kn"
-                  placeholder="ಕನ್ನಡ ಅಧ್ಯಯನ ವಿಷಯವನ್ನು ಇಲ್ಲಿ ಬರೆಯಲು ಪ್ರಾರಂಭಿಸಿ…"
-                  autosaveStatus={autosaveStatus}
-                  lastSavedAt={lastSavedAt}
-                />
-              </FormField>
-
-              {/* Independent Kannada SEO Accordion */}
-              <div style={{ border: '1px solid #E6EAF0', borderRadius: '10px', padding: '14px', backgroundColor: '#F8FAFC', marginTop: '20px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowKnSeo(!showKnSeo)}
-                  style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
-                >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Search size={16} color="#059669" />
-                    Kannada SEO & Search Preview Settings
-                  </span>
-                  <span>{showKnSeo ? '▲ Hide' : '▼ Expand'}</span>
-                </button>
-
-                {showKnSeo && (
-                  <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
-                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '8px', marginBottom: '12px' }}>
-                      <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
-                        https://studykarnataka.com/kn/study-notes/{knSlug || 'url-slug'}
-                      </div>
-                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#1E40AF', marginTop: '2px' }}>
-                        {knMetaTitle || knTitle || 'ಕನ್ನಡ ಶೀರ್ಷಿಕೆ'} | Study Karnataka
-                      </div>
-                      <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
-                        {knMetaDescription || knSummary || 'ಗೂಗಲ್ ಹುಡುಕಾಟದಲ್ಲಿ ಕಾಣಿಸಿಕೊಳ್ಳುವ ವಿವರಣೆ...'}
-                      </div>
+            {/* KANNADA LOCALE CARD */}
+            {(isDesktop || activeTab === 'kn') && (
+              <Card style={{ borderTop: '4px solid #059669', padding: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '14px', marginBottom: '16px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '18px' }}>🇮🇳</span>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827' }}>ಕನ್ನಡ ಆವೃತ್ತಿಯ ಕರಡು ಪಠ್ಯ</h3>
+                      <Badge label={`Rev #${knRevNumber}`} variant="neutral" />
                     </div>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                      <Badge label={knTitle ? 'Content Ready' : 'Incomplete'} variant={knTitle ? 'success' : 'neutral'} />
+                      <Badge label={knMetaTitle ? 'SEO Ready' : 'Missing SEO'} variant={knMetaTitle ? 'info' : 'neutral'} />
+                    </div>
+                  </div>
+                  <div>{renderStatusBadge(knStatus)}</div>
+                </div>
 
-                    <FormField label="Kannada Meta Title (SEO)">
-                      <Input
-                        value={knMetaTitle}
-                        onChange={(e) => {
-                          setKnMetaTitle(e.target.value);
-                          markUnsaved();
-                        }}
-                        placeholder="ಹುಡುಕಾಟಕ್ಕಾಗಿ ಶೀರ್ಷಿಕೆ"
-                      />
-                    </FormField>
+                <FormField label="Kannada Title (ಕನ್ನಡ ಶೀರ್ಷಿಕೆ)" required>
+                  <Input
+                    value={knTitle}
+                    onChange={(e) => {
+                      setKnTitle(e.target.value);
+                      if (!knSlug) setKnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                      markUnsaved();
+                    }}
+                    placeholder="ಉದಾ. ಕರ್ನಾಟಕದ ಆಧುನಿಕ ಇತಿಹಾಸ"
+                    required
+                  />
+                </FormField>
 
-                    <FormField label="Kannada Meta Description (SEO)">
-                      <Textarea
-                        value={knMetaDescription}
-                        onChange={(e) => {
-                          setKnMetaDescription(e.target.value);
-                          markUnsaved();
-                        }}
-                        rows={2}
-                        placeholder="ವಿವರವಾದ ಸಾರಾಂಶ ಬರೆಯಿರಿ..."
-                      />
-                    </FormField>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <FormField label="Kannada Short Title">
+                    <Input
+                      value={knShortTitle}
+                      onChange={(e) => {
+                        setKnShortTitle(e.target.value);
+                        markUnsaved();
+                      }}
+                      placeholder="ಸಣ್ಣ ಶೀರ್ಷಿಕೆ"
+                    />
+                  </FormField>
+                  <FormField label="Kannada URL Slug">
+                    <Input
+                      value={knSlug}
+                      onChange={(e) => {
+                        setKnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                        markUnsaved();
+                      }}
+                      placeholder="karnataka-adhunika-itihasa"
+                    />
+                  </FormField>
+                </div>
+
+                <FormField label="Kannada Summary (ಸಾರಾಂಶ)">
+                  <Textarea
+                    value={knSummary}
+                    onChange={(e) => {
+                      setKnSummary(e.target.value);
+                      markUnsaved();
+                    }}
+                    rows={2}
+                    placeholder="ಕನ್ನಡದಲ್ಲಿ ಕಿರು ಸಾರಾಂಶ ಬರೆಯಿರಿ..."
+                  />
+                </FormField>
+
+                {/* Tiptap Structured Editor */}
+                <FormField label="Kannada Structured Content Editor (ಸಂಪಾದಕ)">
+                  <TiptapEditor
+                    content={knContentJson}
+                    onChange={(json, plainText) => {
+                      setKnContentJson(json);
+                      setKnPlainText(plainText);
+                      markUnsaved();
+                    }}
+                    language="kn"
+                    placeholder="ಕನ್ನಡ ಅಧ್ಯಯನ ವಿಷಯವನ್ನು ಇಲ್ಲಿ ಬರೆಯಲು ಪ್ರಾರಂಭಿಸಿ…"
+                    autosaveStatus={autosaveStatus}
+                    lastSavedAt={lastSavedAt}
+                  />
+                </FormField>
+
+                {/* Independent Kannada SEO Accordion */}
+                <div style={{ border: '1px solid #E6EAF0', borderRadius: '10px', padding: '14px', backgroundColor: '#F8FAFC', marginTop: '20px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowKnSeo(!showKnSeo)}
+                    style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Search size={16} color="#059669" />
+                      Kannada SEO & Search Preview Settings
+                    </span>
+                    <span>{showKnSeo ? '▲ Hide' : '▼ Expand'}</span>
+                  </button>
+
+                  {showKnSeo && (
+                    <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
+                      <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '8px', marginBottom: '12px' }}>
+                        <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
+                          https://studykarnataka.com/kn/study-notes/{knSlug || 'url-slug'}
+                        </div>
+                        <div style={{ fontSize: '14px', fontWeight: 600, color: '#1E40AF', marginTop: '2px' }}>
+                          {knMetaTitle || knTitle || 'ಕನ್ನಡ ಶೀರ್ಷಿಕೆ'} | Study Karnataka
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                          {knMetaDescription || knSummary || 'ಗೂಗಲ್ ಹುಡುಕಾಟದಲ್ಲಿ ಕಾಣಿಸಿಕೊಳ್ಳುವ ವಿವರಣೆ...'}
+                        </div>
+                      </div>
+
+                      <FormField label="Kannada Meta Title (SEO)">
+                        <Input
+                          value={knMetaTitle}
+                          onChange={(e) => {
+                            setKnMetaTitle(e.target.value);
+                            markUnsaved();
+                          }}
+                          placeholder="ಹುಡುಕಾಟಕ್ಕಾಗಿ ಶೀರ್ಷಿಕೆ"
+                        />
+                      </FormField>
+
+                      <FormField label="Kannada Meta Description (SEO)">
+                        <Textarea
+                          value={knMetaDescription}
+                          onChange={(e) => {
+                            setKnMetaDescription(e.target.value);
+                            markUnsaved();
+                          }}
+                          rows={2}
+                          placeholder="ವಿವರವಾದ ಸಾರಾಂಶ ಬರೆಯಿರಿ..."
+                        />
+                      </FormField>
+                    </div>
+                  )}
+                </div>
+
+                {/* Locale Workflow Action Button */}
+                {isEditing && (
+                  <div style={{ paddingTop: '14px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    {(knStatus === 'DRAFT' || knStatus === 'CHANGES_REQUESTED') && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleReviewSubmission('kn')}
+                        leftIcon={<Send size={14} />}
+                      >
+                        Submit Kannada for Review
+                      </Button>
+                    )}
+                    {knRevId && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/study-materials/${studyMaterialId}/locales/kn/revisions/${knRevId}/preview`)}
+                        leftIcon={<Eye size={14} />}
+                      >
+                        Preview Kannada Note
+                      </Button>
+                    )}
                   </div>
                 )}
-              </div>
-
-              {/* Locale Workflow Action Button */}
-              {isEditing && (
-                <div style={{ paddingTop: '14px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  {(knStatus === 'DRAFT' || knStatus === 'CHANGES_REQUESTED') && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleReviewSubmission('kn')}
-                      leftIcon={<Send size={14} />}
-                    >
-                      Submit Kannada for Review
-                    </Button>
-                  )}
-                  {knRevId && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => navigate(`/study-materials/${studyMaterialId}/locales/kn/revisions/${knRevId}/preview`)}
-                      leftIcon={<Eye size={14} />}
-                    >
-                      Preview Kannada Note
-                    </Button>
-                  )}
-                </div>
-              )}
-            </Card>
-          )}
+              </Card>
+            )}
+          </div>
         </div>
 
-        {/* 3. Primary Academic Taxonomy Mapping Card */}
+        {/* C. Academic Taxonomy Mapping Card */}
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Layers size={20} color="#EF2323" />
-              Primary Academic Taxonomy Mapping
+              Academic Taxonomy Mapping
             </h3>
             <Badge label="Strict Hierarchy Path" variant="neutral" />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-            <FormField label="1. Category" required>
+            <FormField label="Category" required>
               <Select
                 value={categoryId}
                 onChange={(e) => {
@@ -916,7 +917,7 @@ export const StudyMaterialFormPage: React.FC = () => {
               />
             </FormField>
 
-            <FormField label="2. Subcategory" required>
+            <FormField label="Subcategory" required>
               <Select
                 value={subcategoryId}
                 disabled={!categoryId}
@@ -932,7 +933,7 @@ export const StudyMaterialFormPage: React.FC = () => {
               />
             </FormField>
 
-            <FormField label="3. Topic" required>
+            <FormField label="Topic" required>
               <Select
                 value={topicId}
                 disabled={!subcategoryId}
@@ -948,7 +949,7 @@ export const StudyMaterialFormPage: React.FC = () => {
               />
             </FormField>
 
-            <FormField label="4. Knowledge Area (Optional)">
+            <FormField label="Knowledge Area (Optional)">
               <Select
                 value={knowledgeAreaId}
                 disabled={!topicId}
@@ -965,10 +966,10 @@ export const StudyMaterialFormPage: React.FC = () => {
           </div>
         </Card>
 
-        {/* 4. Sticky Bottom Action Bar (Clear from content) */}
+        {/* E. Sticky Bottom Action Bar */}
         <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40, backgroundColor: '#FFFFFF', borderTop: '1px solid #E6EAF0', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 -4px 12px rgba(0,0,0,0.06)' }}>
           <div style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span>Code: <strong style={{ color: '#111827', fontFamily: 'monospace' }}>{code || 'Not Set'}</strong></span>
+            <span>Material ID: <strong style={{ color: '#111827', fontFamily: 'monospace' }}>{code || 'Auto-generated on save'}</strong></span>
             <span>•</span>
             <span>Type: <strong>{contentType}</strong></span>
           </div>

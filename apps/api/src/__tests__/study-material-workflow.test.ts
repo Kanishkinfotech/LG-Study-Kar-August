@@ -397,4 +397,119 @@ describe('Development Prompt 8 — Bilingual Study Material Editor, Review Workf
       expect(previewRes.body.data.taxonomyPath).toBeDefined();
     });
   });
+
+  describe('5. Automatic Code Generation & Immutability Tests', () => {
+    it('should create Study Material without manually supplying a code (auto-generates SM_XXXXXX)', async () => {
+      const res = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          contentType: 'ARTICLE',
+          initialEnglishLocale: {
+            title: 'Auto Code Generated Test Note',
+            summary: 'Summary for auto code note',
+          },
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.code).toMatch(/^SM_\d{6}$/);
+
+      // Clean up
+      await prisma.studyMaterial.delete({ where: { id: res.body.data.id } });
+    });
+
+    it('should generate unique codes for sequential material creations', async () => {
+      const res1 = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({ contentType: 'STUDY_NOTE' });
+
+      const res2 = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({ contentType: 'GUIDE' });
+
+      expect(res1.status).toBe(201);
+      expect(res2.status).toBe(201);
+      expect(res1.body.data.code).not.toEqual(res2.body.data.code);
+      expect(res1.body.data.code).toMatch(/^SM_\d{6}$/);
+      expect(res2.body.data.code).toMatch(/^SM_\d{6}$/);
+
+      await prisma.studyMaterial.deleteMany({
+        where: { id: { in: [res1.body.data.id, res2.body.data.id] } },
+      });
+    });
+
+    it('should keep generated code unchanged after title edit or locale updates', async () => {
+      const createRes = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          contentType: 'LESSON',
+          initialEnglishLocale: { title: 'Initial Title' },
+        });
+
+      const smId = createRes.body.data.id;
+      const originalCode = createRes.body.data.code;
+
+      await request(app)
+        .patch(`/api/v1/admin/study-materials/${smId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({ contentType: 'LESSON' });
+
+      const checkRes = await request(app)
+        .get(`/api/v1/admin/study-materials/${smId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      expect(checkRes.body.data.code).toBe(originalCode);
+
+      await prisma.studyMaterial.delete({ where: { id: smId } });
+    });
+
+    it('should reject when normal Content Manager attempts to edit generated system code', async () => {
+      const createRes = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({ contentType: 'CHAPTER' });
+
+      const smId = createRes.body.data.id;
+
+      const updateRes = await request(app)
+        .patch(`/api/v1/admin/study-materials/${smId}`)
+        .set('Authorization', `Bearer ${contentManagerToken}`)
+        .send({ code: 'ATTEMPTED_NEW_CODE' });
+
+      expect(updateRes.status).toBe(400);
+
+      await prisma.studyMaterial.delete({ where: { id: smId } });
+    });
+
+    it('should require contentType when creating a Study Material', async () => {
+      const res = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({});
+
+      expect(res.status).toBe(400);
+    });
+
+    it('should handle concurrent creations without code collision', async () => {
+      const creations = Array.from({ length: 5 }).map(() =>
+        request(app)
+          .post('/api/v1/admin/study-materials')
+          .set('Authorization', `Bearer ${superAdminToken}`)
+          .send({ contentType: 'ARTICLE' })
+      );
+
+      const results = await Promise.all(creations);
+      const codes = results.map((r) => r.body.data.code);
+      const uniqueCodes = new Set(codes);
+
+      expect(results.every((r) => r.status === 201)).toBe(true);
+      expect(uniqueCodes.size).toBe(5);
+
+      const ids = results.map((r) => r.body.data.id);
+      await prisma.studyMaterial.deleteMany({ where: { id: { in: ids } } });
+    });
+  });
 });
