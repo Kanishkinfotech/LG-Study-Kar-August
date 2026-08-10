@@ -161,4 +161,86 @@ export const StudyMaterialApi = {
     });
     return res.data!;
   },
+
+  // PROMPT 8 REVISION & WORKFLOW ENDPOINTS
+  autosaveRevision: async (id: string, language: 'en' | 'kn', revisionId: string, payload: any) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/autosave`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.data!;
+  },
+
+  saveRevision: async (id: string, language: 'en' | 'kn', revisionId: string, payload: any) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return res.data!;
+  },
+
+  submitForReview: async (id: string, language: 'en' | 'kn', revisionId: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/submit-review`, {
+      method: 'POST',
+    });
+    return res.data!;
+  },
+
+  requestChanges: async (id: string, language: 'en' | 'kn', revisionId: string, comment: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/request-changes`, {
+      method: 'POST',
+      body: JSON.stringify({ comment }),
+    });
+    return res.data!;
+  },
+
+  approveRevision: async (id: string, language: 'en' | 'kn', revisionId: string, comment?: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ comment }),
+    });
+    return res.data!;
+  },
+
+  publishRevision: async (id: string, language: 'en' | 'kn', revisionId: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/publish`, {
+      method: 'POST',
+    });
+    return res.data!;
+  },
+
+  cloneNewRevision: async (id: string, language: 'en' | 'kn', publishedRevisionId: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${publishedRevisionId}/clone`, {
+      method: 'POST',
+    });
+    return res.data!;
+  },
+
+  getReviewQueue: async (filters?: any) => {
+    const params = new URLSearchParams();
+    if (filters?.search) params.append('search', filters.search);
+    if (filters?.language) params.append('language', filters.language);
+    if (filters?.contentType) params.append('contentType', filters.contentType);
+    if (filters?.tab) params.append('tab', filters.tab);
+    if (filters?.status) params.append('status', filters.status);
+    if (filters?.page) params.append('page', String(filters.page));
+    if (filters?.pageSize) params.append('pageSize', String(filters.pageSize));
+
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/review-queue${query}`);
+    return {
+      items: res.data || [],
+      meta: (res.meta as PaginationMeta) || { page: 1, limit: 20, total: 0, totalPages: 0 },
+    };
+  },
+
+  getPreviewData: async (id: string, language: 'en' | 'kn', revisionId: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/preview`);
+    return res.data!;
+  },
+
+  getReviewEvents: async (id: string, language: 'en' | 'kn', revisionId: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/review-events`);
+    return res.data! || [];
+  },
 };

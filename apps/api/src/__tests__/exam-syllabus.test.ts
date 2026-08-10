@@ -212,7 +212,7 @@ describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Int
     it('confirms 33 total system permissions are seeded idempotently', async () => {
       await seedDatabase();
       const perms = await prisma.permission.findMany();
-      expect(perms.length).toBe(39);
+      expect(perms.length).toBe(43);
 
       const syllPerm = perms.find((p) => p.code === 'exams.syllabus.manage');
       expect(syllPerm).toBeDefined();

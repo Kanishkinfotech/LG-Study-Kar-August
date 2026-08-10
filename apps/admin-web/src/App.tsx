@@ -15,6 +15,9 @@ import { AcademicSubcategoriesPage } from './pages/taxonomy/AcademicSubcategorie
 import { AllContentPage } from './pages/study-materials/AllContentPage';
 import { StudyMaterialFormPage } from './pages/study-materials/StudyMaterialFormPage';
 import { StudyMaterialDetailPage } from './pages/study-materials/StudyMaterialDetailPage';
+import { ReviewQueuePage } from './pages/study-materials/ReviewQueuePage';
+import { ReviewScreenPage } from './pages/study-materials/ReviewScreenPage';
+import { InternalPreviewPage } from './pages/study-materials/InternalPreviewPage';
 import { StudyMaterialsPlaceholder } from './pages/study-materials/StudyMaterialsPlaceholder';
 import {
   DashboardPage,
@@ -93,10 +96,12 @@ export const App: React.FC = () => (
         <Route path="study-materials/add" element={<StudyMaterialFormPage />} />
         <Route path="study-materials/categories" element={<AcademicCategoriesPage />} />
         <Route path="study-materials/subcategories" element={<AcademicSubcategoriesPage />} />
+        <Route path="study-materials/review-queue" element={<ReviewQueuePage />} />
+        <Route path="study-materials/:studyMaterialId/locales/:language/revisions/:revisionId/review" element={<ReviewScreenPage />} />
+        <Route path="study-materials/:studyMaterialId/locales/:language/revisions/:revisionId/preview" element={<InternalPreviewPage />} />
         <Route path="study-materials/:studyMaterialId/edit" element={<StudyMaterialFormPage />} />
         <Route path="study-materials/:studyMaterialId" element={<StudyMaterialDetailPage />} />
         <Route path="study-materials/bulk-import" element={<StudyMaterialsPlaceholder />} />
-        <Route path="study-materials/review-queue" element={<StudyMaterialsPlaceholder />} />
         <Route path="study-materials/content-dashboard" element={<StudyMaterialsPlaceholder />} />
         <Route path="study-materials/content-reports" element={<StudyMaterialsPlaceholder />} />
 

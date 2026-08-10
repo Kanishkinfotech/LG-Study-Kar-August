@@ -1,6 +1,8 @@
 import { Router, Response } from 'express';
 import { authenticateToken, requirePermission, AuthenticatedRequest } from '../middleware/auth';
 import { StudyMaterialService, StudyMaterialError } from '../services/study-material.service';
+import { StudyMaterialWorkflowService } from '../services/study-material-workflow.service';
+import { prisma } from '@study-karnataka/database';
 
 const router: Router = Router();
 
@@ -27,6 +29,29 @@ function handleError(res: Response, err: any) {
   });
 }
 
+// Review Queue Endpoint (Must be defined before parameterized routes)
+router.get('/review-queue', requirePermission('study_materials.view', 'study_materials.review'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const filters = {
+      search: req.query.search as string,
+      language: req.query.language as any,
+      contentType: req.query.contentType as any,
+      categoryId: req.query.categoryId as string,
+      subcategoryId: req.query.subcategoryId as string,
+      topicId: req.query.topicId as string,
+      reviewerId: req.query.reviewerId as string,
+      status: req.query.status as any,
+      tab: req.query.tab as any,
+      page: req.query.page ? Number(req.query.page) : 1,
+      pageSize: req.query.pageSize ? Number(req.query.pageSize) : 20,
+    };
+    const result = await StudyMaterialWorkflowService.getReviewQueue(filters);
+    return res.json({ success: true, data: result.items, meta: result.meta, timestamp: new Date().toISOString() });
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
 // List & Pagination
 router.get('/', requirePermission('study_materials.view'), async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -38,6 +63,7 @@ router.get('/', requirePermission('study_materials.view'), async (req: Authentic
       hasEnglishLocale: req.query.hasEnglishLocale !== undefined ? req.query.hasEnglishLocale === 'true' : undefined,
       hasKannadaLocale: req.query.hasKannadaLocale !== undefined ? req.query.hasKannadaLocale === 'true' : undefined,
       foundationReadiness: req.query.foundationReadiness as any,
+      bilingualStatus: req.query.bilingualStatus as any,
       categoryId: req.query.categoryId as string,
       subcategoryId: req.query.subcategoryId as string,
       topicId: req.query.topicId as string,
@@ -83,7 +109,7 @@ router.patch('/:studyMaterialId', requirePermission('study_materials.update'), a
   }
 });
 
-// Locales
+// Locales (Legacy Prompt 7 & Revision 1 initialization)
 router.put('/:studyMaterialId/locales/en', requirePermission('study_materials.create', 'study_materials.update'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const updated = await StudyMaterialService.saveLocale(p(req.params.studyMaterialId), 'en', req.body, req.user!.userId);
@@ -101,6 +127,176 @@ router.put('/:studyMaterialId/locales/kn', requirePermission('study_materials.cr
     return handleError(res, err);
   }
 });
+
+// REVISION & WORKFLOW ENDPOINTS (PROMPT 8)
+
+// Autosave Revision
+router.post(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/autosave',
+  requirePermission('study_materials.create', 'study_materials.update'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = await StudyMaterialWorkflowService.saveRevision(
+        p(req.params.revisionId),
+        req.body,
+        req.user!.userId,
+        true // isAutosave = true
+      );
+      return res.json({ success: true, data: updated, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Save Revision (Manual)
+router.patch(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId',
+  requirePermission('study_materials.create', 'study_materials.update'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = await StudyMaterialWorkflowService.saveRevision(
+        p(req.params.revisionId),
+        req.body,
+        req.user!.userId,
+        false
+      );
+      return res.json({ success: true, data: updated, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Submit Revision for Review
+router.post(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/submit-review',
+  requirePermission('study_materials.submit_review'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = await StudyMaterialWorkflowService.submitForReview(p(req.params.revisionId), req.user!.userId);
+      return res.json({ success: true, data: updated, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Request Changes on Revision
+router.post(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/request-changes',
+  requirePermission('study_materials.review'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = await StudyMaterialWorkflowService.requestChanges(
+        p(req.params.revisionId),
+        req.body.comment,
+        req.user!.userId
+      );
+      return res.json({ success: true, data: updated, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Approve Revision
+router.post(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/approve',
+  requirePermission('study_materials.approve'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = await StudyMaterialWorkflowService.approveRevision(
+        p(req.params.revisionId),
+        req.body.comment,
+        req.user!.userId
+      );
+      return res.json({ success: true, data: updated, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Publish Revision
+router.post(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/publish',
+  requirePermission('study_materials.publish'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = await StudyMaterialWorkflowService.publishRevision(p(req.params.revisionId), req.user!.userId);
+      return res.json({ success: true, data: updated, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Clone Published Revision to New Draft
+router.post(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/clone',
+  requirePermission('study_materials.create', 'study_materials.update'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const newDraft = await StudyMaterialWorkflowService.cloneNewRevision(p(req.params.revisionId), req.user!.userId);
+      return res.status(201).json({ success: true, data: newDraft, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Internal Preview Endpoint
+router.get(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/preview',
+  requirePermission('study_materials.view'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const revision = await prisma.studyMaterialLocaleRevision.findUnique({
+        where: { id: p(req.params.revisionId) },
+        include: {
+          studyMaterialLocale: {
+            include: { studyMaterial: { include: { taxonomyMappings: { include: { category: true, subcategory: true, topic: true } } } } },
+          },
+          reviewEvents: { orderBy: { createdAt: 'desc' } },
+        },
+      });
+
+      if (!revision) throw new StudyMaterialError('Revision not found', 'STUDY_MATERIAL_REVISION_NOT_FOUND', 404);
+
+      return res.json({
+        success: true,
+        data: {
+          revision,
+          studyMaterial: revision.studyMaterialLocale.studyMaterial,
+          taxonomyPath: revision.studyMaterialLocale.studyMaterial.taxonomyMappings[0]
+            ? `${revision.studyMaterialLocale.studyMaterial.taxonomyMappings[0].category.nameEn} > ${revision.studyMaterialLocale.studyMaterial.taxonomyMappings[0].subcategory.nameEn} > ${revision.studyMaterialLocale.studyMaterial.taxonomyMappings[0].topic.nameEn}`
+            : 'Unassigned Taxonomy',
+        },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+// Review Events Endpoint
+router.get(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/review-events',
+  requirePermission('study_materials.view'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const events = await prisma.studyMaterialReviewEvent.findMany({
+        where: { localeRevisionId: p(req.params.revisionId) },
+        orderBy: { createdAt: 'desc' },
+      });
+      return res.json({ success: true, data: events, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
 
 // Taxonomy Mappings
 router.post('/:studyMaterialId/taxonomy-mappings', requirePermission('study_materials.update'), async (req: AuthenticatedRequest, res: Response) => {

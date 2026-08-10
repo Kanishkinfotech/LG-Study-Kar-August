@@ -15,7 +15,9 @@ describe('Prompt 7: Academic Taxonomy & Study Materials Foundation API', () => {
   beforeAll(async () => {
     assertTestDatabase();
 
-    // Reset test database tables for prompt 7 entities safely
+    // Reset test database tables for prompt 7 & 8 entities safely
+    await prisma.studyMaterialReviewEvent.deleteMany();
+    await prisma.studyMaterialLocaleRevision.deleteMany();
     await prisma.studyMaterialTaxonomyMapping.deleteMany();
     await prisma.studyMaterialLocale.deleteMany();
     await prisma.studyMaterial.deleteMany();

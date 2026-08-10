@@ -468,7 +468,7 @@ describe('Development Prompt 4 — Exam Stages, Papers & Exam Pattern Integratio
       await seedDatabase();
 
       const permissionsCount = await prisma.permission.count();
-      expect(permissionsCount).toBe(39);
+      expect(permissionsCount).toBe(43);
     });
   });
 });

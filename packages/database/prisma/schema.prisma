@@ -990,6 +990,25 @@ enum StudyMaterialLocaleStatus {
   DRAFT
 }
 
+enum StudyMaterialLocaleRevisionStatus {
+  DRAFT
+  REVIEW_PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum StudyMaterialReviewAction {
+  SUBMITTED
+  COMMENTED
+  CHANGES_REQUESTED
+  RESUBMITTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
 model StudyMaterial {
   id                String                    @id @default(uuid())
   code              String                    @unique
@@ -1029,13 +1048,86 @@ model StudyMaterialLocale {
   createdAt        DateTime                  @default(now())
   updatedAt        DateTime                  @updatedAt
 
-  studyMaterial StudyMaterial @relation(fields: [studyMaterialId], references: [id], onDelete: Cascade)
+  studyMaterial StudyMaterial                 @relation(fields: [studyMaterialId], references: [id], onDelete: Cascade)
+  revisions     StudyMaterialLocaleRevision[]
 
   @@unique([studyMaterialId, language])
   @@unique([language, slug])
   @@index([language, slug])
   @@index([studyMaterialId, language])
   @@map("study_material_locales")
+}
+
+model StudyMaterialLocaleRevision {
+  id                    String                            @id @default(uuid())
+  studyMaterialLocaleId String
+  revisionNumber        Int                               @default(1)
+  sourceRevisionId      String?
+
+  // Content
+  title                 String
+  shortTitle            String?
+  slug                  String
+  summary               String?                           @db.Text
+  contentJson           Json?
+  plainTextContent      String?                           @db.Text
+
+  // SEO
+  metaTitle             String?
+  metaDescription       String?                           @db.Text
+  socialTitle           String?
+  socialDescription     String?                           @db.Text
+  canonicalUrl          String?
+  robotsIndex           Boolean                           @default(true)
+  robotsFollow          Boolean                           @default(true)
+
+  // Workflow & Audit Timestamps
+  status                StudyMaterialLocaleRevisionStatus @default(DRAFT)
+  reviewSubmittedAt     DateTime?
+  reviewedAt            DateTime?
+  reviewedByAdminId     String?
+  approvedAt            DateTime?
+  approvedByAdminId     String?
+  publishedAt           DateTime?
+  publishedByAdminId    String?
+  archivedAt            DateTime?
+
+  // Flags & Operational
+  isCurrentDraft        Boolean                           @default(true)
+  isCurrentPublished    Boolean                           @default(false)
+  createdByAdminId      String?
+  updatedByAdminId      String?
+  version               Int                               @default(1)
+  createdAt             DateTime                          @default(now())
+  updatedAt             DateTime                          @updatedAt
+
+  studyMaterialLocale   StudyMaterialLocale               @relation(fields: [studyMaterialLocaleId], references: [id], onDelete: Cascade)
+  sourceRevision        StudyMaterialLocaleRevision?      @relation("RevisionHistory", fields: [sourceRevisionId], references: [id], onDelete: SetNull)
+  derivedRevisions      StudyMaterialLocaleRevision[]     @relation("RevisionHistory")
+  reviewEvents          StudyMaterialReviewEvent[]
+
+  @@unique([studyMaterialLocaleId, revisionNumber])
+  @@index([studyMaterialLocaleId, status])
+  @@index([status])
+  @@index([studyMaterialLocaleId, isCurrentDraft], map: "sm_locale_rev_draft_idx")
+  @@index([studyMaterialLocaleId, isCurrentPublished], map: "sm_locale_rev_pub_idx")
+  @@map("study_material_locale_revisions")
+}
+
+model StudyMaterialReviewEvent {
+  id               String                    @id @default(uuid())
+  localeRevisionId String
+  action           StudyMaterialReviewAction
+  comment          String?                   @db.Text
+  adminUserId      String
+  createdAt        DateTime                  @default(now())
+
+  localeRevision StudyMaterialLocaleRevision @relation(fields: [localeRevisionId], references: [id], onDelete: Cascade)
+
+  @@index([localeRevisionId])
+  @@index([adminUserId])
+  @@index([createdAt])
+  @@map("study_material_review_events")
 }
 
 model StudyMaterialTaxonomyMapping {

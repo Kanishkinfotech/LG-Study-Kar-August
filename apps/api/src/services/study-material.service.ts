@@ -103,7 +103,11 @@ export class StudyMaterialService {
         take: limit,
         orderBy: { updatedAt: 'desc' },
         include: {
-          locales: true,
+          locales: {
+            include: {
+              revisions: { orderBy: { revisionNumber: 'desc' } },
+            },
+          },
           taxonomyMappings: {
             include: {
               category: { select: { nameEn: true, nameKn: true } },
@@ -116,11 +120,17 @@ export class StudyMaterialService {
       }),
     ]);
 
+    const { StudyMaterialWorkflowService } = await import('./study-material-workflow.service');
+
     const formattedItems: StudyMaterialListItem[] = items.map((sm) => {
       const enLocale = sm.locales.find((l) => l.language === 'en');
       const knLocale = sm.locales.find((l) => l.language === 'kn');
 
+      const enRev = enLocale?.revisions.find((r) => r.isCurrentDraft) || enLocale?.revisions[0] || null;
+      const knRev = knLocale?.revisions.find((r) => r.isCurrentDraft) || knLocale?.revisions[0] || null;
+
       const readinessEval = evaluateStudyMaterialFoundationReadiness(sm, sm.locales, sm.taxonomyMappings);
+      const bilingualStatus = StudyMaterialWorkflowService.calculateBilingualStatus(enRev, knRev);
 
       const primaryMap = sm.taxonomyMappings.find((m) => m.isPrimary) || sm.taxonomyMappings[0];
       let primaryPath = 'Unassigned Taxonomy';
@@ -129,18 +139,27 @@ export class StudyMaterialService {
         if (primaryMap.knowledgeArea) primaryPath += ` > ${primaryMap.knowledgeArea.nameEn}`;
       }
 
+      // SEO status calculation
+      const seoStatusEn = !enRev ? 'MISSING' : enRev.metaTitle && enRev.metaDescription ? 'GOOD' : 'NEEDS_ATTENTION';
+      const seoStatusKn = !knRev ? 'MISSING' : knRev.metaTitle && knRev.metaDescription ? 'GOOD' : 'NEEDS_ATTENTION';
+
       return {
         id: sm.id,
         code: sm.code,
         contentType: sm.contentType,
         recordStatus: sm.recordStatus,
-        titleEn: enLocale?.title || null,
-        titleKn: knLocale?.title || null,
-        slugEn: enLocale?.slug || null,
-        slugKn: knLocale?.slug || null,
+        titleEn: enRev?.title || enLocale?.title || null,
+        titleKn: knRev?.title || knLocale?.title || null,
+        slugEn: enRev?.slug || enLocale?.slug || null,
+        slugKn: knRev?.slug || knLocale?.slug || null,
+        statusEn: (enRev?.status as any) || null,
+        statusKn: (knRev?.status as any) || null,
+        seoStatusEn,
+        seoStatusKn,
         hasEnglishLocale: Boolean(enLocale),
         hasKannadaLocale: Boolean(knLocale),
         foundationReadiness: readinessEval.foundationReadiness,
+        bilingualStatus,
         primaryTaxonomyPath: primaryPath,
         updatedAt: sm.updatedAt,
       };
@@ -173,7 +192,13 @@ export class StudyMaterialService {
     const sm = await prisma.studyMaterial.findUnique({
       where: { id },
       include: {
-        locales: true,
+        locales: {
+          include: {
+            revisions: {
+              orderBy: { revisionNumber: 'desc' },
+            },
+          },
+        },
         taxonomyMappings: {
           include: {
             category: true,
@@ -187,11 +212,51 @@ export class StudyMaterialService {
 
     if (!sm) throw new StudyMaterialError('Study Material not found', 'STUDY_MATERIAL_NOT_FOUND', 404);
 
-    const enLocale = sm.locales.find((l) => l.language === 'en') || null;
-    const knLocale = sm.locales.find((l) => l.language === 'kn') || null;
-    const primaryMapping = sm.taxonomyMappings.find((m) => m.isPrimary) || sm.taxonomyMappings[0] || null;
+    let enLocale = sm.locales.find((l) => l.language === 'en') || null;
+    let knLocale = sm.locales.find((l) => l.language === 'kn') || null;
 
-    const readinessEval = evaluateStudyMaterialFoundationReadiness(sm, sm.locales, sm.taxonomyMappings);
+    const { StudyMaterialWorkflowService } = await import('./study-material-workflow.service');
+
+    // Ensure DRAFT revisions exist for English and Kannada if locale records exist
+    if (enLocale) {
+      await StudyMaterialWorkflowService.ensureCurrentDraftRevision(enLocale.id);
+    }
+    if (knLocale) {
+      await StudyMaterialWorkflowService.ensureCurrentDraftRevision(knLocale.id);
+    }
+
+    // Re-fetch sm with updated revisions if needed
+    const refetched = await prisma.studyMaterial.findUnique({
+      where: { id },
+      include: {
+        locales: {
+          include: {
+            revisions: {
+              orderBy: { revisionNumber: 'desc' },
+            },
+          },
+        },
+        taxonomyMappings: {
+          include: {
+            category: true,
+            subcategory: true,
+            topic: true,
+            knowledgeArea: true,
+          },
+        },
+      },
+    });
+
+    const targetSm = refetched || sm;
+    enLocale = targetSm.locales.find((l) => l.language === 'en') || null;
+    knLocale = targetSm.locales.find((l) => l.language === 'kn') || null;
+
+    const enRev = enLocale?.revisions.find((r) => r.isCurrentDraft) || enLocale?.revisions[0] || null;
+    const knRev = knLocale?.revisions.find((r) => r.isCurrentDraft) || knLocale?.revisions[0] || null;
+
+    const primaryMapping = targetSm.taxonomyMappings.find((m) => m.isPrimary) || targetSm.taxonomyMappings[0] || null;
+    const readinessEval = evaluateStudyMaterialFoundationReadiness(targetSm, targetSm.locales, targetSm.taxonomyMappings);
+    const bilingualStatus = StudyMaterialWorkflowService.calculateBilingualStatus(enRev, knRev);
 
     // Fetch Audit logs for this study material
     const auditLogs = await prisma.adminAuditLog.findMany({
@@ -201,14 +266,20 @@ export class StudyMaterialService {
     });
 
     return {
-      ...sm,
+      ...targetSm,
       englishLocale: enLocale,
       kannadaLocale: knLocale,
+      englishRevision: enRev,
+      kannadaRevision: knRev,
       primaryMapping,
       hasEnglishLocale: Boolean(enLocale),
       hasKannadaLocale: Boolean(knLocale),
       foundationReadiness: readinessEval.foundationReadiness,
-      readinessDetails: readinessEval,
+      bilingualStatus,
+      readinessDetails: {
+        ...readinessEval,
+        bilingualStatus,
+      },
       auditLogs: auditLogs as any,
     } as any;
   }

@@ -6,6 +6,7 @@ import {
   AcademicSubcategory,
   AcademicTopic,
   AcademicKnowledgeArea,
+  StudyMaterialLocaleRevisionStatus,
 } from '@study-karnataka/shared-types';
 import {
   PageHeader,
@@ -21,6 +22,7 @@ import {
 } from '@study-karnataka/ui';
 import { StudyMaterialApi } from '../../api/study-materials.api';
 import { AcademicTaxonomyApi } from '../../api/academic-taxonomy.api';
+import { TiptapEditor } from '../../components/editor/TiptapEditor';
 import {
   ArrowLeft,
   Save,
@@ -29,7 +31,10 @@ import {
   CheckCircle,
   AlertCircle,
   FileCode,
-  Sparkles,
+  Search,
+  Eye,
+  Send,
+  RefreshCw,
 } from 'lucide-react';
 
 export const StudyMaterialFormPage: React.FC = () => {
@@ -57,30 +62,63 @@ export const StudyMaterialFormPage: React.FC = () => {
   // Form State
   const [code, setCode] = useState('');
   const [contentType, setContentType] = useState<StudyMaterialContentType>('ARTICLE');
+  const [version, setVersion] = useState<number | undefined>(undefined);
 
-  // English Locale
+  // Autosave status
+  const [autosaveStatus, setAutosaveStatus] = useState<'IDLE' | 'UNSAVED' | 'SAVING' | 'SAVED' | 'FAILED'>('IDLE');
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+
+  // English Locale Revision State
+  const [enRevId, setEnRevId] = useState<string | null>(null);
+  const [enRevNumber, setEnRevNumber] = useState<number>(1);
+  const [enStatus, setEnStatus] = useState<StudyMaterialLocaleRevisionStatus>('DRAFT');
   const [enTitle, setEnTitle] = useState('');
   const [enShortTitle, setEnShortTitle] = useState('');
   const [enSlug, setEnSlug] = useState('');
   const [enSummary, setEnSummary] = useState('');
+  const [enContentJson, setEnContentJson] = useState<any>(null);
+  const [enPlainText, setEnPlainText] = useState<string>('');
+  const [enMetaTitle, setEnMetaTitle] = useState('');
+  const [enMetaDescription, setEnMetaDescription] = useState('');
+  const [enSocialTitle, setEnSocialTitle] = useState('');
+  const [enSocialDescription, setEnSocialDescription] = useState('');
+  const [enCanonicalUrl, setEnCanonicalUrl] = useState('');
+  const [enRobotsIndex, setEnRobotsIndex] = useState(true);
+  const [enRobotsFollow, setEnRobotsFollow] = useState(true);
 
-  // Kannada Locale
+  // Kannada Locale Revision State
+  const [knRevId, setKnRevId] = useState<string | null>(null);
+  const [knRevNumber, setKnRevNumber] = useState<number>(1);
+  const [knStatus, setKnStatus] = useState<StudyMaterialLocaleRevisionStatus>('DRAFT');
   const [knTitle, setKnTitle] = useState('');
   const [knShortTitle, setKnShortTitle] = useState('');
   const [knSlug, setKnSlug] = useState('');
   const [knSummary, setKnSummary] = useState('');
+  const [knContentJson, setKnContentJson] = useState<any>(null);
+  const [knPlainText, setKnPlainText] = useState<string>('');
+  const [knMetaTitle, setKnMetaTitle] = useState('');
+  const [knMetaDescription, setKnMetaDescription] = useState('');
+  const [knSocialTitle, setKnSocialTitle] = useState('');
+  const [knSocialDescription, setKnSocialDescription] = useState('');
+  const [knCanonicalUrl, setKnCanonicalUrl] = useState('');
+  const [knRobotsIndex, setKnRobotsIndex] = useState(true);
+  const [knRobotsFollow, setKnRobotsFollow] = useState(true);
 
-  // Taxonomy Mapping
+  // Taxonomy Mapping State
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const [topicId, setTopicId] = useState('');
   const [knowledgeAreaId, setKnowledgeAreaId] = useState('');
 
-  // Taxonomy options
+  // Taxonomy Options
   const [categories, setCategories] = useState<AcademicCategory[]>([]);
   const [subcategories, setSubcategories] = useState<AcademicSubcategory[]>([]);
   const [topics, setTopics] = useState<AcademicTopic[]>([]);
   const [knowledgeAreas, setKnowledgeAreas] = useState<AcademicKnowledgeArea[]>([]);
+
+  // SEO Accordion toggle state
+  const [showEnSeo, setShowEnSeo] = useState(false);
+  const [showKnSeo, setShowKnSeo] = useState(false);
 
   useEffect(() => {
     AcademicTaxonomyApi.getCategories().then(setCategories).catch(console.error);
@@ -92,9 +130,6 @@ export const StudyMaterialFormPage: React.FC = () => {
     } else {
       setSubcategories([]);
     }
-    setSubcategoryId('');
-    setTopicId('');
-    setKnowledgeAreaId('');
   }, [categoryId]);
 
   useEffect(() => {
@@ -103,8 +138,6 @@ export const StudyMaterialFormPage: React.FC = () => {
     } else {
       setTopics([]);
     }
-    setTopicId('');
-    setKnowledgeAreaId('');
   }, [subcategoryId]);
 
   useEffect(() => {
@@ -113,7 +146,6 @@ export const StudyMaterialFormPage: React.FC = () => {
     } else {
       setKnowledgeAreas([]);
     }
-    setKnowledgeAreaId('');
   }, [topicId]);
 
   useEffect(() => {
@@ -123,18 +155,58 @@ export const StudyMaterialFormPage: React.FC = () => {
         .then((detail) => {
           setCode(detail.code);
           setContentType(detail.contentType);
-          if (detail.englishLocale) {
-            setEnTitle(detail.englishLocale.title);
+          setVersion(detail.version);
+
+          if (detail.englishRevision) {
+            const rev = detail.englishRevision;
+            setEnRevId(rev.id);
+            setEnRevNumber(rev.revisionNumber);
+            setEnStatus(rev.status as any);
+            setEnTitle(rev.title || '');
+            setEnShortTitle(rev.shortTitle || '');
+            setEnSlug(rev.slug || '');
+            setEnSummary(rev.summary || '');
+            setEnContentJson(rev.contentJson || null);
+            setEnPlainText(rev.plainTextContent || '');
+            setEnMetaTitle(rev.metaTitle || '');
+            setEnMetaDescription(rev.metaDescription || '');
+            setEnSocialTitle(rev.socialTitle || '');
+            setEnSocialDescription(rev.socialDescription || '');
+            setEnCanonicalUrl(rev.canonicalUrl || '');
+            setEnRobotsIndex(rev.robotsIndex);
+            setEnRobotsFollow(rev.robotsFollow);
+          } else if (detail.englishLocale) {
+            setEnTitle(detail.englishLocale.title || '');
             setEnShortTitle(detail.englishLocale.shortTitle || '');
-            setEnSlug(detail.englishLocale.slug);
+            setEnSlug(detail.englishLocale.slug || '');
             setEnSummary(detail.englishLocale.summary || '');
           }
-          if (detail.kannadaLocale) {
-            setKnTitle(detail.kannadaLocale.title);
+
+          if (detail.kannadaRevision) {
+            const rev = detail.kannadaRevision;
+            setKnRevId(rev.id);
+            setKnRevNumber(rev.revisionNumber);
+            setKnStatus(rev.status as any);
+            setKnTitle(rev.title || '');
+            setKnShortTitle(rev.shortTitle || '');
+            setKnSlug(rev.slug || '');
+            setKnSummary(rev.summary || '');
+            setKnContentJson(rev.contentJson || null);
+            setKnPlainText(rev.plainTextContent || '');
+            setKnMetaTitle(rev.metaTitle || '');
+            setKnMetaDescription(rev.metaDescription || '');
+            setKnSocialTitle(rev.socialTitle || '');
+            setKnSocialDescription(rev.socialDescription || '');
+            setKnCanonicalUrl(rev.canonicalUrl || '');
+            setKnRobotsIndex(rev.robotsIndex);
+            setKnRobotsFollow(rev.robotsFollow);
+          } else if (detail.kannadaLocale) {
+            setKnTitle(detail.kannadaLocale.title || '');
             setKnShortTitle(detail.kannadaLocale.shortTitle || '');
-            setKnSlug(detail.kannadaLocale.slug);
+            setKnSlug(detail.kannadaLocale.slug || '');
             setKnSummary(detail.kannadaLocale.summary || '');
           }
+
           if (detail.primaryMapping) {
             setCategoryId(detail.primaryMapping.categoryId);
             setSubcategoryId(detail.primaryMapping.subcategoryId);
@@ -147,28 +219,112 @@ export const StudyMaterialFormPage: React.FC = () => {
     }
   }, [isEditing, studyMaterialId]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Debounced Autosave Effect
+  useEffect(() => {
+    if (!isEditing || !studyMaterialId) return;
+
+    const timer = setTimeout(async () => {
+      if (autosaveStatus === 'UNSAVED') {
+        setAutosaveStatus('SAVING');
+        try {
+          if (enRevId && (enStatus === 'DRAFT' || enStatus === 'CHANGES_REQUESTED')) {
+            await StudyMaterialApi.autosaveRevision(studyMaterialId, 'en', enRevId, {
+              title: enTitle,
+              shortTitle: enShortTitle,
+              slug: enSlug,
+              summary: enSummary,
+              contentJson: enContentJson,
+              plainTextContent: enPlainText,
+              metaTitle: enMetaTitle,
+              metaDescription: enMetaDescription,
+              socialTitle: enSocialTitle,
+              socialDescription: enSocialDescription,
+              canonicalUrl: enCanonicalUrl,
+              robotsIndex: enRobotsIndex,
+              robotsFollow: enRobotsFollow,
+            });
+          }
+          if (knRevId && (knStatus === 'DRAFT' || knStatus === 'CHANGES_REQUESTED')) {
+            await StudyMaterialApi.autosaveRevision(studyMaterialId, 'kn', knRevId, {
+              title: knTitle,
+              shortTitle: knShortTitle,
+              slug: knSlug,
+              summary: knSummary,
+              contentJson: knContentJson,
+              plainTextContent: knPlainText,
+              metaTitle: knMetaTitle,
+              metaDescription: knMetaDescription,
+              socialTitle: knSocialTitle,
+              socialDescription: knSocialDescription,
+              canonicalUrl: knCanonicalUrl,
+              robotsIndex: knRobotsIndex,
+              robotsFollow: knRobotsFollow,
+            });
+          }
+          setAutosaveStatus('SAVED');
+          setLastSavedAt(new Date().toLocaleTimeString());
+        } catch (err) {
+          console.error('Autosave failed:', err);
+          setAutosaveStatus('FAILED');
+        }
+      }
+    }, 2500);
+
+    return () => clearTimeout(timer);
+  }, [
+    isEditing,
+    studyMaterialId,
+    autosaveStatus,
+    enTitle, enShortTitle, enSlug, enSummary, enContentJson, enMetaTitle, enMetaDescription, enSocialTitle, enSocialDescription, enCanonicalUrl, enRobotsIndex, enRobotsFollow,
+    knTitle, knShortTitle, knSlug, knSummary, knContentJson, knMetaTitle, knMetaDescription, knSocialTitle, knSocialDescription, knCanonicalUrl, knRobotsIndex, knRobotsFollow,
+  ]);
+
+  const markUnsaved = () => {
+    if (autosaveStatus !== 'SAVING') {
+      setAutosaveStatus('UNSAVED');
+    }
+  };
+
+  const handleFullSave = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setIsLoading(true);
     setError(null);
 
     try {
       if (isEditing && studyMaterialId) {
-        await StudyMaterialApi.updateStudyMaterial(studyMaterialId, { code, contentType });
-        if (enTitle) {
-          await StudyMaterialApi.saveLocale(studyMaterialId, 'en', {
+        await StudyMaterialApi.updateStudyMaterial(studyMaterialId, { code, contentType, version });
+        if (enRevId) {
+          await StudyMaterialApi.saveRevision(studyMaterialId, 'en', enRevId, {
             title: enTitle,
-            shortTitle: enShortTitle || undefined,
-            slug: enSlug || enTitle.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, ''),
-            summary: enSummary || undefined,
+            shortTitle: enShortTitle,
+            slug: enSlug,
+            summary: enSummary,
+            contentJson: enContentJson,
+            plainTextContent: enPlainText,
+            metaTitle: enMetaTitle,
+            metaDescription: enMetaDescription,
+            socialTitle: enSocialTitle,
+            socialDescription: enSocialDescription,
+            canonicalUrl: enCanonicalUrl,
+            robotsIndex: enRobotsIndex,
+            robotsFollow: enRobotsFollow,
           });
         }
-        if (knTitle) {
-          await StudyMaterialApi.saveLocale(studyMaterialId, 'kn', {
+        if (knRevId) {
+          await StudyMaterialApi.saveRevision(studyMaterialId, 'kn', knRevId, {
             title: knTitle,
-            shortTitle: knShortTitle || undefined,
-            slug: knSlug || knTitle.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, ''),
-            summary: knSummary || undefined,
+            shortTitle: knShortTitle,
+            slug: knSlug,
+            summary: knSummary,
+            contentJson: knContentJson,
+            plainTextContent: knPlainText,
+            metaTitle: knMetaTitle,
+            metaDescription: knMetaDescription,
+            socialTitle: knSocialTitle,
+            socialDescription: knSocialDescription,
+            canonicalUrl: knCanonicalUrl,
+            robotsIndex: knRobotsIndex,
+            robotsFollow: knRobotsFollow,
           });
         }
         if (categoryId && subcategoryId && topicId) {
@@ -180,565 +336,635 @@ export const StudyMaterialFormPage: React.FC = () => {
             isPrimary: true,
           });
         }
-        navigate(`/study-materials/${studyMaterialId}`);
+        setAutosaveStatus('SAVED');
+        setLastSavedAt(new Date().toLocaleTimeString());
+        navigate('/study-materials');
       } else {
-        const payload: any = {
-          code: code.toUpperCase().trim().replace(/[\s-]+/g, '_'),
+        await StudyMaterialApi.createStudyMaterial({
+          code,
           contentType,
-        };
-
-        if (enTitle) {
-          payload.initialEnglishLocale = {
-            title: enTitle,
-            shortTitle: enShortTitle || undefined,
-            slug: enSlug || enTitle.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, ''),
-            summary: enSummary || undefined,
-          };
-        }
-
-        if (knTitle) {
-          payload.initialKannadaLocale = {
-            title: knTitle,
-            shortTitle: knShortTitle || undefined,
-            slug: knSlug || knTitle.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, ''),
-            summary: knSummary || undefined,
-          };
-        }
-
-        if (categoryId && subcategoryId && topicId) {
-          payload.taxonomyMapping = {
-            categoryId,
-            subcategoryId,
-            topicId,
-            knowledgeAreaId: knowledgeAreaId || undefined,
-            isPrimary: true,
-          };
-        }
-
-        const created = await StudyMaterialApi.createStudyMaterial(payload);
-        navigate(`/study-materials/${created.id}`);
+          initialEnglishLocale: enTitle
+            ? {
+                title: enTitle,
+                shortTitle: enShortTitle || undefined,
+                slug: enSlug || enTitle.toLowerCase().replace(/[\s_]+/g, '-'),
+                summary: enSummary || undefined,
+                contentJson: enContentJson,
+              }
+            : undefined,
+          initialKannadaLocale: knTitle
+            ? {
+                title: knTitle,
+                shortTitle: knShortTitle || undefined,
+                slug: knSlug || knTitle.toLowerCase().replace(/[\s_]+/g, '-'),
+                summary: knSummary || undefined,
+                contentJson: knContentJson,
+              }
+            : undefined,
+          taxonomyMapping:
+            categoryId && subcategoryId && topicId
+              ? {
+                  categoryId,
+                  subcategoryId,
+                  topicId,
+                  knowledgeAreaId: knowledgeAreaId || undefined,
+                  isPrimary: true,
+                }
+              : undefined,
+        });
+        navigate('/study-materials');
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to save study material draft');
+      setError(err.message || 'Failed to save Study Material');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Readiness Calculation Statuses
-  const isCanonicalReady = Boolean(code.trim());
-  const isEnReady = Boolean(enTitle.trim() && (enSlug.trim() || enTitle.trim()));
-  const isKnReady = Boolean(knTitle.trim() && (knSlug.trim() || knTitle.trim()));
-  const isTaxonomyMapped = Boolean(categoryId && subcategoryId && topicId);
+  const handleReviewSubmission = async (language: 'en' | 'kn') => {
+    if (!studyMaterialId) return;
+    const revId = language === 'en' ? enRevId : knRevId;
+    if (!revId) {
+      alert(`Please save draft before submitting ${language === 'en' ? 'English' : 'Kannada'} for review.`);
+      return;
+    }
 
-  let overallReadiness = 'NOT_STARTED';
-  if (isEnReady && isKnReady) {
-    overallReadiness = 'BOTH_LANGUAGES_READY';
-  } else if (isEnReady) {
-    overallReadiness = 'ENGLISH_READY';
-  } else if (isKnReady) {
-    overallReadiness = 'KANNADA_READY';
-  } else if (enTitle.trim() || knTitle.trim()) {
-    overallReadiness = 'INCOMPLETE';
-  }
-
-  // Reusable Locale Card Renderer for Field-for-Field Alignment
-  const renderLocaleCard = (locale: 'en' | 'kn') => {
-    const isEn = locale === 'en';
-    const title = isEn ? enTitle : knTitle;
-    const setTitle = isEn ? setEnTitle : setKnTitle;
-    const shortTitle = isEn ? enShortTitle : knShortTitle;
-    const setShortTitle = isEn ? setEnShortTitle : setKnShortTitle;
-    const slug = isEn ? enSlug : knSlug;
-    const setSlug = isEn ? setEnSlug : setKnSlug;
-    const summary = isEn ? enSummary : knSummary;
-    const setSummary = isEn ? setEnSummary : setKnSummary;
-    const isReady = isEn ? isEnReady : isKnReady;
-
-    return (
-      <Card
-        style={{
-          padding: '24px',
-          borderRadius: '16px',
-          border: '1px solid #E6EAF0',
-          backgroundColor: '#FFFFFF',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-          height: '100%',
-        }}
-      >
-        {/* Card Header */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            borderBottom: '1px solid #E6EAF0',
-            paddingBottom: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Globe size={18} color={isEn ? '#2563EB' : '#7C3AED'} />
-            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>
-              {isEn ? 'English Draft Locale' : 'Kannada Draft Locale'}
-            </h3>
-          </div>
-          <Badge
-            label={isReady ? 'Draft Ready' : 'Incomplete'}
-            variant={isReady ? (isEn ? 'info' : 'warning') : 'neutral'}
-          />
-        </div>
-
-        {/* Row 1: Title */}
-        <FormField label={isEn ? 'English Title' : 'Kannada Title'}>
-          <Input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={
-              isEn
-                ? 'e.g. Karnataka Unification Movement (1947–1973)'
-                : 'e.g. ಕರ್ನಾಟಕ ಏಕೀಕರಣ ಚಳುವಳಿ (1947-1973)'
-            }
-          />
-        </FormField>
-
-        {/* Row 2: Short Title */}
-        <FormField label={isEn ? 'English Short Title' : 'Kannada Short Title'}>
-          <Input
-            value={shortTitle}
-            onChange={(e) => setShortTitle(e.target.value)}
-            placeholder={isEn ? 'e.g. Unification Movement' : 'e.g. ಏಕೀಕರಣ ಚಳುವಳಿ'}
-          />
-        </FormField>
-
-        {/* Row 3: URL Slug */}
-        <FormField label={isEn ? 'English URL Slug' : 'Kannada URL Slug'}>
-          <Input
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            placeholder={isEn ? 'karnataka-unification-movement' : 'ಕರ್ನಾಟಕ-ಏಕೀಕರಣ-ಚಳುವಳಿ'}
-          />
-        </FormField>
-
-        {/* Row 4: Summary */}
-        <FormField label={isEn ? 'English Summary' : 'Kannada Summary'}>
-          <Textarea
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            rows={3}
-            placeholder={
-              isEn
-                ? 'Brief summary of this study note for search and listings...'
-                : 'ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತ ವಿವರಣೆ...'
-            }
-          />
-        </FormField>
-
-        {/* Row 5: Content Editor Placeholder Box */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
-            {isEn ? 'English Structured Content' : 'Kannada Structured Content'}
-          </label>
-
-          <div
-            style={{
-              padding: '16px',
-              borderRadius: '8px',
-              border: '1px dashed #CBD5E1',
-              backgroundColor: '#F8FAFC',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              justifyContent: 'center',
-              alignItems: 'center',
-              textAlign: 'center',
-              minHeight: '130px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#2563EB', fontWeight: 600, fontSize: '13px' }}>
-              <Sparkles size={16} />
-              <span>Rich Study Material Editor — implemented in Development Prompt 8</span>
-            </div>
-            <div style={{ fontSize: '12px', color: '#64748B', fontStyle: 'italic' }}>
-              Planned editor: Tiptap structured rich-text editor.
-            </div>
-          </div>
-        </div>
-
-        {/* Row 6: Local Readiness Indicator */}
-        <div
-          style={{
-            padding: '10px 14px',
-            borderRadius: '8px',
-            backgroundColor: isReady ? '#F0FDF4' : '#FFFBEB',
-            border: `1px solid ${isReady ? '#BBF7D0' : '#FDE68A'}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '12px',
-          }}
-        >
-          <span style={{ color: isReady ? '#166534' : '#92400E', fontWeight: 600 }}>
-            {isEn ? 'English Status' : 'Kannada Status'}
-          </span>
-          <span style={{ color: isReady ? '#15803D' : '#B45309', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {isReady ? <CheckCircle size={14} /> : <AlertCircle size={14} />}
-            {isReady ? 'Locale Complete' : 'Incomplete Title & Slug'}
-          </span>
-        </div>
-      </Card>
-    );
+    try {
+      setIsLoading(true);
+      await StudyMaterialApi.submitForReview(studyMaterialId, language, revId);
+      if (language === 'en') setEnStatus('REVIEW_PENDING');
+      else setKnStatus('REVIEW_PENDING');
+      alert(`${language === 'en' ? 'English' : 'Kannada'} locale successfully submitted for editorial review!`);
+    } catch (err: any) {
+      alert(`Review Submission Error: ${err.message}`);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
+  const renderStatusBadge = (status: StudyMaterialLocaleRevisionStatus) => {
+    switch (status) {
+      case 'DRAFT':
+        return <Badge label="Draft" variant="neutral" />;
+      case 'REVIEW_PENDING':
+        return <Badge label="Review Pending" variant="warning" />;
+      case 'CHANGES_REQUESTED':
+        return <Badge label="Changes Requested" variant="error" />;
+      case 'APPROVED':
+        return <Badge label="Approved" variant="info" />;
+      case 'PUBLISHED':
+        return <Badge label="Published" variant="success" />;
+      case 'ARCHIVED':
+        return <Badge label="Archived" variant="neutral" />;
+      default:
+        return <Badge label={status} variant="neutral" />;
+    }
+  };
+
+  if (isLoading && !code) {
+    return (
+      <div style={{ textAlign: 'center', padding: '48px 0' }}>
+        <LoadingSpinner size="lg" />
+        <p style={{ marginTop: '16px', color: '#64748B' }}>Loading Study Material locale revision details...</p>
+      </div>
+    );
+  }
+
   return (
-    <div
-      style={{
-        padding: '24px',
-        backgroundColor: '#F7F8FC',
-        minHeight: '100vh',
-        fontFamily: 'Inter, sans-serif',
-        maxWidth: '1280px',
-        margin: '0 auto',
-      }}
-    >
-      {/* Page Header */}
+    <div className="space-y-6 pb-20" style={{ padding: '24px', minHeight: '100vh', backgroundColor: '#F7F8FC' }}>
+      {/* Header */}
       <PageHeader
-        title={isEditing ? 'Edit Study Material' : 'Add Study Material Record'}
-        subtitle="Define canonical identity, responsive bilingual English and Kannada locales, and academic taxonomy mappings."
+        title={isEditing ? `Edit Study Material: ${code}` : 'Create Study Material'}
+        subtitle="Comprehensive bilingual structured content editor with tiptap rich-text, workflow review & independent SEO"
         actions={
-          <Button variant="outline" leftIcon={<ArrowLeft size={16} />} onClick={() => navigate('/study-materials')}>
-            Back to List
-          </Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {/* Autosave Status Indicator */}
+            {isEditing && (
+              <div style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '6px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', color: '#475569' }}>
+                {autosaveStatus === 'SAVING' && <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500" />}
+                {autosaveStatus === 'SAVED' && <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />}
+                {autosaveStatus === 'UNSAVED' && <AlertCircle className="w-3.5 h-3.5 text-amber-500" />}
+                {autosaveStatus === 'FAILED' && <AlertCircle className="w-3.5 h-3.5 text-rose-500" />}
+                <span>
+                  {autosaveStatus === 'SAVING' && 'Saving...'}
+                  {autosaveStatus === 'SAVED' && `Saved at ${lastSavedAt || 'just now'}`}
+                  {autosaveStatus === 'UNSAVED' && 'Unsaved Changes'}
+                  {autosaveStatus === 'FAILED' && 'Autosave Failed'}
+                  {autosaveStatus === 'IDLE' && 'Saved'}
+                </span>
+              </div>
+            )}
+
+            <Button variant="outline" onClick={() => navigate('/study-materials')} leftIcon={<ArrowLeft size={16} />}>
+              Back to Content
+            </Button>
+          </div>
         }
       />
 
-      {error && (
-        <div style={{ marginBottom: '24px' }}>
-          <ErrorState title="Unable to Save Study Material" message={error} />
-        </div>
-      )}
+      {error && <ErrorState title="Save Operation Error" message={error} onRetry={() => setError(null)} />}
 
-      {isLoading && !code ? (
-        <Card style={{ padding: '48px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '16px' }}>
-          <LoadingSpinner size="lg" />
-          <p style={{ marginTop: '16px', color: '#64748B', fontSize: '14px' }}>Loading record data...</p>
-        </Card>
-      ) : (
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px', position: 'relative' }}>
-          {/* SECTION 1: CANONICAL RECORD IDENTITY (FULL-WIDTH CARD AT TOP) */}
-          <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0', backgroundColor: '#FFFFFF' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0', paddingBottom: '10px' }}>
-              <FileCode size={18} color="#EF2323" />
-              <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: 0 }}>
-                1. Canonical Record Identity
-              </h2>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-              <FormField label="Study Material Code" required helperText="Upper-snake-case identifier (e.g. SM_HIST_KAR_001)">
-                <Input
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. SM_HIST_KAR_001"
-                />
-              </FormField>
-
-              <FormField label="Content Type" required>
-                <Select
-                  value={contentType}
-                  onChange={(e) => setContentType(e.target.value as any)}
-                  options={[
-                    { label: 'Article', value: 'ARTICLE' },
-                    { label: 'Study Note', value: 'STUDY_NOTE' },
-                    { label: 'Lesson', value: 'LESSON' },
-                    { label: 'Chapter', value: 'CHAPTER' },
-                    { label: 'Guide', value: 'GUIDE' },
-                    { label: 'Reference', value: 'REFERENCE' },
-                  ]}
-                />
-              </FormField>
-            </div>
-          </Card>
-
-          {/* SECTION 2: RESPONSIVE BILINGUAL WORKSPACE */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Desktop Layout (>= 1200px): 50% / 50% Side-by-Side Cards */}
-            {isDesktop ? (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '24px',
-                  alignItems: 'stretch',
-                }}
-              >
-                {renderLocaleCard('en')}
-                {renderLocaleCard('kn')}
-              </div>
-            ) : (
-              /* Tablet & Mobile Layout (< 1200px): Accessible Language Tabs */
-              <div>
-                {/* Tabs Control Header */}
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: '8px',
-                    marginBottom: '16px',
-                    backgroundColor: '#E2E8F0',
-                    padding: '4px',
-                    borderRadius: '12px',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('en')}
-                    style={{
-                      flex: 1,
-                      padding: '10px 16px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: activeTab === 'en' ? '#FFFFFF' : 'transparent',
-                      color: activeTab === 'en' ? '#2563EB' : '#64748B',
-                      fontWeight: 700,
-                      fontSize: '14px',
-                      cursor: 'pointer',
-                      boxShadow: activeTab === 'en' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    <Globe size={16} color={activeTab === 'en' ? '#2563EB' : '#64748B'} />
-                    <span>English Draft</span>
-                    <Badge label={isEnReady ? 'Ready' : 'Draft'} variant={isEnReady ? 'info' : 'neutral'} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('kn')}
-                    style={{
-                      flex: 1,
-                      padding: '10px 16px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: activeTab === 'kn' ? '#FFFFFF' : 'transparent',
-                      color: activeTab === 'kn' ? '#7C3AED' : '#64748B',
-                      fontWeight: 700,
-                      fontSize: '14px',
-                      cursor: 'pointer',
-                      boxShadow: activeTab === 'kn' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    <Globe size={16} color={activeTab === 'kn' ? '#7C3AED' : '#64748B'} />
-                    <span>Kannada Draft</span>
-                    <Badge label={isKnReady ? 'Ready' : 'Draft'} variant={isKnReady ? 'warning' : 'neutral'} />
-                  </button>
-                </div>
-
-                {/* Active Tab Full-Width Render */}
-                <div>{renderLocaleCard(activeTab)}</div>
-              </div>
+      <form onSubmit={handleFullSave} className="space-y-6">
+        {/* 1. Canonical Record Identity Card */}
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '12px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0' }}>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FileCode className="w-5 h-5 text-amber-600" />
+              Canonical Record Identity
+            </h3>
+            {isEditing && (
+              <Badge label={`Revision Version #${version || 1}`} variant="neutral" />
             )}
           </div>
-
-          {/* SECTION 3: ACADEMIC TAXONOMY (FULL-WIDTH CARD BELOW BILINGUAL WORKSPACE) */}
-          <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0', backgroundColor: '#FFFFFF' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0', paddingBottom: '10px' }}>
-              <Layers size={18} color="#EF2323" />
-              <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: 0 }}>
-                3. Primary Academic Taxonomy Mapping
-              </h2>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {/* Row 1: Category | Subcategory */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-                <FormField label="Category">
-                  <Select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    options={[
-                      { label: '-- Select Category --', value: '' },
-                      ...categories.map((c) => ({ label: `${c.nameEn} (${c.code})`, value: c.id })),
-                    ]}
-                  />
-                </FormField>
-
-                <FormField label="Subcategory">
-                  <Select
-                    value={subcategoryId}
-                    disabled={!categoryId}
-                    onChange={(e) => setSubcategoryId(e.target.value)}
-                    options={[
-                      { label: '-- Select Subcategory --', value: '' },
-                      ...subcategories.map((s) => ({ label: `${s.nameEn} (${s.code})`, value: s.id })),
-                    ]}
-                  />
-                </FormField>
-              </div>
-
-              {/* Row 2: Topic | Knowledge Area */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-                <FormField label="Topic">
-                  <Select
-                    value={topicId}
-                    disabled={!subcategoryId}
-                    onChange={(e) => setTopicId(e.target.value)}
-                    options={[
-                      { label: '-- Select Topic --', value: '' },
-                      ...topics.map((t) => ({ label: `${t.nameEn} (${t.code})`, value: t.id })),
-                    ]}
-                  />
-                </FormField>
-
-                <FormField label="Knowledge Area (Optional)">
-                  <Select
-                    value={knowledgeAreaId}
-                    disabled={!topicId}
-                    onChange={(e) => setKnowledgeAreaId(e.target.value)}
-                    options={[
-                      { label: '-- Optional Knowledge Area --', value: '' },
-                      ...knowledgeAreas.map((ka) => ({ label: `${ka.nameEn} (${ka.code})`, value: ka.id })),
-                    ]}
-                  />
-                </FormField>
-              </div>
-            </div>
-          </Card>
-
-          {/* SECTION 4: FOUNDATION READINESS CALCULATION (FULL-WIDTH CARD BELOW TAXONOMY) */}
-          <Card style={{ padding: '20px 24px', borderRadius: '16px', border: '1px solid #E6EAF0', backgroundColor: '#F8FAFC' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: '0 0 4px 0' }}>
-                  Foundation Readiness Summary
-                </h3>
-                <p style={{ fontSize: '12px', color: '#64748B', margin: 0 }}>
-                  Calculated live across canonical identity, bilingual locales, and taxonomy hierarchy.
-                </p>
-              </div>
-
-              {/* 5 Separate Readiness Indicators Grid */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                  gap: '12px',
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+            <FormField label="Material System Code (Unique ID)" required helperText="Standard identifier format, e.g. KPSC_KAS_HIS_01">
+              <Input
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.toUpperCase());
+                  markUnsaved();
                 }}
-              >
-                {/* 1. Canonical */}
-                <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E6EAF0' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>1. Canonical</div>
-                  <div style={{ marginTop: '4px' }}>
-                    <Badge label={isCanonicalReady ? 'Ready' : 'Incomplete'} variant={isCanonicalReady ? 'success' : 'neutral'} />
-                  </div>
-                </div>
+                placeholder="KPSC_KAS_HIS_01"
+                required
+              />
+            </FormField>
+            <FormField label="Content Classification Type" required helperText="Determines organizational category & icon">
+              <Select
+                value={contentType}
+                onChange={(e) => {
+                  setContentType(e.target.value as StudyMaterialContentType);
+                  markUnsaved();
+                }}
+                options={[
+                  { value: 'ARTICLE', label: 'Article' },
+                  { value: 'STUDY_NOTE', label: 'Study Note' },
+                  { value: 'LESSON', label: 'Lesson' },
+                  { value: 'CHAPTER', label: 'Chapter' },
+                  { value: 'GUIDE', label: 'Guide' },
+                  { value: 'REFERENCE', label: 'Reference Material' },
+                ]}
+              />
+            </FormField>
+          </div>
+        </Card>
 
-                {/* 2. English */}
-                <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E6EAF0' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>2. English</div>
-                  <div style={{ marginTop: '4px' }}>
-                    <Badge label={isEnReady ? 'Ready' : 'Incomplete'} variant={isEnReady ? 'info' : 'neutral'} />
-                  </div>
-                </div>
+        {/* Responsive Layout Switcher for Mobile / Tablet */}
+        {!isDesktop && (
+          <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #E6EAF0', paddingBottom: '8px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('en')}
+              style={{
+                flex: 1,
+                padding: '10px 16px',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: 600,
+                backgroundColor: activeTab === 'en' ? '#EF2323' : '#FFFFFF',
+                color: activeTab === 'en' ? '#FFFFFF' : '#475569',
+                border: '1px solid #E6EAF0',
+                cursor: 'pointer',
+              }}
+            >
+              🇬🇧 English Locale Workspace {renderStatusBadge(enStatus)}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('kn')}
+              style={{
+                flex: 1,
+                padding: '10px 16px',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: 600,
+                backgroundColor: activeTab === 'kn' ? '#EF2323' : '#FFFFFF',
+                color: activeTab === 'kn' ? '#FFFFFF' : '#475569',
+                border: '1px solid #E6EAF0',
+                cursor: 'pointer',
+              }}
+            >
+              🇮🇳 Kannada Locale Workspace {renderStatusBadge(knStatus)}
+            </button>
+          </div>
+        )}
 
-                {/* 3. Kannada */}
-                <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E6EAF0' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>3. Kannada</div>
-                  <div style={{ marginTop: '4px' }}>
-                    <Badge label={isKnReady ? 'Ready' : 'Incomplete'} variant={isKnReady ? 'warning' : 'neutral'} />
-                  </div>
+        {/* 2. Bilingual Workspace (50/50 Desktop Split) */}
+        <div style={{ display: 'grid', gridTemplateColumns: isDesktop ? '1fr 1fr' : '1fr', gap: '24px' }}>
+          {/* ENGLISH LOCALE CARD */}
+          {(isDesktop || activeTab === 'en') && (
+            <Card style={{ borderLeft: '4px solid #2563EB' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Globe className="w-5 h-5 text-blue-600" />
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827' }}>English Locale Draft Workspace</h3>
                 </div>
-
-                {/* 4. Taxonomy */}
-                <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E6EAF0' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>4. Taxonomy</div>
-                  <div style={{ marginTop: '4px' }}>
-                    <Badge label={isTaxonomyMapped ? 'Mapped' : 'Unmapped'} variant={isTaxonomyMapped ? 'success' : 'neutral'} />
-                  </div>
-                </div>
-
-                {/* 5. Overall Foundation Readiness */}
-                <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E6EAF0' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>5. Overall Status</div>
-                  <div style={{ marginTop: '4px' }}>
-                    <Badge
-                      label={
-                        overallReadiness === 'BOTH_LANGUAGES_READY'
-                          ? 'Both Languages Ready'
-                          : overallReadiness === 'ENGLISH_READY'
-                          ? 'English Ready'
-                          : overallReadiness === 'KANNADA_READY'
-                          ? 'Kannada Ready'
-                          : overallReadiness === 'INCOMPLETE'
-                          ? 'Incomplete'
-                          : 'Not Started'
-                      }
-                      variant={
-                        overallReadiness === 'BOTH_LANGUAGES_READY'
-                          ? 'success'
-                          : overallReadiness === 'ENGLISH_READY'
-                          ? 'info'
-                          : overallReadiness === 'KANNADA_READY'
-                          ? 'warning'
-                          : 'neutral'
-                      }
-                    />
-                  </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {renderStatusBadge(enStatus)}
+                  <span style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace' }}>Rev #{enRevNumber}</span>
                 </div>
               </div>
-            </div>
-          </Card>
 
-          {/* SECTION 5: STICKY BOTTOM ACTION BAR */}
-          <div
-            style={{
-              position: 'sticky',
-              bottom: '16px',
-              zIndex: 30,
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #E6EAF0',
-              borderRadius: '16px',
-              padding: '16px 24px',
-              boxShadow: '0 -4px 20px rgba(0,0,0,0.08)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: '12px',
-            }}
-          >
+              <FormField label="English Title" required>
+                <Input
+                  value={enTitle}
+                  onChange={(e) => {
+                    setEnTitle(e.target.value);
+                    if (!enSlug) setEnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                    markUnsaved();
+                  }}
+                  placeholder="e.g. Modern History of Karnataka"
+                  required
+                />
+              </FormField>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <FormField label="English Short Title">
+                  <Input
+                    value={enShortTitle}
+                    onChange={(e) => {
+                      setEnShortTitle(e.target.value);
+                      markUnsaved();
+                    }}
+                    placeholder="Short title for cards"
+                  />
+                </FormField>
+                <FormField label="English URL Slug">
+                  <Input
+                    value={enSlug}
+                    onChange={(e) => {
+                      setEnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                      markUnsaved();
+                    }}
+                    placeholder="modern-history-karnataka"
+                  />
+                </FormField>
+              </div>
+
+              <FormField label="English Summary">
+                <Textarea
+                  value={enSummary}
+                  onChange={(e) => {
+                    setEnSummary(e.target.value);
+                    markUnsaved();
+                  }}
+                  rows={2}
+                  placeholder="Brief summary overview in English..."
+                />
+              </FormField>
+
+              {/* Tiptap Structured Editor */}
+              <FormField label="English Structured Content Editor">
+                <TiptapEditor
+                  content={enContentJson}
+                  onChange={(json, plainText) => {
+                    setEnContentJson(json);
+                    setEnPlainText(plainText);
+                    markUnsaved();
+                  }}
+                  language="en"
+                  placeholder="Write structured English study note..."
+                />
+              </FormField>
+
+              {/* Independent English SEO Accordion */}
+              <div style={{ border: '1px solid #E6EAF0', borderRadius: '8px', padding: '12px', backgroundColor: '#F8FAFC', marginTop: '16px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowEnSeo(!showEnSeo)}
+                  style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Search className="w-4 h-4 text-blue-600" />
+                    English SEO & Search Preview Settings
+                  </span>
+                  <span>{showEnSeo ? '▲ Hide' : '▼ Expand'}</span>
+                </button>
+
+                {showEnSeo && (
+                  <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
+                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '6px', marginBottom: '12px' }}>
+                      <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
+                        https://studykarnataka.com/study-notes/{enSlug || 'url-slug'}
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#1E40AF', marginTop: '2px' }}>
+                        {enMetaTitle || enTitle || 'English Title Placeholder'} | Study Karnataka
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                        {enMetaDescription || enSummary || 'English meta description snippet will appear here in Google search results...'}
+                      </div>
+                    </div>
+
+                    <FormField label="English Meta Title (SEO)">
+                      <Input
+                        value={enMetaTitle}
+                        onChange={(e) => {
+                          setEnMetaTitle(e.target.value);
+                          markUnsaved();
+                        }}
+                        placeholder="Optimized meta title for search engines"
+                      />
+                    </FormField>
+
+                    <FormField label="English Meta Description (SEO)">
+                      <Textarea
+                        value={enMetaDescription}
+                        onChange={(e) => {
+                          setEnMetaDescription(e.target.value);
+                          markUnsaved();
+                        }}
+                        rows={2}
+                        placeholder="Compelling 150-160 character description..."
+                      />
+                    </FormField>
+                  </div>
+                )}
+              </div>
+
+              {/* Locale Workflow Action Button */}
+              {isEditing && (
+                <div style={{ paddingTop: '12px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  {(enStatus === 'DRAFT' || enStatus === 'CHANGES_REQUESTED') && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleReviewSubmission('en')}
+                      leftIcon={<Send size={14} />}
+                    >
+                      Submit English for Review
+                    </Button>
+                  )}
+                  {enRevId && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => navigate(`/study-materials/${studyMaterialId}/locales/en/revisions/${enRevId}/preview`)}
+                      leftIcon={<Eye size={14} />}
+                    >
+                      Preview English Note
+                    </Button>
+                  )}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* KANNADA LOCALE CARD */}
+          {(isDesktop || activeTab === 'kn') && (
+            <Card style={{ borderLeft: '4px solid #059669' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Globe className="w-5 h-5 text-emerald-600" />
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827' }}>ಕನ್ನಡ ಆವೃತ್ತಿಯ ಕರಡು ಪಠ್ಯ (Kannada Workspace)</h3>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {renderStatusBadge(knStatus)}
+                  <span style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace' }}>Rev #{knRevNumber}</span>
+                </div>
+              </div>
+
+              <FormField label="Kannada Title (ಕನ್ನಡ ಶೀರ್ಷಿಕೆ)" required>
+                <Input
+                  value={knTitle}
+                  onChange={(e) => {
+                    setKnTitle(e.target.value);
+                    if (!knSlug) setKnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                    markUnsaved();
+                  }}
+                  placeholder="ಉದಾ. ಕರ್ನಾಟಕದ ಆಧುನಿಕ ಇತಿಹಾಸ"
+                  required
+                />
+              </FormField>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <FormField label="Kannada Short Title">
+                  <Input
+                    value={knShortTitle}
+                    onChange={(e) => {
+                      setKnShortTitle(e.target.value);
+                      markUnsaved();
+                    }}
+                    placeholder="ಸಣ್ಣ ಶೀರ್ಷಿಕೆ"
+                  />
+                </FormField>
+                <FormField label="Kannada URL Slug">
+                  <Input
+                    value={knSlug}
+                    onChange={(e) => {
+                      setKnSlug(e.target.value.toLowerCase().replace(/[\s_]+/g, '-'));
+                      markUnsaved();
+                    }}
+                    placeholder="karnataka-adhunika-itihasa"
+                  />
+                </FormField>
+              </div>
+
+              <FormField label="Kannada Summary (ಸಾರಾಂಶ)">
+                <Textarea
+                  value={knSummary}
+                  onChange={(e) => {
+                    setKnSummary(e.target.value);
+                    markUnsaved();
+                  }}
+                  rows={2}
+                  placeholder="ಕನ್ನಡದಲ್ಲಿ ಕಿರು ಸಾರಾಂಶ ಬರೆಯಿರಿ..."
+                />
+              </FormField>
+
+              {/* Tiptap Structured Editor */}
+              <FormField label="Kannada Structured Content Editor (ಸಂಪಾದಕ)">
+                <TiptapEditor
+                  content={knContentJson}
+                  onChange={(json, plainText) => {
+                    setKnContentJson(json);
+                    setKnPlainText(plainText);
+                    markUnsaved();
+                  }}
+                  language="kn"
+                  placeholder="ಇಲ್ಲಿ ವಿವರವಾದ ಅಧ್ಯಯನ ಸಾಹಿತ್ಯವನ್ನು ರಚಿಸಿ..."
+                />
+              </FormField>
+
+              {/* Independent Kannada SEO Accordion */}
+              <div style={{ border: '1px solid #E6EAF0', borderRadius: '8px', padding: '12px', backgroundColor: '#F8FAFC', marginTop: '16px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowKnSeo(!showKnSeo)}
+                  style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Search className="w-4 h-4 text-emerald-600" />
+                    Kannada SEO & Search Preview Settings
+                  </span>
+                  <span>{showKnSeo ? '▲ Hide' : '▼ Expand'}</span>
+                </button>
+
+                {showKnSeo && (
+                  <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
+                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '6px', marginBottom: '12px' }}>
+                      <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
+                        https://studykarnataka.com/kn/study-notes/{knSlug || 'url-slug'}
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#1E40AF', marginTop: '2px' }}>
+                        {knMetaTitle || knTitle || 'ಕನ್ನಡ ಶೀರ್ಷಿಕೆ'} | Study Karnataka
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                        {knMetaDescription || knSummary || 'ಗೂಗಲ್ ಹುಡುಕಾಟದಲ್ಲಿ ಕಾಣಿಸಿಕೊಳ್ಳುವ ವಿವರಣೆ...'}
+                      </div>
+                    </div>
+
+                    <FormField label="Kannada Meta Title (SEO)">
+                      <Input
+                        value={knMetaTitle}
+                        onChange={(e) => {
+                          setKnMetaTitle(e.target.value);
+                          markUnsaved();
+                        }}
+                        placeholder="ಹುಡುಕಾಟಕ್ಕಾಗಿ ಶೀರ್ಷಿಕೆ"
+                      />
+                    </FormField>
+
+                    <FormField label="Kannada Meta Description (SEO)">
+                      <Textarea
+                        value={knMetaDescription}
+                        onChange={(e) => {
+                          setKnMetaDescription(e.target.value);
+                          markUnsaved();
+                        }}
+                        rows={2}
+                        placeholder="ವಿವರವಾದ ಸಾರಾಂಶ ಬರೆಯಿರಿ..."
+                      />
+                    </FormField>
+                  </div>
+                )}
+              </div>
+
+              {/* Locale Workflow Action Button */}
+              {isEditing && (
+                <div style={{ paddingTop: '12px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  {(knStatus === 'DRAFT' || knStatus === 'CHANGES_REQUESTED') && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleReviewSubmission('kn')}
+                      leftIcon={<Send size={14} />}
+                    >
+                      Submit Kannada for Review
+                    </Button>
+                  )}
+                  {knRevId && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => navigate(`/study-materials/${studyMaterialId}/locales/kn/revisions/${knRevId}/preview`)}
+                      leftIcon={<Eye size={14} />}
+                    >
+                      Preview Kannada Note
+                    </Button>
+                  )}
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
+
+        {/* 3. Primary Academic Taxonomy Mapping Card */}
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Layers className="w-5 h-5 text-amber-600" />
+              Primary Academic Taxonomy Mapping
+            </h3>
+            <Badge label="Strict Hierarchy Path" variant="neutral" />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+            <FormField label="1. Category" required>
+              <Select
+                value={categoryId}
+                onChange={(e) => {
+                  setCategoryId(e.target.value);
+                  markUnsaved();
+                }}
+                options={[
+                  { value: '', label: 'Select Category...' },
+                  ...categories.map((c) => ({ value: c.id, label: `${c.nameEn} (${c.nameKn})` })),
+                ]}
+                required
+              />
+            </FormField>
+
+            <FormField label="2. Subcategory" required>
+              <Select
+                value={subcategoryId}
+                disabled={!categoryId}
+                onChange={(e) => {
+                  setSubcategoryId(e.target.value);
+                  markUnsaved();
+                }}
+                options={[
+                  { value: '', label: 'Select Subcategory...' },
+                  ...subcategories.map((s) => ({ value: s.id, label: `${s.nameEn} (${s.nameKn})` })),
+                ]}
+                required
+              />
+            </FormField>
+
+            <FormField label="3. Topic" required>
+              <Select
+                value={topicId}
+                disabled={!subcategoryId}
+                onChange={(e) => {
+                  setTopicId(e.target.value);
+                  markUnsaved();
+                }}
+                options={[
+                  { value: '', label: 'Select Topic...' },
+                  ...topics.map((t) => ({ value: t.id, label: `${t.nameEn} (${t.nameKn})` })),
+                ]}
+                required
+              />
+            </FormField>
+
+            <FormField label="4. Knowledge Area (Optional)">
+              <Select
+                value={knowledgeAreaId}
+                disabled={!topicId}
+                onChange={(e) => {
+                  setKnowledgeAreaId(e.target.value);
+                  markUnsaved();
+                }}
+                options={[
+                  { value: '', label: 'None (Optional)' },
+                  ...knowledgeAreas.map((k) => ({ value: k.id, label: `${k.nameEn} (${k.nameKn})` })),
+                ]}
+              />
+            </FormField>
+          </div>
+        </Card>
+
+        {/* 4. Sticky Bottom Action Bar */}
+        <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40, backgroundColor: '#FFFFFF', borderTop: '1px solid #E6EAF0', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 -4px 12px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span>Code: <strong style={{ color: '#111827', fontFamily: 'monospace' }}>{code || 'Not Set'}</strong></span>
+            <span>•</span>
+            <span>Type: <strong>{contentType}</strong></span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <Button type="button" variant="outline" onClick={() => navigate('/study-materials')}>
               Cancel
             </Button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ fontSize: '13px', color: '#64748B' }}>
-                {isCanonicalReady ? 'Ready to save draft' : 'Enter Study Material Code'}
-              </span>
-
-              <Button
-                type="submit"
-                variant="primary"
-                style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}
-                isLoading={isLoading}
-                disabled={isLoading || !code}
-                leftIcon={<Save size={16} />}
-              >
-                Save Draft
-              </Button>
-            </div>
+            <Button type="submit" isLoading={isLoading} leftIcon={<Save size={16} />}>
+              {isEditing ? 'Save Study Material Revision' : 'Create Material Draft'}
+            </Button>
           </div>
-        </form>
-      )}
+        </div>
+      </form>
     </div>
   );
 };

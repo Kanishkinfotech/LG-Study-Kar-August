@@ -52,7 +52,11 @@ export type PermissionKey =
   | 'study_materials.create'
   | 'study_materials.update'
   | 'study_materials.archive'
-  | 'study_materials.delete_draft';
+  | 'study_materials.delete_draft'
+  | 'study_materials.submit_review'
+  | 'study_materials.review'
+  | 'study_materials.approve'
+  | 'study_materials.publish';
 
 export interface StudentLanguagePreference {
   language: PreparationLanguage;

@@ -202,13 +202,35 @@ export const AllContentPage: React.FC = () => {
   const getReadinessBadge = (readiness: StudyMaterialFoundationReadiness) => {
     switch (readiness) {
       case 'BOTH_LANGUAGES_READY':
-        return <Badge label="Both Ready" variant="success" />;
+        return <Badge label="Both Languages Ready" variant="success" />;
       case 'ENGLISH_READY':
         return <Badge label="English Ready" variant="info" />;
       case 'KANNADA_READY':
-        return <Badge label="Kannada Ready" variant="warning" />;
+        return <Badge label="Kannada Ready" variant="info" />;
       case 'INCOMPLETE':
         return <Badge label="Incomplete" variant="warning" />;
+      case 'NOT_STARTED':
+      default:
+        return <Badge label="Not Started" variant="neutral" />;
+    }
+  };
+
+  const getBilingualStatusBadge = (status?: any) => {
+    switch (status) {
+      case 'BOTH_PUBLISHED':
+        return <Badge label="Both Published" variant="success" />;
+      case 'PARTIALLY_PUBLISHED':
+        return <Badge label="Partially Published" variant="info" />;
+      case 'BOTH_APPROVED':
+        return <Badge label="Both Approved" variant="info" />;
+      case 'PARTIALLY_REVIEWED':
+        return <Badge label="Partially Reviewed" variant="warning" />;
+      case 'BOTH_DRAFT':
+        return <Badge label="Both Draft" variant="neutral" />;
+      case 'ENGLISH_ONLY':
+        return <Badge label="English Only" variant="neutral" />;
+      case 'KANNADA_ONLY':
+        return <Badge label="Kannada Only" variant="neutral" />;
       default:
         return <Badge label="Not Started" variant="neutral" />;
     }
@@ -218,19 +240,26 @@ export const AllContentPage: React.FC = () => {
     <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh', fontFamily: 'Inter, sans-serif' }}>
       {/* Page Header */}
       <PageHeader
-        title="All Content"
-        subtitle="Manage canonical study materials, bilingual content drafts, and academic taxonomy mappings."
+        title="Study Materials"
+        subtitle="Manage canonical study notes, articles, and syllabus modules across English and Kannada locales."
         actions={
-          canCreate && (
+          <div style={{ display: 'flex', gap: '8px' }}>
             <Button
-              variant="primary"
-              style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}
-              leftIcon={<Plus size={16} />}
-              onClick={() => navigate('/study-materials/new')}
+              variant="outline"
+              onClick={() => navigate('/study-materials/review-queue')}
             >
-              Add Content
+              Review Queue
             </Button>
-          )
+            {canCreate && (
+              <Button
+                variant="primary"
+                leftIcon={<Plus size={16} />}
+                onClick={() => navigate('/study-materials/new')}
+              >
+                Add Content
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -411,7 +440,7 @@ export const AllContentPage: React.FC = () => {
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Kannada Title</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Type</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Primary Taxonomy</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Locales</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Bilingual Status</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Foundation Readiness</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Status</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Last Updated</th>
@@ -442,10 +471,7 @@ export const AllContentPage: React.FC = () => {
                     </td>
 
                     <td style={{ padding: '14px 16px' }}>
-                      <div style={{ display: 'flex', gap: '4px' }}>
-                        <Badge label="EN" variant={item.titleEn ? 'success' : 'neutral'} />
-                        <Badge label="KN" variant={item.titleKn ? 'success' : 'neutral'} />
-                      </div>
+                      {getBilingualStatusBadge(item.bilingualStatus)}
                     </td>
 
                     <td style={{ padding: '14px 16px' }}>

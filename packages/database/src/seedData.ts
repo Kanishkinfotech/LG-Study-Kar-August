@@ -57,6 +57,10 @@ export const INITIAL_PERMISSIONS = [
   { code: 'study_materials.update', name: 'Update Study Materials', description: 'Update canonical study material details, draft locales, and taxonomy mappings' },
   { code: 'study_materials.archive', name: 'Archive Study Materials', description: 'Archive and restore canonical study material records' },
   { code: 'study_materials.delete_draft', name: 'Delete Draft Study Materials', description: 'Delete eligible draft study material records' },
+  { code: 'study_materials.submit_review', name: 'Submit Study Materials for Review', description: 'Submit draft locale revisions for editorial review' },
+  { code: 'study_materials.review', name: 'Review Study Materials', description: 'Review submitted study material locale revisions' },
+  { code: 'study_materials.approve', name: 'Approve Study Materials', description: 'Approve reviewed study material locale revisions' },
+  { code: 'study_materials.publish', name: 'Publish Study Materials', description: 'Publish approved study material locale revisions' },
 ];
 
 export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
@@ -80,11 +84,21 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
     'study_materials.update',
     'study_materials.archive',
     'study_materials.delete_draft',
+    'study_materials.submit_review',
     'mcq_tests.view',
     'study_plans.view',
     'current_affairs.view',
     'quick_revision.view',
   ],
-  'Content Reviewer': ['dashboard.view', 'exams.view', 'exams.review', 'exams.approve', 'exams.analytics.view', 'study_materials.view'],
+  'Content Reviewer': [
+    'dashboard.view',
+    'exams.view',
+    'exams.review',
+    'exams.approve',
+    'exams.analytics.view',
+    'study_materials.view',
+    'study_materials.review',
+    'study_materials.approve',
+  ],
   'Support Executive': ['dashboard.view', 'students.view', 'subscriptions_payments.view', 'support.view'],
 };
