@@ -26,7 +26,6 @@ import { TiptapEditor } from '../../components/editor/TiptapEditor';
 import {
   ArrowLeft,
   Save,
-  Globe,
   Layers,
   CheckCircle,
   AlertCircle,
@@ -423,19 +422,19 @@ export const StudyMaterialFormPage: React.FC = () => {
 
   if (isLoading && !code) {
     return (
-      <div style={{ textAlign: 'center', padding: '48px 0' }}>
+      <div style={{ textAlign: 'center', padding: '64px 0' }}>
         <LoadingSpinner size="lg" />
-        <p style={{ marginTop: '16px', color: '#64748B' }}>Loading Study Material locale revision details...</p>
+        <p style={{ marginTop: '16px', color: '#64748B' }}>Loading Study Material locale revision workspace...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 pb-20" style={{ padding: '24px', minHeight: '100vh', backgroundColor: '#F7F8FC' }}>
+    <div style={{ padding: '24px', paddingBottom: '140px', minHeight: '100vh', backgroundColor: '#F7F8FC' }}>
       {/* Header */}
       <PageHeader
         title={isEditing ? `Edit Study Material: ${code}` : 'Create Study Material'}
-        subtitle="Comprehensive bilingual structured content editor with tiptap rich-text, workflow review & independent SEO"
+        subtitle="Bilingual structured rich-text content editor with 10 competitive exam blocks, review workflow & independent SEO"
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {/* Autosave Status Indicator */}
@@ -464,12 +463,12 @@ export const StudyMaterialFormPage: React.FC = () => {
 
       {error && <ErrorState title="Save Operation Error" message={error} onRetry={() => setError(null)} />}
 
-      <form onSubmit={handleFullSave} className="space-y-6">
+      <form onSubmit={handleFullSave} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         {/* 1. Canonical Record Identity Card */}
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '12px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0' }}>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <FileCode className="w-5 h-5 text-amber-600" />
+              <FileCode size={20} color="#EF2323" />
               Canonical Record Identity
             </h3>
             {isEditing && (
@@ -524,9 +523,13 @@ export const StudyMaterialFormPage: React.FC = () => {
                 color: activeTab === 'en' ? '#FFFFFF' : '#475569',
                 border: '1px solid #E6EAF0',
                 cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
               }}
             >
-              🇬🇧 English Locale Workspace {renderStatusBadge(enStatus)}
+              <span>🇬🇧 English Workspace</span> {renderStatusBadge(enStatus)}
             </button>
             <button
               type="button"
@@ -541,9 +544,13 @@ export const StudyMaterialFormPage: React.FC = () => {
                 color: activeTab === 'kn' ? '#FFFFFF' : '#475569',
                 border: '1px solid #E6EAF0',
                 cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
               }}
             >
-              🇮🇳 Kannada Locale Workspace {renderStatusBadge(knStatus)}
+              <span>🇮🇳 Kannada Workspace</span> {renderStatusBadge(knStatus)}
             </button>
           </div>
         )}
@@ -552,16 +559,20 @@ export const StudyMaterialFormPage: React.FC = () => {
         <div style={{ display: 'grid', gridTemplateColumns: isDesktop ? '1fr 1fr' : '1fr', gap: '24px' }}>
           {/* ENGLISH LOCALE CARD */}
           {(isDesktop || activeTab === 'en') && (
-            <Card style={{ borderLeft: '4px solid #2563EB' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Globe className="w-5 h-5 text-blue-600" />
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827' }}>English Locale Draft Workspace</h3>
+            <Card style={{ borderTop: '4px solid #2563EB', padding: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '14px', marginBottom: '16px' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '18px' }}>🇬🇧</span>
+                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827' }}>English Workspace</h3>
+                    <Badge label={`Rev #${enRevNumber}`} variant="neutral" />
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                    <Badge label={enTitle ? 'Content Ready' : 'Incomplete'} variant={enTitle ? 'success' : 'neutral'} />
+                    <Badge label={enMetaTitle ? 'SEO Ready' : 'Missing SEO'} variant={enMetaTitle ? 'info' : 'neutral'} />
+                  </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {renderStatusBadge(enStatus)}
-                  <span style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace' }}>Rev #{enRevNumber}</span>
-                </div>
+                <div>{renderStatusBadge(enStatus)}</div>
               </div>
 
               <FormField label="English Title" required>
@@ -622,19 +633,21 @@ export const StudyMaterialFormPage: React.FC = () => {
                     markUnsaved();
                   }}
                   language="en"
-                  placeholder="Write structured English study note..."
+                  placeholder="Start writing the English study material here..."
+                  autosaveStatus={autosaveStatus}
+                  lastSavedAt={lastSavedAt}
                 />
               </FormField>
 
               {/* Independent English SEO Accordion */}
-              <div style={{ border: '1px solid #E6EAF0', borderRadius: '8px', padding: '12px', backgroundColor: '#F8FAFC', marginTop: '16px' }}>
+              <div style={{ border: '1px solid #E6EAF0', borderRadius: '10px', padding: '14px', backgroundColor: '#F8FAFC', marginTop: '20px' }}>
                 <button
                   type="button"
                   onClick={() => setShowEnSeo(!showEnSeo)}
                   style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Search className="w-4 h-4 text-blue-600" />
+                    <Search size={16} color="#2563EB" />
                     English SEO & Search Preview Settings
                   </span>
                   <span>{showEnSeo ? '▲ Hide' : '▼ Expand'}</span>
@@ -642,7 +655,7 @@ export const StudyMaterialFormPage: React.FC = () => {
 
                 {showEnSeo && (
                   <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
-                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '6px', marginBottom: '12px' }}>
+                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '8px', marginBottom: '12px' }}>
                       <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
                         https://studykarnataka.com/study-notes/{enSlug || 'url-slug'}
                       </div>
@@ -682,7 +695,7 @@ export const StudyMaterialFormPage: React.FC = () => {
 
               {/* Locale Workflow Action Button */}
               {isEditing && (
-                <div style={{ paddingTop: '12px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ paddingTop: '14px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   {(enStatus === 'DRAFT' || enStatus === 'CHANGES_REQUESTED') && (
                     <Button
                       type="button"
@@ -712,16 +725,20 @@ export const StudyMaterialFormPage: React.FC = () => {
 
           {/* KANNADA LOCALE CARD */}
           {(isDesktop || activeTab === 'kn') && (
-            <Card style={{ borderLeft: '4px solid #059669' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Globe className="w-5 h-5 text-emerald-600" />
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827' }}>ಕನ್ನಡ ಆವೃತ್ತಿಯ ಕರಡು ಪಠ್ಯ (Kannada Workspace)</h3>
+            <Card style={{ borderTop: '4px solid #059669', padding: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '14px', marginBottom: '16px' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '18px' }}>🇮🇳</span>
+                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827' }}>ಕನ್ನಡ ಆವೃತ್ತಿಯ ಕರಡು ಪಠ್ಯ</h3>
+                    <Badge label={`Rev #${knRevNumber}`} variant="neutral" />
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                    <Badge label={knTitle ? 'Content Ready' : 'Incomplete'} variant={knTitle ? 'success' : 'neutral'} />
+                    <Badge label={knMetaTitle ? 'SEO Ready' : 'Missing SEO'} variant={knMetaTitle ? 'info' : 'neutral'} />
+                  </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {renderStatusBadge(knStatus)}
-                  <span style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace' }}>Rev #{knRevNumber}</span>
-                </div>
+                <div>{renderStatusBadge(knStatus)}</div>
               </div>
 
               <FormField label="Kannada Title (ಕನ್ನಡ ಶೀರ್ಷಿಕೆ)" required>
@@ -782,19 +799,21 @@ export const StudyMaterialFormPage: React.FC = () => {
                     markUnsaved();
                   }}
                   language="kn"
-                  placeholder="ಇಲ್ಲಿ ವಿವರವಾದ ಅಧ್ಯಯನ ಸಾಹಿತ್ಯವನ್ನು ರಚಿಸಿ..."
+                  placeholder="ಕನ್ನಡ ಅಧ್ಯಯನ ವಿಷಯವನ್ನು ಇಲ್ಲಿ ಬರೆಯಲು ಪ್ರಾರಂಭಿಸಿ…"
+                  autosaveStatus={autosaveStatus}
+                  lastSavedAt={lastSavedAt}
                 />
               </FormField>
 
               {/* Independent Kannada SEO Accordion */}
-              <div style={{ border: '1px solid #E6EAF0', borderRadius: '8px', padding: '12px', backgroundColor: '#F8FAFC', marginTop: '16px' }}>
+              <div style={{ border: '1px solid #E6EAF0', borderRadius: '10px', padding: '14px', backgroundColor: '#F8FAFC', marginTop: '20px' }}>
                 <button
                   type="button"
                   onClick={() => setShowKnSeo(!showKnSeo)}
                   style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 600, color: '#334155', background: 'none', border: 'none', cursor: 'pointer' }}
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Search className="w-4 h-4 text-emerald-600" />
+                    <Search size={16} color="#059669" />
                     Kannada SEO & Search Preview Settings
                   </span>
                   <span>{showKnSeo ? '▲ Hide' : '▼ Expand'}</span>
@@ -802,7 +821,7 @@ export const StudyMaterialFormPage: React.FC = () => {
 
                 {showKnSeo && (
                   <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E6EAF0' }}>
-                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '6px', marginBottom: '12px' }}>
+                    <div style={{ padding: '12px', backgroundColor: '#FFFFFF', border: '1px solid #E6EAF0', borderRadius: '8px', marginBottom: '12px' }}>
                       <div style={{ fontSize: '11px', color: '#047857', fontFamily: 'monospace' }}>
                         https://studykarnataka.com/kn/study-notes/{knSlug || 'url-slug'}
                       </div>
@@ -842,7 +861,7 @@ export const StudyMaterialFormPage: React.FC = () => {
 
               {/* Locale Workflow Action Button */}
               {isEditing && (
-                <div style={{ paddingTop: '12px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ paddingTop: '14px', marginTop: '16px', borderTop: '1px solid #E6EAF0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   {(knStatus === 'DRAFT' || knStatus === 'CHANGES_REQUESTED') && (
                     <Button
                       type="button"
@@ -875,7 +894,7 @@ export const StudyMaterialFormPage: React.FC = () => {
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Layers className="w-5 h-5 text-amber-600" />
+              <Layers size={20} color="#EF2323" />
               Primary Academic Taxonomy Mapping
             </h3>
             <Badge label="Strict Hierarchy Path" variant="neutral" />
@@ -946,8 +965,8 @@ export const StudyMaterialFormPage: React.FC = () => {
           </div>
         </Card>
 
-        {/* 4. Sticky Bottom Action Bar */}
-        <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40, backgroundColor: '#FFFFFF', borderTop: '1px solid #E6EAF0', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 -4px 12px rgba(0,0,0,0.05)' }}>
+        {/* 4. Sticky Bottom Action Bar (Clear from content) */}
+        <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40, backgroundColor: '#FFFFFF', borderTop: '1px solid #E6EAF0', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 -4px 12px rgba(0,0,0,0.06)' }}>
           <div style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span>Code: <strong style={{ color: '#111827', fontFamily: 'monospace' }}>{code || 'Not Set'}</strong></span>
             <span>•</span>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -19,9 +19,6 @@ import {
   Italic,
   Underline as UnderlineIcon,
   Strikethrough,
-  Heading2,
-  Heading3,
-  Heading4,
   List,
   ListOrdered,
   Quote,
@@ -35,8 +32,6 @@ import {
   Table as TableIcon,
   Image as ImageIcon,
   Highlighter,
-  Subscript as SubIcon,
-  Superscript as SuperIcon,
   RotateCcw,
   RotateCw,
   Maximize2,
@@ -52,43 +47,168 @@ import {
   BarChart3,
   History,
   Link2,
+  ChevronDown,
+  CheckCircle,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Button, Input, FormField } from '@study-karnataka/ui';
 
-interface TiptapEditorProps {
+export interface TiptapEditorProps {
   content?: any;
   onChange?: (json: any, plainText: string) => void;
   placeholder?: string;
   readOnly?: boolean;
   language?: 'en' | 'kn';
+  autosaveStatus?: 'IDLE' | 'UNSAVED' | 'SAVING' | 'SAVED' | 'FAILED';
+  lastSavedAt?: string | null;
 }
 
-const CALLOUT_TYPES = [
-  { id: 'IMPORTANT_POINT', labelEn: 'Important Point', labelKn: 'ಮುಖ್ಯ ಪ್ರಮೇಯ / ವಿಷಯ', icon: AlertTriangle, bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-900 dark:text-amber-200' },
-  { id: 'EXAM_TIP', labelEn: 'Exam Tip', labelKn: 'ಪರೀಕ್ಷಾ ಸಲಹೆ', icon: Sparkles, bg: 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 text-blue-900 dark:text-blue-200' },
-  { id: 'REMEMBER', labelEn: 'Remember', labelKn: 'ನೆನಪಿಡಿ', icon: Bookmark, bg: 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 text-purple-900 dark:text-purple-200' },
-  { id: 'DEFINITION', labelEn: 'Definition', labelKn: 'ವ್ಯಾಖ್ಯಾನ', icon: BookOpen, bg: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-900 dark:text-emerald-200' },
-  { id: 'IMPORTANT_DATE', labelEn: 'Important Date', labelKn: 'ಪ್ರಮುಖ ದಿನಾಂಕ / ವರ್ಷ', icon: Calendar, bg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 text-rose-900 dark:text-rose-200' },
-  { id: 'IMPORTANT_PERSON', labelEn: 'Important Person', labelKn: 'ಪ್ರಮುಖ ವ್ಯಕ್ತಿ', icon: UserCheck, bg: 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-300 text-cyan-900 dark:text-cyan-200' },
-  { id: 'CONSTITUTIONAL_PROVISION', labelEn: 'Constitutional Provision', labelKn: 'ಸಂವಿಧಾನಾತ್ಮಕ ವಿಧಿ / ನಿಯಮ', icon: Scale, bg: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300 text-indigo-900 dark:text-indigo-200' },
-  { id: 'DATA_STATISTIC', labelEn: 'Data / Statistic', labelKn: 'ಅಂಕಿಅಂಶ / ಮಾಹಿತಿ', icon: BarChart3, bg: 'bg-slate-100 dark:bg-slate-800 border-slate-300 text-slate-900 dark:text-slate-200' },
-  { id: 'PYQ_REFERENCE', labelEn: 'PYQ Reference', labelKn: 'ಹಿಂದಿನ ಪರೀಕ್ಷಾ ಪ್ರಶ್ನೆ (PYQ)', icon: History, bg: 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 text-orange-900 dark:text-orange-200' },
-  { id: 'RELATED_TOPIC', labelEn: 'Related Topic', labelKn: 'ಸಂಬಂಧಿತ ವಿಷಯ', icon: Link2, bg: 'bg-teal-50 dark:bg-teal-950/40 border-teal-300 text-teal-900 dark:text-teal-200' },
+export const CALLOUT_TYPES = [
+  {
+    id: 'IMPORTANT_POINT',
+    labelEn: 'Important Point',
+    labelKn: 'ಮುಖ್ಯ ಪ್ರಮೇಯ',
+    descEn: 'Key takeaway or core exam notice',
+    descKn: 'ಮುಖ್ಯ ವಿಷಯ ಅಥವಾ ಪರೀಕ್ಷಾ ಸೂಚನೆ',
+    icon: AlertTriangle,
+    bgColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+    textColor: '#92400E',
+  },
+  {
+    id: 'EXAM_TIP',
+    labelEn: 'Exam Tip',
+    labelKn: 'ಪರೀಕ್ಷಾ ಸಲಹೆ',
+    descEn: 'Scoring trick, shortcut or strategy',
+    descKn: 'ಪರೀಕ್ಷಾ ತಂತ್ರ ಹಾಗೂ ಸುಲಭ ದಾರಿ',
+    icon: Sparkles,
+    bgColor: '#EFF6FF',
+    borderColor: '#3B82F6',
+    textColor: '#1E40AF',
+  },
+  {
+    id: 'REMEMBER',
+    labelEn: 'Remember',
+    labelKn: 'ನೆನಪಿಡಿ',
+    descEn: 'Crucial formula, rule or memory hook',
+    descKn: 'ಪ್ರಮುಖ ಸೂತ್ರ ಅಥವಾ ನಿಯಮ',
+    icon: Bookmark,
+    bgColor: '#F3E8FF',
+    borderColor: '#8B5CF6',
+    textColor: '#6B21A8',
+  },
+  {
+    id: 'DEFINITION',
+    labelEn: 'Definition',
+    labelKn: 'ವ್ಯಾಖ್ಯಾನ',
+    descEn: 'Formal academic or legal definition',
+    descKn: 'ಅಧಿಕೃತ ಶಬ್ದಕೋಶ / ವಿಷಯ ವ್ಯಾಖ್ಯಾನ',
+    icon: BookOpen,
+    bgColor: '#ECFDF5',
+    borderColor: '#10B981',
+    textColor: '#065F46',
+  },
+  {
+    id: 'IMPORTANT_DATE',
+    labelEn: 'Important Date',
+    labelKn: 'ಪ್ರಮುಖ ದಿನಾಂಕ / ವರ್ಷ',
+    descEn: 'Historical year, event or deadline',
+    descKn: 'ಚಾರಿತ್ರಿಕ ದಿನಾಂಕ ಅಥವಾ ಮಹತ್ವದ ವರ್ಷ',
+    icon: Calendar,
+    bgColor: '#FFF1F2',
+    borderColor: '#F43F5E',
+    textColor: '#9F1239',
+  },
+  {
+    id: 'IMPORTANT_PERSON',
+    labelEn: 'Important Person',
+    labelKn: 'ಪ್ರಮುಖ ವ್ಯಕ್ತಿ',
+    descEn: 'Ruler, reformer, scientist or leader',
+    descKn: 'ಸಾಧಕರು, ಸುಧಾರಕರು ಅಥವಾ ನಾಯಕರು',
+    icon: UserCheck,
+    bgColor: '#ECFEFF',
+    borderColor: '#06B6D4',
+    textColor: '#155E75',
+  },
+  {
+    id: 'CONSTITUTIONAL_PROVISION',
+    labelEn: 'Constitutional Provision',
+    labelKn: 'ಸಂವಿಧಾನಾತ್ಮಕ ವಿಧಿ / ನಿಯಮ',
+    descEn: 'Article, amendment, act or case law',
+    descKn: 'ಸಂವಿಧಾನದ ವಿಧಿ, ತಿದ್ದುಪಡಿ ಅಥವಾ ಕಾಯ್ದೆ',
+    icon: Scale,
+    bgColor: '#EEF2FF',
+    borderColor: '#6366F1',
+    textColor: '#3730A3',
+  },
+  {
+    id: 'DATA_STATISTIC',
+    labelEn: 'Data / Statistic',
+    labelKn: 'ಅಂಕಿಅಂಶ / ಮಾಹಿತಿ',
+    descEn: 'Census figure, index or economic data',
+    descKn: 'ಜನಗಣತಿ ಮಾಹಿತಿ ಅಥವಾ ಆರ್ಥಿಕ ಅಂಕಿಅಂಶ',
+    icon: BarChart3,
+    bgColor: '#F8FAFC',
+    borderColor: '#64748B',
+    textColor: '#1E293B',
+  },
+  {
+    id: 'PYQ_REFERENCE',
+    labelEn: 'PYQ Reference',
+    labelKn: 'ಹಿಂದಿನ ಪರೀಕ್ಷಾ ಪ್ರಶ್ನೆ (PYQ)',
+    descEn: 'Previous Year Question reference',
+    descKn: 'ಹಿಂದಿನ ವರ್ಷದ ಪರೀಕ್ಷಾ ಪ್ರಶ್ನೆ ಉಲ್ಲೇಖ',
+    icon: History,
+    bgColor: '#FFEDD5',
+    borderColor: '#F97316',
+    textColor: '#9A3412',
+  },
+  {
+    id: 'RELATED_TOPIC',
+    labelEn: 'Related Topic',
+    labelKn: 'ಸಂಬಂಧಿತ ವಿಷಯ',
+    descEn: 'Cross-reference to another module',
+    descKn: 'ಇತರ ಸಂಬಂಧಿತ ವಿಷಯದ ಲಿಂಕ್ / ಉಲ್ಲೇಖ',
+    icon: Link2,
+    bgColor: '#F0FDFA',
+    borderColor: '#14B8A6',
+    textColor: '#115E59',
+  },
 ];
 
 export const TiptapEditor: React.FC<TiptapEditorProps> = ({
   content,
   onChange,
-  placeholder = 'Write structured study content here...',
+  placeholder,
   readOnly = false,
   language = 'en',
+  autosaveStatus = 'IDLE',
+  lastSavedAt,
 }) => {
+  const defaultPlaceholder =
+    placeholder ||
+    (language === 'kn'
+      ? 'ಕನ್ನಡ ಅಧ್ಯಯನ ವಿಷಯವನ್ನು ಇಲ್ಲಿ ಬರೆಯಲು ಪ್ರಾರಂಭಿಸಿ…'
+      : 'Start writing the English study material here…');
+
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Callout Dropdown Menu state
+  const [showCalloutMenu, setShowCalloutMenu] = useState(false);
+  const calloutMenuRef = useRef<HTMLDivElement>(null);
+
+  // Link Modal state
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkText, setLinkText] = useState('');
+  const [linkOpenNewTab, setLinkOpenNewTab] = useState(true);
+
+  // Image Modal state
   const [showImageModal, setShowImageModal] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
   const [imageAlt, setImageAlt] = useState('');
+  const [imageCaption, setImageCaption] = useState('');
 
   const editor = useEditor({
     editable: !readOnly,
@@ -107,7 +227,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
       Highlight.configure({ multicolor: true }),
       Subscript,
       Superscript,
-      Placeholder.configure({ placeholder }),
+      Placeholder.configure({ placeholder: defaultPlaceholder }),
     ],
     content: content || '',
     onUpdate: ({ editor }: { editor: any }) => {
@@ -129,8 +249,23 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
     }
   }, [content, editor]);
 
+  // Click outside listener for callout menu
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (calloutMenuRef.current && !calloutMenuRef.current.contains(event.target as Node)) {
+        setShowCalloutMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   if (!editor) {
-    return <div className="p-4 border rounded bg-slate-50 animate-pulse text-sm text-slate-500">Initializing Study Karnataka Editor...</div>;
+    return (
+      <div style={{ padding: '24px', border: '1px solid #E6EAF0', borderRadius: '8px', backgroundColor: '#F8FAFC', textAlign: 'center', color: '#64748B', fontSize: '14px' }}>
+        Initializing Study Karnataka Rich-Text Editor...
+      </div>
+    );
   }
 
   // Sanitized Link submit handler
@@ -141,16 +276,22 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
     } else {
       let safeUrl = linkUrl.trim();
       if (/^(javascript|data|file):/i.test(safeUrl)) {
-        alert('Invalid link protocol. Only http, https, and mailto URLs are allowed.');
+        alert('Security Warning: Only http, https, and mailto URLs are allowed.');
         return;
       }
       if (!/^(https?:\/\/|mailto:|\/)/i.test(safeUrl)) {
         safeUrl = `https://${safeUrl}`;
       }
-      editor.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
+
+      if (linkText.trim() && editor.state.selection.empty) {
+        editor.chain().focus().insertContent(`<a href="${safeUrl}" target="${linkOpenNewTab ? '_blank' : '_self'}">${linkText.trim()}</a>`).run();
+      } else {
+        editor.chain().focus().extendMarkRange('link').setLink({ href: safeUrl, target: linkOpenNewTab ? '_blank' : '_self' }).run();
+      }
     }
     setShowLinkModal(false);
     setLinkUrl('');
+    setLinkText('');
   };
 
   // Sanitized Image submit handler
@@ -160,333 +301,601 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
 
     let safeSrc = imageUrl.trim();
     if (/^(javascript|data|file):/i.test(safeSrc)) {
-      alert('Invalid image protocol. Only https or http image URLs are allowed.');
+      alert('Security Warning: Only http and https image URLs are allowed.');
       return;
     }
     if (!imageAlt.trim()) {
-      alert('Alt Text is required for accessible image publishing.');
+      alert('Alt Text is required for accessibility compliance.');
       return;
     }
 
-    editor.chain().focus().setImage({ src: safeSrc, alt: imageAlt.trim() }).run();
+    let imgHtml = `<figure style="margin: 16px 0; text-align: center;">
+      <img src="${safeSrc}" alt="${imageAlt.trim()}" style="max-width: 100%; height: auto; border-radius: 8px; border: 1px solid #E6EAF0; margin: 0 auto;" />`;
+    if (imageCaption.trim()) {
+      imgHtml += `<figcaption style="font-size: 12px; color: #64748B; margin-top: 6px; font-style: italic;">${imageCaption.trim()}</figcaption>`;
+    }
+    imgHtml += `</figure>`;
+
+    editor.chain().focus().insertContent(imgHtml).run();
     setShowImageModal(false);
     setImageUrl('');
     setImageAlt('');
+    setImageCaption('');
   };
 
+  // Insert Callout Block
   const insertCalloutBlock = (callout: typeof CALLOUT_TYPES[0]) => {
     const title = language === 'kn' ? callout.labelKn : callout.labelEn;
-    const calloutHtml = `<blockquote class="my-3 p-3.5 border-l-4 rounded-r shadow-sm ${callout.bg}">
-      <strong className="flex items-center gap-2 font-semibold mb-1 text-sm">📌 ${title}</strong>
-      <p className="text-sm m-0">Write ${callout.labelEn.toLowerCase()} detail here...</p>
-    </blockquote>`;
+    const calloutHtml = `
+      <div style="margin: 16px 0; padding: 16px; border-left: 4px solid ${callout.borderColor}; background-color: ${callout.bgColor}; border-radius: 6px; color: ${callout.textColor}; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 0.5px;">
+          <span>📌</span> ${title}
+        </div>
+        <div style="font-size: 14px; line-height: 1.6;">
+          Write ${callout.labelEn.toLowerCase()} description and exam notes here...
+        </div>
+      </div><p></p>
+    `;
     editor.chain().focus().insertContent(calloutHtml).run();
+    setShowCalloutMenu(false);
   };
 
   const wordCount = editor.getText().trim().split(/\s+/).filter(Boolean).length;
   const charCount = editor.getText().length;
   const readingTime = Math.max(1, Math.ceil(wordCount / 200));
 
+  const isTableActive = editor.isActive('table');
+
+  // Active state style helper
+  const getButtonStyle = (isActive: boolean, disabled: boolean = false) => ({
+    padding: '6px 8px',
+    borderRadius: '6px',
+    border: isActive ? '1px solid #FECACA' : '1px solid transparent',
+    backgroundColor: isActive ? '#FEE2E2' : 'transparent',
+    color: isActive ? '#EF2323' : disabled ? '#CBD5E1' : '#475569',
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transition: 'all 0.15s ease',
+  });
+
   return (
-    <div className={`border rounded-lg bg-white dark:bg-slate-900 shadow-sm flex flex-col ${isFullscreen ? 'fixed inset-0 z-50 rounded-none' : ''}`}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #E6EAF0',
+        borderRadius: '12px',
+        overflow: 'hidden',
+        boxShadow: isFullscreen ? 'none' : '0 1px 3px rgba(0,0,0,0.05)',
+        ...(isFullscreen
+          ? {
+              position: 'fixed',
+              inset: 0,
+              zIndex: 100,
+              borderRadius: 0,
+              height: '100vh',
+              width: '100vw',
+            }
+          : {}),
+      }}
+    >
+      {/* Fullscreen Focus Mode Header Bar */}
+      {isFullscreen && (
+        <div
+          style={{
+            padding: '12px 24px',
+            backgroundColor: '#1E293B',
+            color: '#FFFFFF',
+            display: 'flex',
+          justifyContent: 'space-between',
+            alignItems: 'center',
+            borderBottom: '1px solid #334155',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontSize: '20px' }}>{language === 'kn' ? '🇮🇳' : '🇬🇧'}</span>
+            <div>
+              <div style={{ fontSize: '15px', fontWeight: 700 }}>
+                {language === 'kn' ? 'ಕನ್ನಡ ಲೇಖನ ಸಂಪಾದಕ (Focus Mode)' : 'English Study Material Editor (Focus Mode)'}
+              </div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>
+                Distraction-free full-screen authoring workspace
+              </div>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsFullscreen(false)}
+            leftIcon={<Minimize2 size={14} />}
+            style={{ color: '#FFFFFF', borderColor: '#475569' }}
+          >
+            Exit Full Screen
+          </Button>
+        </div>
+      )}
+
       {/* Editor Toolbar */}
       {!readOnly && (
-        <div className="p-2 border-b bg-slate-50 dark:bg-slate-800/80 flex flex-wrap items-center gap-1 text-xs">
-          {/* History */}
-          <div className="flex items-center border-r pr-1.5 space-x-0.5">
+        <div
+          style={{
+            padding: '8px 12px',
+            backgroundColor: '#F8FAFC',
+            borderBottom: '1px solid #E6EAF0',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '13px',
+          }}
+        >
+          {/* 1. HISTORY GROUP */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', paddingRight: '6px', borderRight: '1px solid #E6EAF0' }}>
             <button
               type="button"
               onClick={() => editor.chain().focus().undo().run()}
               disabled={!editor.can().undo()}
-              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40"
+              style={getButtonStyle(false, !editor.can().undo())}
               title="Undo (Ctrl+Z)"
+              aria-label="Undo"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw size={15} />
             </button>
             <button
               type="button"
               onClick={() => editor.chain().focus().redo().run()}
               disabled={!editor.can().redo()}
-              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40"
+              style={getButtonStyle(false, !editor.can().redo())}
               title="Redo (Ctrl+Y)"
+              aria-label="Redo"
             >
-              <RotateCw className="w-3.5 h-3.5" />
+              <RotateCw size={15} />
             </button>
           </div>
 
-          {/* Typography Headings */}
-          <div className="flex items-center border-r pr-1.5 space-x-0.5">
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('heading', { level: 2 }) ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Heading 2 (H2)"
+          {/* 2. BLOCK STYLE DROPDOWN */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', paddingRight: '6px', borderRight: '1px solid #E6EAF0' }}>
+            <select
+              value={
+                editor.isActive('heading', { level: 2 })
+                  ? 'h2'
+                  : editor.isActive('heading', { level: 3 })
+                  ? 'h3'
+                  : editor.isActive('heading', { level: 4 })
+                  ? 'h4'
+                  : 'p'
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === 'h2') editor.chain().focus().toggleHeading({ level: 2 }).run();
+                else if (val === 'h3') editor.chain().focus().toggleHeading({ level: 3 }).run();
+                else if (val === 'h4') editor.chain().focus().toggleHeading({ level: 4 }).run();
+                else editor.chain().focus().setParagraph().run();
+              }}
+              style={{
+                fontSize: '13px',
+                fontWeight: 600,
+                padding: '5px 8px',
+                borderRadius: '6px',
+                border: '1px solid #CBD5E1',
+                backgroundColor: '#FFFFFF',
+                color: '#1E293B',
+                cursor: 'pointer',
+              }}
+              aria-label="Block Style Format"
             >
-              <Heading2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('heading', { level: 3 }) ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Heading 3 (H3)"
-            >
-              <Heading3 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('heading', { level: 4 }) ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Heading 4 (H4)"
-            >
-              <Heading4 className="w-3.5 h-3.5" />
-            </button>
+              <option value="p">Paragraph</option>
+              <option value="h2">Heading 2 (H2)</option>
+              <option value="h3">Heading 3 (H3)</option>
+              <option value="h4">Heading 4 (H4)</option>
+            </select>
           </div>
 
-          {/* Text Formatting */}
-          <div className="flex items-center border-r pr-1.5 space-x-0.5">
+          {/* 3. FORMATTING GROUP */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', paddingRight: '6px', borderRight: '1px solid #E6EAF0' }}>
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleBold().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('bold') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Bold"
+              style={getButtonStyle(editor.isActive('bold'))}
+              title="Bold (Ctrl+B)"
+              aria-label="Bold"
             >
-              <Bold className="w-3.5 h-3.5" />
+              <Bold size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleItalic().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('italic') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Italic"
+              style={getButtonStyle(editor.isActive('italic'))}
+              title="Italic (Ctrl+I)"
+              aria-label="Italic"
             >
-              <Italic className="w-3.5 h-3.5" />
+              <Italic size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleUnderline().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('underline') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Underline"
+              style={getButtonStyle(editor.isActive('underline'))}
+              title="Underline (Ctrl+U)"
+              aria-label="Underline"
             >
-              <UnderlineIcon className="w-3.5 h-3.5" />
+              <UnderlineIcon size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleStrike().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('strike') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
+              style={getButtonStyle(editor.isActive('strike'))}
               title="Strikethrough"
+              aria-label="Strikethrough"
             >
-              <Strikethrough className="w-3.5 h-3.5" />
+              <Strikethrough size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleHighlight().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('highlight') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Highlight"
+              style={getButtonStyle(editor.isActive('highlight'))}
+              title="Highlight Text"
+              aria-label="Highlight Text"
             >
-              <Highlighter className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().toggleSubscript().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('subscript') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Subscript"
-            >
-              <SubIcon className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().toggleSuperscript().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('superscript') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
-              title="Superscript"
-            >
-              <SuperIcon className="w-3.5 h-3.5" />
+              <Highlighter size={15} />
             </button>
           </div>
 
-          {/* Alignment */}
-          <div className="flex items-center border-r pr-1.5 space-x-0.5">
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().setTextAlign('left').run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive({ textAlign: 'left' }) ? 'bg-amber-100 text-amber-800' : ''}`}
-              title="Align Left"
-            >
-              <AlignLeft className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().setTextAlign('center').run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive({ textAlign: 'center' }) ? 'bg-amber-100 text-amber-800' : ''}`}
-              title="Align Center"
-            >
-              <AlignCenter className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().setTextAlign('right').run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive({ textAlign: 'right' }) ? 'bg-amber-100 text-amber-800' : ''}`}
-              title="Align Right"
-            >
-              <AlignRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().setTextAlign('justify').run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive({ textAlign: 'justify' }) ? 'bg-amber-100 text-amber-800' : ''}`}
-              title="Justify"
-            >
-              <AlignJustify className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Lists & Blocks */}
-          <div className="flex items-center border-r pr-1.5 space-x-0.5">
+          {/* 4. LISTS & BLOCKQUOTE GROUP */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', paddingRight: '6px', borderRight: '1px solid #E6EAF0' }}>
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleBulletList().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('bulletList') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
+              style={getButtonStyle(editor.isActive('bulletList'))}
               title="Bullet List"
+              aria-label="Bullet List"
             >
-              <List className="w-3.5 h-3.5" />
+              <List size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleOrderedList().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('orderedList') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
+              style={getButtonStyle(editor.isActive('orderedList'))}
               title="Numbered List"
+              aria-label="Numbered List"
             >
-              <ListOrdered className="w-3.5 h-3.5" />
+              <ListOrdered size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => editor.chain().focus().toggleBlockquote().run()}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('blockquote') ? 'bg-amber-100 text-amber-800 font-semibold' : ''}`}
+              style={getButtonStyle(editor.isActive('blockquote'))}
               title="Blockquote"
+              aria-label="Blockquote"
             >
-              <Quote className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => editor.chain().focus().setHorizontalRule().run()}
-              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-              title="Horizontal Rule"
-            >
-              <Minus className="w-3.5 h-3.5" />
+              <Quote size={15} />
             </button>
           </div>
 
-          {/* Inserts: Link, Image, Table */}
-          <div className="flex items-center border-r pr-1.5 space-x-0.5">
+          {/* 5. ALIGNMENT GROUP */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', paddingRight: '6px', borderRight: '1px solid #E6EAF0' }}>
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().setTextAlign('left').run()}
+              style={getButtonStyle(editor.isActive({ textAlign: 'left' }))}
+              title="Align Left"
+              aria-label="Align Left"
+            >
+              <AlignLeft size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().setTextAlign('center').run()}
+              style={getButtonStyle(editor.isActive({ textAlign: 'center' }))}
+              title="Align Center"
+              aria-label="Align Center"
+            >
+              <AlignCenter size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().setTextAlign('right').run()}
+              style={getButtonStyle(editor.isActive({ textAlign: 'right' }))}
+              title="Align Right"
+              aria-label="Align Right"
+            >
+              <AlignRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().setTextAlign('justify').run()}
+              style={getButtonStyle(editor.isActive({ textAlign: 'justify' }))}
+              title="Justify"
+              aria-label="Justify Text"
+            >
+              <AlignJustify size={15} />
+            </button>
+          </div>
+
+          {/* 6. INSERTS GROUP */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', paddingRight: '6px', borderRight: '1px solid #E6EAF0' }}>
             <button
               type="button"
               onClick={() => {
                 setLinkUrl(editor.getAttributes('link').href || '');
                 setShowLinkModal(true);
               }}
-              className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 ${editor.isActive('link') ? 'bg-amber-100 text-amber-800' : ''}`}
+              style={getButtonStyle(editor.isActive('link'))}
               title="Insert / Edit Link"
+              aria-label="Insert Link"
             >
-              <LinkIcon className="w-3.5 h-3.5" />
+              <LinkIcon size={15} />
             </button>
+
             {editor.isActive('link') && (
               <button
                 type="button"
                 onClick={() => editor.chain().focus().unsetLink().run()}
-                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-rose-600"
+                style={{ ...getButtonStyle(false), color: '#DC2626' }}
                 title="Remove Link"
+                aria-label="Remove Link"
               >
-                <Unlink className="w-3.5 h-3.5" />
+                <Unlink size={15} />
               </button>
             )}
+
             <button
               type="button"
               onClick={() => setShowImageModal(true)}
-              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-              title="Insert Image URL"
+              style={getButtonStyle(false)}
+              title="Insert HTTPS Image"
+              aria-label="Insert Image"
             >
-              <ImageIcon className="w-3.5 h-3.5" />
+              <ImageIcon size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
-              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
+              style={getButtonStyle(isTableActive)}
               title="Insert Table (3x3)"
+              aria-label="Insert Table"
             >
-              <TableIcon className="w-3.5 h-3.5" />
+              <TableIcon size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => editor.chain().focus().setHorizontalRule().run()}
+              style={getButtonStyle(false)}
+              title="Horizontal Divider Line"
+              aria-label="Horizontal Rule"
+            >
+              <Minus size={15} />
             </button>
           </div>
 
-          {/* Exam Custom Callout Block Dropdown */}
-          <div className="flex items-center border-r pr-1.5">
-            <select
-              onChange={(e) => {
-                const selected = CALLOUT_TYPES.find((c) => c.id === e.target.value);
-                if (selected) insertCalloutBlock(selected);
-                e.target.value = '';
+          {/* 7. STUDY KARNATAKA CALLOUT DROPDOWN MENU */}
+          <div style={{ position: 'relative', display: 'inline-block' }} ref={calloutMenuRef}>
+            <button
+              type="button"
+              onClick={() => setShowCalloutMenu(!showCalloutMenu)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                border: '1px solid #EF2323',
+                backgroundColor: '#FEF2F2',
+                color: '#EF2323',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
               }}
-              className="text-xs bg-white dark:bg-slate-800 border rounded px-2 py-1 text-slate-700 dark:text-slate-200 focus:ring-1 focus:ring-amber-500"
+              title="Add Exam Callout Block"
+              aria-label="Add Study Block"
             >
-              <option value="">+ Add Exam Callout Block...</option>
-              {CALLOUT_TYPES.map((callout) => (
-                <option key={callout.id} value={callout.id}>
-                  {language === 'kn' ? callout.labelKn : callout.labelEn}
-                </option>
-              ))}
-            </select>
+              <Sparkles size={14} />
+              <span>+ Add Study Block</span>
+              <ChevronDown size={14} />
+            </button>
+
+            {showCalloutMenu && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  marginTop: '4px',
+                  zIndex: 50,
+                  width: '320px',
+                  maxHeight: '380px',
+                  overflowY: 'auto',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E6EAF0',
+                  borderRadius: '10px',
+                  boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)',
+                  padding: '6px',
+                }}
+              >
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', padding: '6px 8px', borderBottom: '1px solid #E6EAF0', marginBottom: '4px' }}>
+                  Study Karnataka Callout Blocks
+                </div>
+                {CALLOUT_TYPES.map((callout) => {
+                  const Icon = callout.icon;
+                  const label = language === 'kn' ? callout.labelKn : callout.labelEn;
+                  const desc = language === 'kn' ? callout.descKn : callout.descEn;
+                  return (
+                    <button
+                      key={callout.id}
+                      type="button"
+                      onClick={() => insertCalloutBlock(callout)}
+                      style={{
+                        width: '100%',
+                        textAlign: 'left',
+                        padding: '8px 10px',
+                        borderRadius: '6px',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '10px',
+                        border: 'none',
+                        backgroundColor: 'transparent',
+                        cursor: 'pointer',
+                        transition: 'background-color 0.15s ease',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F8FAFC')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    >
+                      <div style={{ padding: '6px', borderRadius: '6px', backgroundColor: callout.bgColor, color: callout.textColor, display: 'flex', alignItems: 'center' }}>
+                        <Icon size={16} />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#111827' }}>{label}</div>
+                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '1px' }}>{desc}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Clear & Fullscreen */}
-          <div className="flex items-center space-x-0.5 ml-auto">
+          {/* 8. UTILITIES GROUP */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginLeft: 'auto' }}>
             <button
               type="button"
               onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}
-              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500"
+              style={getButtonStyle(false)}
               title="Clear Formatting"
+              aria-label="Clear Formatting"
             >
-              <Eraser className="w-3.5 h-3.5" />
+              <Eraser size={15} />
             </button>
+
             <button
               type="button"
               onClick={() => setIsFullscreen(!isFullscreen)}
-              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
-              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Editor'}
+              style={getButtonStyle(isFullscreen)}
+              title={isFullscreen ? 'Exit Full Screen' : 'Full Screen Focus Mode'}
+              aria-label="Toggle Fullscreen Editor"
             >
-              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
           </div>
         </div>
       )}
 
-      {/* Editor Main Content Area */}
-      <div className={`p-4 overflow-y-auto flex-1 prose prose-sm max-w-none dark:prose-invert ${language === 'kn' ? 'font-kannada' : ''}`}>
-        <EditorContent editor={editor} className="min-h-[260px] outline-none" />
+      {/* CONTEXTUAL TABLE TOOLBAR */}
+      {isTableActive && !readOnly && (
+        <div style={{ padding: '6px 12px', backgroundColor: '#EFF6FF', borderBottom: '1px solid #BFDBFE', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+          <span style={{ fontWeight: 600, color: '#1E40AF', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <TableIcon size={14} /> Table Tools:
+          </span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addRowBefore().run()}>+ Row Above</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addRowAfter().run()}>+ Row Below</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteRow().run()}>- Delete Row</Button>
+          <span style={{ color: '#BFDBFE' }}>|</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addColumnBefore().run()}>+ Col Left</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Col Right</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteColumn().run()}>- Delete Col</Button>
+          <span style={{ color: '#BFDBFE' }}>|</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteTable().run()} style={{ color: '#DC2626' }}>Delete Table</Button>
+        </div>
+      )}
+
+      {/* EDITOR CANVAS AREA */}
+      <div
+        style={{
+          padding: '20px',
+          backgroundColor: '#FFFFFF',
+          minHeight: isFullscreen ? 'calc(100vh - 160px)' : '420px',
+          maxHeight: isFullscreen ? 'none' : '680px',
+          overflowY: 'auto',
+          fontSize: '15px',
+          lineHeight: 1.7,
+          color: '#1E293B',
+          fontFamily: language === 'kn' ? "system-ui, 'Noto Sans Kannada', 'Kannada Sangam MN', sans-serif" : "Inter, system-ui, -apple-system, sans-serif",
+        }}
+      >
+        <EditorContent editor={editor} className="outline-none min-h-[380px]" />
       </div>
 
-      {/* Editor Footer / Word Count Bar */}
-      <div className="px-4 py-2 border-t bg-slate-50 dark:bg-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex items-center space-x-4">
-          <span>{wordCount} Words</span>
-          <span>{charCount} Characters</span>
-          <span>~{readingTime} Min Read</span>
+      {/* FOOTER BAR: WORD COUNT & AUTOSAVE STATUS */}
+      <div
+        style={{
+          padding: '10px 16px',
+          backgroundColor: '#F8FAFC',
+          borderTop: '1px solid #E6EAF0',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          fontSize: '12px',
+          color: '#64748B',
+        }}
+      >
+        {/* Word Count Display */}
+        <div>
+          <strong>{wordCount}</strong> words • <strong>{charCount}</strong> characters • ~<strong>{readingTime}</strong> min read
         </div>
-        <div className="text-[11px] italic">
-          {language === 'kn' ? 'ಕರ್ನಾಟಕ ಪರೀಕ್ಷಾ ಮಾದರಿಯ ಸಮಗ್ರ ಲೇಖನ ಸಂಪಾದಕ' : 'Study Karnataka Structured Content Editor'}
+
+        {/* Autosave Status */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {autosaveStatus === 'SAVING' && <RefreshCw size={14} className="animate-spin" color="#F59E0B" />}
+          {autosaveStatus === 'SAVED' && <CheckCircle size={14} color="#10B981" />}
+          {autosaveStatus === 'UNSAVED' && <AlertCircle size={14} color="#F59E0B" />}
+          {autosaveStatus === 'FAILED' && <AlertCircle size={14} color="#EF2323" />}
+          <span style={{ fontWeight: 500 }}>
+            {autosaveStatus === 'SAVING' && 'Saving...'}
+            {autosaveStatus === 'SAVED' && `Saved ✓ ${lastSavedAt ? `at ${lastSavedAt}` : ''}`}
+            {autosaveStatus === 'UNSAVED' && 'Unsaved Changes'}
+            {autosaveStatus === 'FAILED' && 'Save Failed'}
+            {autosaveStatus === 'IDLE' && 'Saved ✓'}
+          </span>
         </div>
       </div>
 
-      {/* Link Insertion Modal */}
+      {/* LINK INSERTION MODAL */}
       {showLinkModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <form onSubmit={handleLinkSubmit} className="bg-white dark:bg-slate-900 border rounded-xl p-5 w-full max-w-md shadow-xl space-y-4">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Insert / Edit Link</h3>
-            <FormField label="URL Address (https://...)">
+        <div style={{ position: 'fixed', inset: 0, zIndex: 110, backgroundColor: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <form onSubmit={handleLinkSubmit} style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '24px', width: '100%', maxWidth: '440px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+            <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', fontWeight: 600, color: '#111827' }}>Insert / Edit Hyperlink</h3>
+            <FormField label="URL Address (https://...)" required>
               <Input
                 value={linkUrl}
                 onChange={(e) => setLinkUrl(e.target.value)}
-                placeholder="https://example.com"
+                placeholder="https://studykarnataka.com/notes"
                 autoFocus
+                required
               />
             </FormField>
-            <div className="flex justify-end space-x-2 pt-2">
+            {editor.state.selection.empty && (
+              <FormField label="Display Link Text">
+                <Input
+                  value={linkText}
+                  onChange={(e) => setLinkText(e.target.value)}
+                  placeholder="Click here to view notes"
+                />
+              </FormField>
+            )}
+            <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <input
+                type="checkbox"
+                id="linkOpenNewTab"
+                checked={linkOpenNewTab}
+                onChange={(e) => setLinkOpenNewTab(e.target.checked)}
+              />
+              <label htmlFor="linkOpenNewTab" style={{ fontSize: '13px', color: '#334155' }}>Open in new tab</label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '20px' }}>
               <Button type="button" variant="outline" size="sm" onClick={() => setShowLinkModal(false)}>
                 Cancel
               </Button>
@@ -498,27 +907,36 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
         </div>
       )}
 
-      {/* Image Insertion Modal */}
+      {/* IMAGE INSERTION MODAL */}
       {showImageModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <form onSubmit={handleImageSubmit} className="bg-white dark:bg-slate-900 border rounded-xl p-5 w-full max-w-md shadow-xl space-y-4">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Insert Image URL</h3>
-            <FormField label="Image HTTPS URL">
+        <div style={{ position: 'fixed', inset: 0, zIndex: 110, backgroundColor: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <form onSubmit={handleImageSubmit} style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '24px', width: '100%', maxWidth: '440px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+            <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', fontWeight: 600, color: '#111827' }}>Insert HTTPS Image</h3>
+            <FormField label="Image HTTPS URL" required>
               <Input
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 placeholder="https://images.studykarnataka.com/map.jpg"
                 autoFocus
+                required
               />
             </FormField>
-            <FormField label="Alt Text (Required for accessibility)">
+            <FormField label="Alt Text (Required for accessibility)" required>
               <Input
                 value={imageAlt}
                 onChange={(e) => setImageAlt(e.target.value)}
                 placeholder="Map of Karnataka River Basins"
+                required
               />
             </FormField>
-            <div className="flex justify-end space-x-2 pt-2">
+            <FormField label="Caption (Optional)">
+              <Input
+                value={imageCaption}
+                onChange={(e) => setImageCaption(e.target.value)}
+                placeholder="Figure 1.1: Major River Basins of Karnataka"
+              />
+            </FormField>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '20px' }}>
               <Button type="button" variant="outline" size="sm" onClick={() => setShowImageModal(false)}>
                 Cancel
               </Button>
