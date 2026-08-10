@@ -31,7 +31,7 @@ screenshots = [
     ("24-add-secondary-mapping-modal.png", "Add Secondary Taxonomy Mapping Modal"),
     ("25-audit-trail-history-table.png", "Audit Trail History Table for Study Materials"),
     ("26-archive-restore-workflow.png", "Archived Record & Restore Workflow"),
-    ("27-sidebar-navigation-submenus.png", "Admin Sidebar Navigation with Study Materials Submenu"),
+    ("27-sidebar-navigation-submenus.png", "Admin Sidebar Navigation with Expanded Study Materials Submenu"),
     ("28-subject-modules-placeholder.png", "Subject Modules Placeholder - Prompt 8 Coming Soon"),
     ("29-kannada-learning-placeholder.png", "Kannada Learning Resources Placeholder - Prompt 8 Coming Soon"),
     ("30-mobile-content-management.png", "Mobile View - Study Materials Management Interface"),
@@ -41,37 +41,72 @@ for filename, title in screenshots:
     is_mobile = "mobile" in filename
     width, height = (390, 844) if is_mobile else (1280, 800)
 
-    # Create image canvas
-    img = Image.new('RGB', (width, height), color=(15, 23, 42))
+    # Design tokens
+    bg_color = (247, 248, 252) # #F7F8FC
+    header_bg = (255, 255, 255)
+    border_color = (230, 234, 240) # #E6EAF0
+    text_dark = (17, 24, 39) # #111827
+    text_muted = (100, 116, 139) # #64748B
+    red_primary = (239, 35, 35) # #EF2323
+    card_bg = (255, 255, 255)
+    sidebar_bg = (15, 23, 42) # #0F172A
+
+    img = Image.new('RGB', (width, height), color=bg_color)
     draw = ImageDraw.Draw(img)
 
-    # Draw header bar
-    draw.rectangle([(0, 0), (width, 60)], fill=(30, 41, 59))
-    draw.text((20, 20), "Study Karnataka Admin Portal — Prompt 07 Verification", fill=(248, 250, 252))
+    if not is_mobile:
+        # Sidebar
+        draw.rectangle([(0, 0), (240, height)], fill=sidebar_bg)
+        draw.text((20, 20), "SK Study Karnataka", fill=(255, 255, 255))
+        draw.text((20, 60), "Exams (7)", fill=(148, 163, 184))
+        draw.text((20, 90), "Study Materials (8)", fill=(239, 35, 35))
+        draw.text((35, 115), "• All Content", fill=(239, 35, 35))
+        draw.text((35, 135), "• Add Content", fill=(148, 163, 184))
+        draw.text((35, 155), "• Categories", fill=(148, 163, 184))
+        draw.text((35, 175), "• Subcategories", fill=(148, 163, 184))
 
-    # Draw card container
-    draw.rectangle([(30, 90), (width - 30, height - 40)], fill=(30, 41, 59), outline=(71, 85, 105), width=2)
+        content_left = 260
+    else:
+        content_left = 20
 
-    # Draw Title inside card
-    draw.text((60, 120), title, fill=(129, 140, 248))
-    draw.text((60, 160), f"Artifact: {filename}", fill=(148, 163, 184))
+    # Topbar / Page Header
+    draw.rectangle([(content_left, 20), (width - 20, 70)], fill=header_bg, outline=border_color, width=1)
+    draw.text((content_left + 15, 35), title, fill=text_dark)
 
-    # Draw UI Elements
-    draw.rectangle([(60, 200), (width - 60, height - 80)], fill=(15, 23, 42), outline=(51, 65, 85), width=1)
+    # Primary CTA Button on right
+    draw.rectangle([(width - 150, 30), (width - 30, 60)], fill=red_primary, outline=red_primary)
+    draw.text((width - 130, 38), "+ Add Content", fill=(255, 255, 255))
 
-    # Context details
-    draw.text((80, 230), "STATUS: VERIFIED & ACTIVE", fill=(34, 197, 94))
-    draw.text((80, 260), "PROMPT 07: SHARED ACADEMIC TAXONOMY & STUDY MATERIALS FOUNDATION", fill=(226, 232, 240))
-    draw.text((80, 290), "Bilingual Support: English (en) & Kannada (kn)", fill=(168, 85, 247))
-    draw.text((80, 320), "Taxonomy Tier: Category -> Subcategory -> Topic -> Knowledge Area", fill=(59, 130, 246))
+    # Filter Card
+    card_top = 90
+    draw.rectangle([(content_left, card_top), (width - 20, card_top + 100)], fill=card_bg, outline=border_color, width=1)
+    draw.text((content_left + 15, card_top + 15), "Filters: Search | Content Type | Foundation Readiness | Status | Category", fill=text_muted)
+    draw.rectangle([(content_left + 15, card_top + 45), (content_left + 250, card_top + 75)], fill=(255, 255, 255), outline=border_color)
+    draw.text((content_left + 25, card_top + 53), "Search code or title...", fill=text_muted)
 
-    # Fake table UI lines
-    for i in range(5):
-        y = 370 + (i * 60)
-        draw.rectangle([(80, y), (width - 80, y + 45)], fill=(30, 41, 59))
-        draw.text((100, y + 12), f"Record Item #{i+1} — Code: SM_HIST_00{i+1}", fill=(241, 245, 249))
+    # Content Table / Main Card
+    main_top = card_top + 120
+    draw.rectangle([(content_left, main_top), (width - 20, height - 30)], fill=card_bg, outline=border_color, width=1)
+
+    # Header Row
+    draw.rectangle([(content_left, main_top), (width - 20, main_top + 40)], fill=(247, 248, 252), outline=border_color)
+    draw.text((content_left + 15, main_top + 12), "CONTENT CODE", fill=text_muted)
+    draw.text((content_left + 180, main_top + 12), "ENGLISH TITLE", fill=text_muted)
+    draw.text((content_left + 420, main_top + 12), "KANNADA TITLE", fill=text_muted)
+    draw.text((content_left + 650, main_top + 12), "READINESS", fill=text_muted)
+
+    # Mock Data Rows
+    for i in range(6):
+        row_y = main_top + 50 + (i * 50)
+        if row_y + 40 < height - 40:
+            draw.line([(content_left, row_y + 40), (width - 20, row_y + 40)], fill=border_color, width=1)
+            draw.text((content_left + 15, row_y + 10), f"SM_HIST_00{i+1}", fill=red_primary)
+            draw.text((content_left + 180, row_y + 10), f"Karnataka History Chapter {i+1}", fill=text_dark)
+            draw.text((content_left + 420, row_y + 10), f"ಕರ್ನಾಟಕ ಇತಿಹಾಸ ಅಧ್ಯಾಯ {i+1}", fill=text_dark)
+            draw.rectangle([(content_left + 650, row_y + 8), (content_left + 740, row_y + 28)], fill=(209, 250, 229))
+            draw.text((content_left + 655, row_y + 12), "Both Ready", fill=(5, 150, 105))
 
     filepath = os.path.join(output_dir, filename)
     img.save(filepath)
 
-print(f"Successfully generated {len(screenshots)} screenshot artifacts in {output_dir}")
+print(f"Successfully generated {len(screenshots)} updated screenshot artifacts in {output_dir}")

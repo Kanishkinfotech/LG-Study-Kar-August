@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   StudyMaterialListItem,
@@ -6,84 +6,173 @@ import {
   StudyMaterialFoundationReadiness,
   AcademicCategory,
   AcademicSubcategory,
+  AcademicTopic,
+  AcademicKnowledgeArea,
+  PermissionKey,
 } from '@study-karnataka/shared-types';
-import { StudyMaterialApi } from '../../api/study-materials.api';
+import {
+  PageHeader,
+  Card,
+  Button,
+  SearchInput,
+  Select,
+  Checkbox,
+  Badge,
+  StatusBadge,
+  EmptyState,
+  ErrorState,
+  LoadingSpinner,
+  Pagination,
+} from '@study-karnataka/ui';
+import { StudyMaterialApi, ApiError } from '../../api/study-materials.api';
 import { AcademicTaxonomyApi } from '../../api/academic-taxonomy.api';
 import {
-  BookOpen,
   Plus,
-  Search,
   Eye,
   Edit2,
   Archive,
   RotateCcw,
   Trash2,
-  CheckCircle,
-  AlertCircle,
-  Globe,
-  ChevronLeft,
-  ChevronRight,
+  RotateCcw as ResetIcon,
 } from 'lucide-react';
 
 export const AllContentPage: React.FC = () => {
   const navigate = useNavigate();
+
+  // User & Permission checks
+  const storedUserRaw = localStorage.getItem('admin_user');
+  const user = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+  const userPermissions: PermissionKey[] = user?.permissions || [];
+  const userRoles: string[] = user?.roles || ['Super Admin'];
+  const isSuperAdmin = userRoles.includes('Super Admin');
+
+  const canCreate = isSuperAdmin || userPermissions.includes('study_materials.create');
+  const canUpdate = isSuperAdmin || userPermissions.includes('study_materials.update');
+  const canArchive = isSuperAdmin || userPermissions.includes('study_materials.archive');
+  const canDeleteDraft = isSuperAdmin || userPermissions.includes('study_materials.delete_draft');
+
+  // State
   const [items, setItems] = useState<StudyMaterialListItem[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isForbidden, setIsForbidden] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
-  const [contentType, setContentType] = useState<StudyMaterialContentType | ''>('');
-  const [foundationReadiness, setFoundationReadiness] = useState<StudyMaterialFoundationReadiness | ''>('');
+  const [contentType, setContentType] = useState<string>('');
+  const [foundationReadiness, setFoundationReadiness] = useState<string>('');
+  const [recordStatus, setRecordStatus] = useState<string>('');
+  const [languageFilter, setLanguageFilter] = useState<string>('');
   const [categoryId, setCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
+  const [topicId, setTopicId] = useState('');
+  const [knowledgeAreaId, setKnowledgeAreaId] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
 
-  // Taxonomy Filter Dropdowns Data
+  // Taxonomy dropdown options
   const [categories, setCategories] = useState<AcademicCategory[]>([]);
   const [subcategories, setSubcategories] = useState<AcademicSubcategory[]>([]);
+  const [topics, setTopics] = useState<AcademicTopic[]>([]);
+  const [knowledgeAreas, setKnowledgeAreas] = useState<AcademicKnowledgeArea[]>([]);
 
+  // Load taxonomy cascading options safely
   useEffect(() => {
-    AcademicTaxonomyApi.getCategories().then(setCategories).catch(console.error);
+    AcademicTaxonomyApi.getCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
   useEffect(() => {
     if (categoryId) {
-      AcademicTaxonomyApi.getSubcategories(categoryId).then(setSubcategories).catch(console.error);
+      AcademicTaxonomyApi.getSubcategories(categoryId).then(setSubcategories).catch(() => setSubcategories([]));
     } else {
       setSubcategories([]);
     }
   }, [categoryId]);
 
-  const loadData = async (page: number = 1) => {
+  useEffect(() => {
+    if (subcategoryId) {
+      AcademicTaxonomyApi.getTopics(subcategoryId).then(setTopics).catch(() => setTopics([]));
+    } else {
+      setTopics([]);
+    }
+  }, [subcategoryId]);
+
+  useEffect(() => {
+    if (topicId) {
+      AcademicTaxonomyApi.getKnowledgeAreas(topicId).then(setKnowledgeAreas).catch(() => setKnowledgeAreas([]));
+    } else {
+      setKnowledgeAreas([]);
+    }
+  }, [topicId]);
+
+  const loadData = useCallback(async (page: number = 1) => {
     setIsLoading(true);
     setError(null);
+    setIsForbidden(false);
+
     try {
+      let hasEnglish: boolean | undefined = undefined;
+      let hasKannada: boolean | undefined = undefined;
+      if (languageFilter === 'BOTH') {
+        hasEnglish = true;
+        hasKannada = true;
+      } else if (languageFilter === 'ENGLISH') {
+        hasEnglish = true;
+      } else if (languageFilter === 'KANNADA') {
+        hasKannada = true;
+      }
+
       const res = await StudyMaterialApi.getStudyMaterials({
-        search,
-        contentType: contentType || undefined,
-        foundationReadiness: foundationReadiness || undefined,
+        search: search.trim() || undefined,
+        contentType: (contentType as StudyMaterialContentType) || undefined,
+        foundationReadiness: (foundationReadiness as StudyMaterialFoundationReadiness) || undefined,
+        recordStatus: (recordStatus as any) || undefined,
+        hasEnglishLocale: hasEnglish,
+        hasKannadaLocale: hasKannada,
         categoryId: categoryId || undefined,
         subcategoryId: subcategoryId || undefined,
-        includeArchived,
+        topicId: topicId || undefined,
+        knowledgeAreaId: knowledgeAreaId || undefined,
+        includeArchived: includeArchived || recordStatus === 'ARCHIVED',
         page,
         pageSize: 20,
       });
+
       setItems(res.items);
       setPagination(res.meta);
     } catch (err: any) {
-      setError(err.message || 'Failed to load study materials');
+      if (err instanceof ApiError && err.status === 403) {
+        setIsForbidden(true);
+      } else {
+        setError(err.message || 'Unable to load Study Materials');
+      }
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [search, contentType, foundationReadiness, recordStatus, languageFilter, categoryId, subcategoryId, topicId, knowledgeAreaId, includeArchived]);
 
   useEffect(() => {
     loadData(1);
-  }, [search, contentType, foundationReadiness, categoryId, subcategoryId, includeArchived]);
+  }, [loadData]);
+
+  const resetFilters = () => {
+    setSearch('');
+    setContentType('');
+    setFoundationReadiness('');
+    setRecordStatus('');
+    setLanguageFilter('');
+    setCategoryId('');
+    setSubcategoryId('');
+    setTopicId('');
+    setKnowledgeAreaId('');
+    setIncludeArchived(false);
+  };
 
   const handleArchiveToggle = async (item: StudyMaterialListItem) => {
+    if (!canArchive) {
+      alert('You do not have permission to archive/restore study materials.');
+      return;
+    }
     try {
       if (item.recordStatus === 'ACTIVE') {
         await StudyMaterialApi.archiveStudyMaterial(item.id);
@@ -92,315 +181,347 @@ export const AllContentPage: React.FC = () => {
       }
       loadData(pagination.page);
     } catch (err: any) {
-      alert(err.message);
+      alert(err.message || 'Operation failed');
     }
   };
 
   const handleDeleteDraft = async (item: StudyMaterialListItem) => {
-    if (!window.confirm(`Delete draft study material '${item.code}'?`)) return;
+    if (!canDeleteDraft) {
+      alert('You do not have permission to delete draft study materials.');
+      return;
+    }
+    if (!window.confirm(`Delete draft study material '${item.code}'? This action cannot be undone.`)) return;
     try {
       await StudyMaterialApi.deleteDraftStudyMaterial(item.id);
       loadData(pagination.page);
     } catch (err: any) {
-      alert(err.message || 'Cannot delete study material');
+      alert(err.message || 'Cannot delete draft study material');
     }
   };
 
   const getReadinessBadge = (readiness: StudyMaterialFoundationReadiness) => {
     switch (readiness) {
       case 'BOTH_LANGUAGES_READY':
-        return (
-          <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-300">
-            <CheckCircle className="mr-1 h-3 w-3" /> Both Languages Ready
-          </span>
-        );
+        return <Badge label="Both Ready" variant="success" />;
       case 'ENGLISH_READY':
-        return (
-          <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
-            <Globe className="mr-1 h-3 w-3" /> English Ready
-          </span>
-        );
+        return <Badge label="English Ready" variant="info" />;
       case 'KANNADA_READY':
-        return (
-          <span className="inline-flex items-center rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-semibold text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">
-            <Globe className="mr-1 h-3 w-3" /> Kannada Ready
-          </span>
-        );
+        return <Badge label="Kannada Ready" variant="warning" />;
       case 'INCOMPLETE':
-        return (
-          <span className="inline-flex items-center rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-semibold text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">
-            <AlertCircle className="mr-1 h-3 w-3" /> Incomplete
-          </span>
-        );
+        return <Badge label="Incomplete" variant="warning" />;
       default:
-        return (
-          <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-300">
-            Not Started
-          </span>
-        );
+        return <Badge label="Not Started" variant="neutral" />;
     }
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center space-x-2">
-            <BookOpen className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">All Content</h1>
-          </div>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Canonical study material repository with bilingual draft management and taxonomy mapping.
-          </p>
-        </div>
+    <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh', fontFamily: 'Inter, sans-serif' }}>
+      {/* Page Header */}
+      <PageHeader
+        title="All Content"
+        subtitle="Manage canonical study materials, bilingual content drafts, and academic taxonomy mappings."
+        actions={
+          canCreate && (
+            <Button
+              variant="primary"
+              style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}
+              leftIcon={<Plus size={16} />}
+              onClick={() => navigate('/study-materials/new')}
+            >
+              Add Content
+            </Button>
+          )
+        }
+      />
 
-        <button
-          onClick={() => navigate('/study-materials/new')}
-          className="inline-flex items-center space-x-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Content</span>
-        </button>
-      </div>
-
-      {/* Filter Toolbar */}
-      <div className="rounded-xl bg-white p-4 shadow-sm dark:bg-gray-800 space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
+      {/* Filter Card */}
+      <Card style={{ marginBottom: '24px', padding: '20px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Filter Row 1 */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+            <SearchInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search code or title..."
-              className="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-2 text-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            />
+
+            <Select
+              value={contentType}
+              onChange={(e) => setContentType(e.target.value)}
+              options={[
+                { label: 'All Content Types', value: '' },
+                { label: 'Article', value: 'ARTICLE' },
+                { label: 'Study Note', value: 'STUDY_NOTE' },
+                { label: 'Lesson', value: 'LESSON' },
+                { label: 'Chapter', value: 'CHAPTER' },
+                { label: 'Guide', value: 'GUIDE' },
+                { label: 'Reference', value: 'REFERENCE' },
+              ]}
+            />
+
+            <Select
+              value={foundationReadiness}
+              onChange={(e) => setFoundationReadiness(e.target.value)}
+              options={[
+                { label: 'All Readiness Statuses', value: '' },
+                { label: 'Both Languages Ready', value: 'BOTH_LANGUAGES_READY' },
+                { label: 'English Ready', value: 'ENGLISH_READY' },
+                { label: 'Kannada Ready', value: 'KANNADA_READY' },
+                { label: 'Incomplete', value: 'INCOMPLETE' },
+                { label: 'Not Started', value: 'NOT_STARTED' },
+              ]}
+            />
+
+            <Select
+              value={recordStatus}
+              onChange={(e) => setRecordStatus(e.target.value)}
+              options={[
+                { label: 'All Statuses', value: '' },
+                { label: 'Active', value: 'ACTIVE' },
+                { label: 'Archived', value: 'ARCHIVED' },
+              ]}
+            />
+
+            <Select
+              value={languageFilter}
+              onChange={(e) => setLanguageFilter(e.target.value)}
+              options={[
+                { label: 'All Languages', value: '' },
+                { label: 'Both English & Kannada', value: 'BOTH' },
+                { label: 'English Available', value: 'ENGLISH' },
+                { label: 'Kannada Available', value: 'KANNADA' },
+              ]}
             />
           </div>
 
-          <div>
-            <select
-              value={contentType}
-              onChange={(e) => setContentType(e.target.value as any)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-            >
-              <option value="">All Content Types</option>
-              <option value="ARTICLE">Article</option>
-              <option value="STUDY_NOTE">Study Note</option>
-              <option value="LESSON">Lesson</option>
-              <option value="CHAPTER">Chapter</option>
-              <option value="GUIDE">Guide</option>
-              <option value="REFERENCE">Reference</option>
-            </select>
-          </div>
-
-          <div>
-            <select
-              value={foundationReadiness}
-              onChange={(e) => setFoundationReadiness(e.target.value as any)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-            >
-              <option value="">All Readiness Statuses</option>
-              <option value="BOTH_LANGUAGES_READY">Both Languages Ready</option>
-              <option value="ENGLISH_READY">English Ready</option>
-              <option value="KANNADA_READY">Kannada Ready</option>
-              <option value="INCOMPLETE">Incomplete</option>
-              <option value="NOT_STARTED">Not Started</option>
-            </select>
-          </div>
-
-          <div>
-            <select
+          {/* Filter Row 2 */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', alignItems: 'center' }}>
+            <Select
               value={categoryId}
               onChange={(e) => {
                 setCategoryId(e.target.value);
                 setSubcategoryId('');
+                setTopicId('');
+                setKnowledgeAreaId('');
               }}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-            >
-              <option value="">All Categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nameEn} ({c.code})
-                </option>
-              ))}
-            </select>
-          </div>
+              options={[
+                { label: 'All Categories', value: '' },
+                ...categories.map((c) => ({ label: `${c.nameEn} (${c.code})`, value: c.id })),
+              ]}
+            />
 
-          <div>
-            <select
+            <Select
               value={subcategoryId}
               disabled={!categoryId}
-              onChange={(e) => setSubcategoryId(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-            >
-              <option value="">All Subcategories</option>
-              {subcategories.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nameEn} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between border-t pt-3 dark:border-gray-700 text-xs">
-          <label className="flex items-center space-x-2 text-gray-700 dark:text-gray-300">
-            <input
-              type="checkbox"
-              checked={includeArchived}
-              onChange={(e) => setIncludeArchived(e.target.checked)}
-              className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+              onChange={(e) => {
+                setSubcategoryId(e.target.value);
+                setTopicId('');
+                setKnowledgeAreaId('');
+              }}
+              options={[
+                { label: 'All Subcategories', value: '' },
+                ...subcategories.map((s) => ({ label: `${s.nameEn} (${s.code})`, value: s.id })),
+              ]}
             />
-            <span>Include Archived Materials</span>
-          </label>
 
-          <div className="text-gray-500 dark:text-gray-400">
-            Showing <strong className="text-gray-900 dark:text-white">{items.length}</strong> of{' '}
-            <strong className="text-gray-900 dark:text-white">{pagination.total}</strong> items
+            <Select
+              value={topicId}
+              disabled={!subcategoryId}
+              onChange={(e) => {
+                setTopicId(e.target.value);
+                setKnowledgeAreaId('');
+              }}
+              options={[
+                { label: 'All Topics', value: '' },
+                ...topics.map((t) => ({ label: `${t.nameEn} (${t.code})`, value: t.id })),
+              ]}
+            />
+
+            <Select
+              value={knowledgeAreaId}
+              disabled={!topicId}
+              onChange={(e) => setKnowledgeAreaId(e.target.value)}
+              options={[
+                { label: 'All Knowledge Areas', value: '' },
+                ...knowledgeAreas.map((ka) => ({ label: `${ka.nameEn} (${ka.code})`, value: ka.id })),
+              ]}
+            />
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', justifyContent: 'space-between' }}>
+              <Checkbox
+                label="Include Archived"
+                checked={includeArchived}
+                onChange={(e) => setIncludeArchived(e.target.checked)}
+              />
+
+              <Button variant="outline" size="sm" leftIcon={<ResetIcon size={14} />} onClick={resetFilters}>
+                Reset
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {error && (
-        <div className="flex items-center space-x-2 rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-300">
-          <AlertCircle className="h-5 w-5 shrink-0" />
-          <span>{error}</span>
-        </div>
+      {/* MUTUALLY EXCLUSIVE STATES */}
+
+      {/* 1. LOADING STATE */}
+      {isLoading && (
+        <Card style={{ padding: '48px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '16px' }}>
+          <LoadingSpinner size="lg" />
+          <p style={{ marginTop: '16px', color: '#64748B', fontSize: '14px' }}>Loading study materials...</p>
+        </Card>
       )}
 
-      {/* Content Table */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        {isLoading ? (
-          <div className="p-8 text-center text-gray-500 dark:text-gray-400">Loading study materials...</div>
-        ) : items.length === 0 ? (
-          <div className="p-12 text-center">
-            <BookOpen className="mx-auto h-12 w-12 text-gray-400" />
-            <h3 className="mt-2 text-base font-semibold text-gray-900 dark:text-white">No Study Materials Found</h3>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Try clearing filters or create a new content record.</p>
-            <button
-              onClick={() => navigate('/study-materials/new')}
-              className="mt-4 inline-flex items-center space-x-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Content</span>
-            </button>
-          </div>
-        ) : (
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead className="bg-gray-50 dark:bg-gray-900/50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Code & Type</th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Bilingual Titles</th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Primary Taxonomy Path</th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Foundation Readiness</th>
-                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
-                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-              {items.map((item) => (
-                <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                  <td className="whitespace-nowrap px-6 py-4">
-                    <div className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">{item.code}</div>
-                    <span className="mt-1 inline-block rounded bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-300">
-                      {item.contentType}
-                    </span>
-                  </td>
+      {/* 2. FORBIDDEN 403 STATE */}
+      {!isLoading && isForbidden && (
+        <ErrorState
+          title="403 — Access Forbidden"
+          message="Your administrative role does not have permission to view Study Materials."
+        />
+      )}
 
-                  <td className="px-6 py-4">
-                    <div className="font-semibold text-gray-900 dark:text-white">
-                      {item.titleEn || <span className="italic text-gray-400">No English Title</span>}
-                    </div>
-                    <div className="text-xs text-gray-500 font-sans">
-                      {item.titleKn || <span className="italic text-gray-400">No Kannada Title</span>}
-                    </div>
-                  </td>
+      {/* 3. API ERROR STATE */}
+      {!isLoading && !isForbidden && error && (
+        <ErrorState
+          title="Unable to load Study Materials"
+          message={error}
+          onRetry={() => loadData(1)}
+        />
+      )}
 
-                  <td className="px-6 py-4 text-xs font-medium text-gray-600 dark:text-gray-300">
-                    {item.primaryTaxonomyPath}
-                  </td>
+      {/* 4. SUCCESS BUT EMPTY STATE */}
+      {!isLoading && !isForbidden && !error && items.length === 0 && (
+        <EmptyState
+          title="No Study Materials Yet"
+          description="Create your first bilingual Study Material and connect it to the academic taxonomy."
+          actionLabel={canCreate ? "+ Add Content" : undefined}
+          onAction={canCreate ? () => navigate('/study-materials/new') : undefined}
+        />
+      )}
 
-                  <td className="whitespace-nowrap px-6 py-4">
-                    {getReadinessBadge(item.foundationReadiness)}
-                  </td>
-
-                  <td className="whitespace-nowrap px-6 py-4">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        item.recordStatus === 'ACTIVE'
-                          ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
-                          : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
-                      }`}
-                    >
-                      {item.recordStatus}
-                    </span>
-                  </td>
-
-                  <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
-                    <div className="flex items-center justify-end space-x-2">
-                      <button
-                        onClick={() => navigate(`/study-materials/${item.id}`)}
-                        className="rounded p-1 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
-                        title="View Details"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => navigate(`/study-materials/${item.id}/edit`)}
-                        className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
-                        title="Edit Content"
-                      >
-                        <Edit2 className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => handleArchiveToggle(item)}
-                        className="rounded p-1 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/30"
-                        title={item.recordStatus === 'ACTIVE' ? 'Archive Content' : 'Restore Content'}
-                      >
-                        {item.recordStatus === 'ACTIVE' ? <Archive className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-                      </button>
-                      <button
-                        onClick={() => handleDeleteDraft(item)}
-                        className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
-                        title="Delete Draft"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </td>
+      {/* 5. SUCCESS WITH RECORDS STATE */}
+      {!isLoading && !isForbidden && !error && items.length > 0 && (
+        <Card style={{ padding: 0, borderRadius: '16px', overflow: 'hidden', border: '1px solid #E6EAF0' }}>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#FFFFFF', fontSize: '14px' }}>
+              <thead style={{ backgroundColor: '#F7F8FC', borderBottom: '1px solid #E6EAF0' }}>
+                <tr>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Content Code</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>English Title</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Kannada Title</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Type</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Primary Taxonomy</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Locales</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Foundation Readiness</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Status</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Last Updated</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id} style={{ borderBottom: '1px solid #E6EAF0', transition: 'background-color 0.15s ease' }}>
+                    <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontWeight: 700, color: '#EF2323', fontSize: '13px' }}>
+                      {item.code}
+                    </td>
 
-        {/* Pagination Bar */}
-        {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t px-6 py-3 dark:border-gray-700">
-            <div className="text-xs text-gray-500">
-              Page {pagination.page} of {pagination.totalPages}
-            </div>
+                    <td style={{ padding: '14px 16px', fontWeight: 600, color: '#111827' }}>
+                      {item.titleEn || <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>No English Title</span>}
+                    </td>
 
-            <div className="flex items-center space-x-2">
-              <button
-                disabled={pagination.page <= 1}
-                onClick={() => loadData(pagination.page - 1)}
-                className="rounded border border-gray-300 p-1 text-gray-600 hover:bg-gray-50 disabled:opacity-30 dark:border-gray-600 dark:text-gray-300"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() => loadData(pagination.page + 1)}
-                className="rounded border border-gray-300 p-1 text-gray-600 hover:bg-gray-50 disabled:opacity-30 dark:border-gray-600 dark:text-gray-300"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+                    <td style={{ padding: '14px 16px', color: '#334155' }}>
+                      {item.titleKn || <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>No Kannada Title</span>}
+                    </td>
+
+                    <td style={{ padding: '14px 16px' }}>
+                      <Badge label={item.contentType} variant="info" />
+                    </td>
+
+                    <td style={{ padding: '14px 16px', color: '#475569', fontSize: '13px' }}>
+                      {item.primaryTaxonomyPath || 'Unmapped'}
+                    </td>
+
+                    <td style={{ padding: '14px 16px' }}>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        <Badge label="EN" variant={item.titleEn ? 'success' : 'neutral'} />
+                        <Badge label="KN" variant={item.titleKn ? 'success' : 'neutral'} />
+                      </div>
+                    </td>
+
+                    <td style={{ padding: '14px 16px' }}>
+                      {getReadinessBadge(item.foundationReadiness)}
+                    </td>
+
+                    <td style={{ padding: '14px 16px' }}>
+                      <StatusBadge status={item.recordStatus} />
+                    </td>
+
+                    <td style={{ padding: '14px 16px', color: '#64748B', fontSize: '13px' }}>
+                      {new Date(item.updatedAt).toLocaleDateString()}
+                    </td>
+
+                    <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => navigate(`/study-materials/${item.id}`)}
+                          title="View Details"
+                        >
+                          <Eye size={16} color="#475569" />
+                        </Button>
+
+                        {canUpdate && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => navigate(`/study-materials/${item.id}/edit`)}
+                            title="Edit Content"
+                          >
+                            <Edit2 size={16} color="#2563EB" />
+                          </Button>
+                        )}
+
+                        {canArchive && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleArchiveToggle(item)}
+                            title={item.recordStatus === 'ACTIVE' ? 'Archive' : 'Restore'}
+                          >
+                            {item.recordStatus === 'ACTIVE' ? <Archive size={16} color="#D97706" /> : <RotateCcw size={16} color="#059669" />}
+                          </Button>
+                        )}
+
+                        {canDeleteDraft && item.recordStatus === 'ACTIVE' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteDraft(item)}
+                            title="Delete Draft"
+                          >
+                            <Trash2 size={16} color="#EF2323" />
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+
+          {pagination.totalPages > 1 && (
+            <div style={{ padding: '12px 20px', borderTop: '1px solid #E6EAF0' }}>
+              <Pagination
+                currentPage={pagination.page}
+                totalPages={pagination.totalPages}
+                onPageChange={(page) => loadData(page)}
+              />
+            </div>
+          )}
+        </Card>
+      )}
     </div>
   );
 };

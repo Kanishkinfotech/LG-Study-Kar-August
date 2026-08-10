@@ -7,15 +7,20 @@ import {
   AcademicTopic,
   AcademicKnowledgeArea,
 } from '@study-karnataka/shared-types';
+import {
+  PageHeader,
+  Card,
+  Button,
+  FormField,
+  Input,
+  Select,
+  Textarea,
+  ErrorState,
+  LoadingSpinner,
+} from '@study-karnataka/ui';
 import { StudyMaterialApi } from '../../api/study-materials.api';
 import { AcademicTaxonomyApi } from '../../api/academic-taxonomy.api';
-import {
-  ArrowLeft,
-  Save,
-  AlertCircle,
-  Globe,
-  Layers,
-} from 'lucide-react';
+import { ArrowLeft, Save, Globe, Layers, CheckCircle, AlertCircle } from 'lucide-react';
 
 export const StudyMaterialFormPage: React.FC = () => {
   const navigate = useNavigate();
@@ -196,285 +201,273 @@ export const StudyMaterialFormPage: React.FC = () => {
     }
   };
 
+  // Readiness Calculation Preview
+  const isEnReady = Boolean(enTitle.trim() && (enSlug.trim() || enTitle.trim()));
+  const isKnReady = Boolean(knTitle.trim() && (knSlug.trim() || knTitle.trim()));
+  const isBothReady = isEnReady && isKnReady;
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6">
-      {/* Back & Title */}
-      <div className="flex items-center space-x-3">
-        <button
-          onClick={() => navigate('/study-materials')}
-          className="rounded-lg border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {isEditing ? 'Edit Study Material' : 'Add Study Material Record'}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Define canonical identity, initial English/Kannada draft locales, and taxonomy mappings.
-          </p>
-        </div>
-      </div>
+    <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh', fontFamily: 'Inter, sans-serif', maxWidth: '960px', margin: '0 auto' }}>
+      {/* Page Header */}
+      <PageHeader
+        title={isEditing ? 'Edit Study Material' : 'Add Study Material Record'}
+        subtitle="Define canonical identity, bilingual English and Kannada draft locales, and academic taxonomy mappings."
+        actions={
+          <Button variant="outline" leftIcon={<ArrowLeft size={16} />} onClick={() => navigate('/study-materials')}>
+            Back to List
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="flex items-center space-x-2 rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-300">
-          <AlertCircle className="h-5 w-5 shrink-0" />
-          <span>{error}</span>
+        <div style={{ marginBottom: '24px' }}>
+          <ErrorState title="Unable to Save Study Material" message={error} />
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Section 1: Canonical Record Identity */}
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-          <h2 className="text-base font-bold text-gray-900 dark:text-white border-b pb-2 dark:border-gray-700">
-            1. Canonical Record Identity
-          </h2>
+      {isLoading && !code ? (
+        <Card style={{ padding: '48px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '16px' }}>
+          <LoadingSpinner size="lg" />
+          <p style={{ marginTop: '16px', color: '#64748B', fontSize: '14px' }}>Loading record data...</p>
+        </Card>
+      ) : (
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {/* Section 1: Canonical Record Identity */}
+          <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+            <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: '0 0 16px 0', borderBottom: '1px solid #E6EAF0', paddingBottom: '10px' }}>
+              1. Canonical Record Identity
+            </h2>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                Study Material Code <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="e.g. SM_HIST_KAR_001"
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                Content Type <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={contentType}
-                onChange={(e) => setContentType(e.target.value as any)}
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              >
-                <option value="ARTICLE">Article</option>
-                <option value="STUDY_NOTE">Study Note</option>
-                <option value="LESSON">Lesson</option>
-                <option value="CHAPTER">Chapter</option>
-                <option value="GUIDE">Guide</option>
-                <option value="REFERENCE">Reference</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 2: English Draft Locale */}
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-          <div className="flex items-center space-x-2 border-b pb-2 dark:border-gray-700">
-            <Globe className="h-5 w-5 text-blue-600" />
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">2. English Draft Locale</h2>
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">English Title</label>
-              <input
-                type="text"
-                value={enTitle}
-                onChange={(e) => setEnTitle(e.target.value)}
-                placeholder="e.g. Karnataka Unification Movement (1947–1973)"
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">English Short Title</label>
-                <input
-                  type="text"
-                  value={enShortTitle}
-                  onChange={(e) => setEnShortTitle(e.target.value)}
-                  placeholder="e.g. Unification Movement"
-                  className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <FormField label="Study Material Code" required helperText="Upper-snake-case identifier (e.g. SM_HIST_KAR_001)">
+                <Input
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. SM_HIST_KAR_001"
                 />
+              </FormField>
+
+              <FormField label="Content Type" required>
+                <Select
+                  value={contentType}
+                  onChange={(e) => setContentType(e.target.value as any)}
+                  options={[
+                    { label: 'Article', value: 'ARTICLE' },
+                    { label: 'Study Note', value: 'STUDY_NOTE' },
+                    { label: 'Lesson', value: 'LESSON' },
+                    { label: 'Chapter', value: 'CHAPTER' },
+                    { label: 'Guide', value: 'GUIDE' },
+                    { label: 'Reference', value: 'REFERENCE' },
+                  ]}
+                />
+              </FormField>
+            </div>
+          </Card>
+
+          {/* Section 2: English Draft Locale */}
+          <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0', paddingBottom: '10px' }}>
+              <Globe size={18} color="#2563EB" />
+              <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: 0 }}>
+                2. English Draft Locale
+              </h2>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <FormField label="English Title">
+                <Input
+                  value={enTitle}
+                  onChange={(e) => setEnTitle(e.target.value)}
+                  placeholder="e.g. Karnataka Unification Movement (1947–1973)"
+                />
+              </FormField>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <FormField label="English Short Title">
+                  <Input
+                    value={enShortTitle}
+                    onChange={(e) => setEnShortTitle(e.target.value)}
+                    placeholder="e.g. Unification Movement"
+                  />
+                </FormField>
+
+                <FormField label="English URL Slug">
+                  <Input
+                    value={enSlug}
+                    onChange={(e) => setEnSlug(e.target.value)}
+                    placeholder="karnataka-unification-movement"
+                  />
+                </FormField>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">English URL Slug</label>
-                <input
-                  type="text"
-                  value={enSlug}
-                  onChange={(e) => setEnSlug(e.target.value)}
-                  placeholder="karnataka-unification-movement"
-                  className="mt-1 block w-full rounded-md border border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+              <FormField label="English Summary">
+                <Textarea
+                  value={enSummary}
+                  onChange={(e) => setEnSummary(e.target.value)}
+                  placeholder="Brief summary of this study note..."
                 />
-              </div>
+              </FormField>
+            </div>
+          </Card>
+
+          {/* Section 3: Kannada Draft Locale */}
+          <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0', paddingBottom: '10px' }}>
+              <Globe size={18} color="#7C3AED" />
+              <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: 0 }}>
+                3. Kannada Draft Locale
+              </h2>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">English Summary</label>
-              <textarea
-                value={enSummary}
-                onChange={(e) => setEnSummary(e.target.value)}
-                rows={2}
-                placeholder="Brief summary of this study note..."
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Section 3: Kannada Draft Locale */}
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-          <div className="flex items-center space-x-2 border-b pb-2 dark:border-gray-700">
-            <Globe className="h-5 w-5 text-purple-600" />
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">3. Kannada Draft Locale</h2>
-          </div>
-
-          <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Kannada Title</label>
-              <input
-                type="text"
-                value={knTitle}
-                onChange={(e) => setKnTitle(e.target.value)}
-                placeholder="e.g. ಕರ್ನಾಟಕ ಏಕೀಕರಣ ಚಳುವಳಿ (1947-1973)"
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Kannada Short Title</label>
-                <input
-                  type="text"
-                  value={knShortTitle}
-                  onChange={(e) => setKnShortTitle(e.target.value)}
-                  placeholder="e.g. ಏಕೀಕರಣ ಚಳುವಳಿ"
-                  className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <FormField label="Kannada Title">
+                <Input
+                  value={knTitle}
+                  onChange={(e) => setKnTitle(e.target.value)}
+                  placeholder="e.g. ಕರ್ನಾಟಕ ಏಕೀಕರಣ ಚಳುವಳಿ (1947-1973)"
                 />
+              </FormField>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <FormField label="Kannada Short Title">
+                  <Input
+                    value={knShortTitle}
+                    onChange={(e) => setKnShortTitle(e.target.value)}
+                    placeholder="e.g. ಏಕೀಕರಣ ಚಳುವಳಿ"
+                  />
+                </FormField>
+
+                <FormField label="Kannada URL Slug">
+                  <Input
+                    value={knSlug}
+                    onChange={(e) => setKnSlug(e.target.value)}
+                    placeholder="ಕರ್ನಾಟಕ-ಏಕೀಕರಣ-ಚಳುವಳಿ"
+                  />
+                </FormField>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Kannada URL Slug</label>
-                <input
-                  type="text"
-                  value={knSlug}
-                  onChange={(e) => setKnSlug(e.target.value)}
-                  placeholder="ಕರ್ನಾಟಕ-ಏಕೀಕರಣ-ಚಳುವಳಿ"
-                  className="mt-1 block w-full rounded-md border border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+              <FormField label="Kannada Summary">
+                <Textarea
+                  value={knSummary}
+                  onChange={(e) => setKnSummary(e.target.value)}
+                  placeholder="ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತ ವಿವರಣೆ..."
                 />
+              </FormField>
+            </div>
+          </Card>
+
+          {/* Section 4: Primary Academic Taxonomy */}
+          <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', borderBottom: '1px solid #E6EAF0', paddingBottom: '10px' }}>
+              <Layers size={18} color="#EF2323" />
+              <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: 0 }}>
+                4. Primary Academic Taxonomy Mapping
+              </h2>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <FormField label="Category">
+                <Select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  options={[
+                    { label: '-- Select Category --', value: '' },
+                    ...categories.map((c) => ({ label: `${c.nameEn} (${c.code})`, value: c.id })),
+                  ]}
+                />
+              </FormField>
+
+              <FormField label="Subcategory">
+                <Select
+                  value={subcategoryId}
+                  disabled={!categoryId}
+                  onChange={(e) => setSubcategoryId(e.target.value)}
+                  options={[
+                    { label: '-- Select Subcategory --', value: '' },
+                    ...subcategories.map((s) => ({ label: `${s.nameEn} (${s.code})`, value: s.id })),
+                  ]}
+                />
+              </FormField>
+
+              <FormField label="Topic">
+                <Select
+                  value={topicId}
+                  disabled={!subcategoryId}
+                  onChange={(e) => setTopicId(e.target.value)}
+                  options={[
+                    { label: '-- Select Topic --', value: '' },
+                    ...topics.map((t) => ({ label: `${t.nameEn} (${t.code})`, value: t.id })),
+                  ]}
+                />
+              </FormField>
+
+              <FormField label="Knowledge Area (Optional)">
+                <Select
+                  value={knowledgeAreaId}
+                  disabled={!topicId}
+                  onChange={(e) => setKnowledgeAreaId(e.target.value)}
+                  options={[
+                    { label: '-- Optional Knowledge Area --', value: '' },
+                    ...knowledgeAreas.map((ka) => ({ label: `${ka.nameEn} (${ka.code})`, value: ka.id })),
+                  ]}
+                />
+              </FormField>
+            </div>
+          </Card>
+
+          {/* Section 5: Foundation Readiness Summary Card */}
+          <Card style={{ padding: '20px', borderRadius: '16px', border: '1px solid #E6EAF0', backgroundColor: '#F8FAFC' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#111827', margin: '0 0 4px 0' }}>
+                  Foundation Readiness Calculation
+                </h3>
+                <p style={{ fontSize: '12px', color: '#64748B', margin: 0 }}>
+                  Live preview based on filled locale titles and slugs.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {isBothReady ? (
+                  <span style={{ color: '#059669', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <CheckCircle size={16} /> Both Languages Ready
+                  </span>
+                ) : isEnReady ? (
+                  <span style={{ color: '#2563EB', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <AlertCircle size={16} /> English Ready Only
+                  </span>
+                ) : isKnReady ? (
+                  <span style={{ color: '#7C3AED', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <AlertCircle size={16} /> Kannada Ready Only
+                  </span>
+                ) : (
+                  <span style={{ color: '#64748B', fontSize: '13px', fontWeight: 500 }}>
+                    Incomplete / Not Started
+                  </span>
+                )}
               </div>
             </div>
+          </Card>
 
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Kannada Summary</label>
-              <textarea
-                value={knSummary}
-                onChange={(e) => setKnSummary(e.target.value)}
-                rows={2}
-                placeholder="ಕನ್ನಡದಲ್ಲಿ ಸಂಕ್ಷಿಪ್ತ ವಿವರಣೆ..."
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
+          {/* Actions */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginBottom: '40px' }}>
+            <Button type="button" variant="outline" onClick={() => navigate('/study-materials')}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}
+              isLoading={isLoading}
+              disabled={isLoading || !code}
+              leftIcon={<Save size={16} />}
+            >
+              Save Record
+            </Button>
           </div>
-        </div>
-
-        {/* Section 4: Primary Taxonomy Mapping */}
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-          <div className="flex items-center space-x-2 border-b pb-2 dark:border-gray-700">
-            <Layers className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">4. Primary Taxonomy Mapping</h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Category</label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              >
-                <option value="">-- Select Category --</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nameEn} ({c.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Subcategory</label>
-              <select
-                value={subcategoryId}
-                disabled={!categoryId}
-                onChange={(e) => setSubcategoryId(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              >
-                <option value="">-- Select Subcategory --</option>
-                {subcategories.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nameEn} ({s.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Topic</label>
-              <select
-                value={topicId}
-                disabled={!subcategoryId}
-                onChange={(e) => setTopicId(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              >
-                <option value="">-- Select Topic --</option>
-                {topics.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nameEn} ({t.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                Knowledge Area (Optional)
-              </label>
-              <select
-                value={knowledgeAreaId}
-                disabled={!topicId}
-                onChange={(e) => setKnowledgeAreaId(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-              >
-                <option value="">-- Select Knowledge Area --</option>
-                {knowledgeAreas.map((ka) => (
-                  <option key={ka.id} value={ka.id}>
-                    {ka.nameEn} ({ka.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Buttons */}
-        <div className="flex justify-end space-x-3">
-          <button
-            type="button"
-            onClick={() => navigate('/study-materials')}
-            className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isLoading || !code}
-            className="inline-flex items-center space-x-2 rounded-lg bg-indigo-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 shadow-sm"
-          >
-            <Save className="h-4 w-4" />
-            <span>{isLoading ? 'Saving...' : 'Save Record'}</span>
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
     </div>
   );
 };

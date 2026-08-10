@@ -1,34 +1,52 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { AcademicCategory, AcademicTaxonomyTree, PermissionKey } from '@study-karnataka/shared-types';
 import {
-  AcademicCategory,
-  AcademicTaxonomyTree,
-} from '@study-karnataka/shared-types';
-import { AcademicTaxonomyApi } from '../../api/academic-taxonomy.api';
+  PageHeader,
+  Card,
+  Button,
+  SearchInput,
+  Select,
+  Badge,
+  EmptyState,
+  ErrorState,
+  LoadingSpinner,
+  Modal,
+  FormField,
+  Input,
+  Checkbox,
+} from '@study-karnataka/ui';
+import { AcademicTaxonomyApi, TaxonomyApiError } from '../../api/academic-taxonomy.api';
 import { TaxonomyMoveModal } from '../../components/taxonomy/TaxonomyMoveModal';
 import { TaxonomyReorderModal } from '../../components/taxonomy/TaxonomyReorderModal';
 import {
-  Network,
   ChevronRight,
   ChevronDown,
   Plus,
-  Search,
   Edit2,
   ArrowRightLeft,
   ArrowUpDown,
   Trash2,
-  AlertCircle,
   FolderTree,
   Layers,
   BookOpen,
 } from 'lucide-react';
 
 export const AcademicSubcategoriesPage: React.FC = () => {
+  // Permission checks
+  const storedUserRaw = localStorage.getItem('admin_user');
+  const user = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+  const userPermissions: PermissionKey[] = user?.permissions || [];
+  const userRoles: string[] = user?.roles || ['Super Admin'];
+  const isSuperAdmin = userRoles.includes('Super Admin');
+  const canManage = isSuperAdmin || userPermissions.includes('academic_taxonomy.manage');
+
   const [tree, setTree] = useState<AcademicTaxonomyTree | null>(null);
   const [categoriesList, setCategoriesList] = useState<AcademicCategory[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isForbidden, setIsForbidden] = useState(false);
 
   // Expanded nodes state
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
@@ -59,7 +77,7 @@ export const AcademicSubcategoriesPage: React.FC = () => {
     items: [],
   });
 
-  // Generic Create / Edit Modal State
+  // Create / Edit Modal State
   const [itemModalState, setItemModalState] = useState<{
     isOpen: boolean;
     type: 'SUBCATEGORY' | 'TOPIC' | 'KNOWLEDGE_AREA';
@@ -86,40 +104,46 @@ export const AcademicSubcategoriesPage: React.FC = () => {
     isActive: true,
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setIsForbidden(false);
+
     try {
       const [treeData, cats] = await Promise.all([
-        AcademicTaxonomyApi.getTaxonomyTree({ search, categoryId: selectedCategoryId || undefined }),
+        AcademicTaxonomyApi.getTaxonomyTree({ search: search.trim() || undefined, categoryId: selectedCategoryId || undefined }),
         AcademicTaxonomyApi.getCategories(),
       ]);
       setTree(treeData);
       setCategoriesList(cats);
 
-      // Default expand top category nodes
+      // Default expand top categories
       const initialExpanded: Record<string, boolean> = {};
       treeData.categories.forEach((c) => {
         initialExpanded[`cat_${c.id}`] = true;
       });
       setExpandedNodes((prev) => ({ ...initialExpanded, ...prev }));
     } catch (err: any) {
-      setError(err.message || 'Failed to load taxonomy tree');
+      if (err instanceof TaxonomyApiError && err.status === 403) {
+        setIsForbidden(true);
+      } else {
+        setError(err.message || 'Failed to load taxonomy tree');
+      }
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [search, selectedCategoryId]);
 
   useEffect(() => {
     loadData();
-  }, [search, selectedCategoryId]);
+  }, [loadData]);
 
   const toggleExpand = (nodeKey: string) => {
     setExpandedNodes((prev) => ({ ...prev, [nodeKey]: !prev[nodeKey] }));
   };
 
-  // Open Move Modal
   const openMoveModal = async (type: 'SUBCATEGORY' | 'TOPIC' | 'KNOWLEDGE_AREA', item: any) => {
+    if (!canManage) return;
     let targetParents: Array<{ id: string; nameEn: string; code: string }> = [];
     if (type === 'SUBCATEGORY') {
       targetParents = categoriesList.map((c) => ({ id: c.id, nameEn: c.nameEn, code: c.code }));
@@ -140,6 +164,7 @@ export const AcademicSubcategoriesPage: React.FC = () => {
   };
 
   const handleConfirmMove = async (targetParentId: string, reason?: string) => {
+    if (!canManage) return;
     const { type, item } = moveModalState;
     if (!item) return;
 
@@ -150,11 +175,12 @@ export const AcademicSubcategoriesPage: React.FC = () => {
     } else if (type === 'KNOWLEDGE_AREA') {
       await AcademicTaxonomyApi.moveKnowledgeArea(item.id, targetParentId, reason);
     }
+    setMoveModalState({ isOpen: false, type: 'SUBCATEGORY', item: null, targetParents: [] });
     loadData();
   };
 
-  // Open Reorder Modal
   const openReorderModal = (type: 'SUBCATEGORY' | 'TOPIC' | 'KNOWLEDGE_AREA', title: string, items: any[]) => {
+    if (!canManage) return;
     setReorderModalState({
       isOpen: true,
       type,
@@ -164,6 +190,7 @@ export const AcademicSubcategoriesPage: React.FC = () => {
   };
 
   const handleConfirmReorder = async (reorderedItems: Array<{ id: string; displayOrder: number }>) => {
+    if (!canManage) return;
     const { type } = reorderModalState;
     if (type === 'SUBCATEGORY') {
       await AcademicTaxonomyApi.reorderSubcategories(reorderedItems);
@@ -172,11 +199,12 @@ export const AcademicSubcategoriesPage: React.FC = () => {
     } else if (type === 'KNOWLEDGE_AREA') {
       await AcademicTaxonomyApi.reorderKnowledgeAreas(reorderedItems);
     }
+    setReorderModalState({ isOpen: false, type: 'SUBCATEGORY', title: '', items: [] });
     loadData();
   };
 
-  // Open Item Form Modal
   const openItemModal = (type: 'SUBCATEGORY' | 'TOPIC' | 'KNOWLEDGE_AREA', parentId: string, editingItem?: any) => {
+    if (!canManage) return;
     if (editingItem) {
       setFormData({
         code: editingItem.code,
@@ -217,6 +245,7 @@ export const AcademicSubcategoriesPage: React.FC = () => {
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
     const { type, editingItem, parentId } = itemModalState;
 
     try {
@@ -247,6 +276,7 @@ export const AcademicSubcategoriesPage: React.FC = () => {
   };
 
   const handleDeleteItem = async (type: 'SUBCATEGORY' | 'TOPIC' | 'KNOWLEDGE_AREA', item: any) => {
+    if (!canManage) return;
     if (!window.confirm(`Delete ${type.toLowerCase()} '${item.nameEn}'?`)) return;
     try {
       if (type === 'SUBCATEGORY') await AcademicTaxonomyApi.deleteSubcategory(item.id);
@@ -254,283 +284,303 @@ export const AcademicSubcategoriesPage: React.FC = () => {
       else if (type === 'KNOWLEDGE_AREA') await AcademicTaxonomyApi.deleteKnowledgeArea(item.id);
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Cannot delete item');
+      alert(err.message || 'Cannot delete item with dependent records.');
     }
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center space-x-2">
-            <Network className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Subcategories & Taxonomy Tree</h1>
-          </div>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Interactive 4-level hierarchy (Category → Subcategory → Topic → Knowledge Area) with controlled re-parenting and reordering.
-          </p>
-        </div>
-      </div>
+    <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh', fontFamily: 'Inter, sans-serif' }}>
+      {/* Page Header */}
+      <PageHeader
+        title="Subcategories & Taxonomy Tree"
+        subtitle="Interactive 4-level academic hierarchy (Category → Subcategory → Topic → Knowledge Area)."
+      />
 
-      {/* Controls Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-white p-4 shadow-sm dark:bg-gray-800">
-        <div className="flex flex-1 items-center space-x-4">
-          <div className="relative w-full max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
+      {/* Filter Card */}
+      <Card style={{ marginBottom: '24px', padding: '16px 20px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+        <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: '240px' }}>
+            <SearchInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search taxonomy by keyword or code..."
-              className="w-full rounded-lg border border-gray-300 pl-9 pr-4 py-2 text-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+              placeholder="Search taxonomy by code or keyword..."
             />
           </div>
 
-          <div className="w-64">
-            <select
+          <div style={{ width: '260px' }}>
+            <Select
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-            >
-              <option value="">All Categories ({categoriesList.length})</option>
-              {categoriesList.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nameEn} ({c.code})
-                </option>
-              ))}
-            </select>
+              options={[
+                { label: `All Categories (${categoriesList.length})`, value: '' },
+                ...categoriesList.map((c) => ({ label: `${c.nameEn} (${c.code})`, value: c.id })),
+              ]}
+            />
           </div>
-        </div>
 
-        {tree && (
-          <div className="flex items-center space-x-4 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            <span>Categories: <strong className="text-gray-900 dark:text-white">{tree.totalCategories}</strong></span>
-            <span>Subcategories: <strong className="text-indigo-600 dark:text-indigo-400">{tree.totalSubcategories}</strong></span>
-            <span>Topics: <strong className="text-purple-600 dark:text-purple-400">{tree.totalTopics}</strong></span>
-            <span>Knowledge Areas: <strong className="text-green-600 dark:text-green-400">{tree.totalKnowledgeAreas}</strong></span>
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <div className="flex items-center space-x-2 rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-300">
-          <AlertCircle className="h-5 w-5 shrink-0" />
-          <span>{error}</span>
+          {tree && (
+            <div style={{ display: 'flex', gap: '16px', fontSize: '13px', color: '#64748B' }}>
+              <span>Categories: <strong style={{ color: '#111827' }}>{tree.totalCategories}</strong></span>
+              <span>Subcategories: <strong style={{ color: '#EF2323' }}>{tree.totalSubcategories}</strong></span>
+              <span>Topics: <strong style={{ color: '#2563EB' }}>{tree.totalTopics}</strong></span>
+              <span>Knowledge Areas: <strong style={{ color: '#059669' }}>{tree.totalKnowledgeAreas}</strong></span>
+            </div>
+          )}
         </div>
+      </Card>
+
+      {/* MUTUALLY EXCLUSIVE STATES */}
+
+      {/* 1. LOADING STATE */}
+      {isLoading && (
+        <Card style={{ padding: '48px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '16px' }}>
+          <LoadingSpinner size="lg" />
+          <p style={{ marginTop: '16px', color: '#64748B', fontSize: '14px' }}>Loading academic taxonomy tree...</p>
+        </Card>
       )}
 
-      {/* Tree Container */}
-      <div className="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        {isLoading ? (
-          <div className="p-8 text-center text-gray-500 dark:text-gray-400">Loading taxonomy tree...</div>
-        ) : !tree || tree.categories.length === 0 ? (
-          <div className="p-12 text-center text-gray-500 dark:text-gray-400">
-            <Network className="mx-auto h-12 w-12 text-gray-400" />
-            <h3 className="mt-2 font-semibold">No Taxonomy Tree Data Found</h3>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200 dark:divide-gray-700">
+      {/* 2. FORBIDDEN 403 STATE */}
+      {!isLoading && isForbidden && (
+        <ErrorState
+          title="403 — Access Forbidden"
+          message="Your administrative role does not have permission to manage Academic Taxonomy."
+        />
+      )}
+
+      {/* 3. API ERROR STATE */}
+      {!isLoading && !isForbidden && error && (
+        <ErrorState
+          title="Unable to load Taxonomy Tree"
+          message={error}
+          onRetry={loadData}
+        />
+      )}
+
+      {/* 4. SUCCESS BUT EMPTY STATE */}
+      {!isLoading && !isForbidden && !error && (!tree || tree.categories.length === 0) && (
+        <EmptyState
+          title="No Academic Taxonomy Nodes Found"
+          description="Create categories and subcategories to populate the taxonomy tree."
+        />
+      )}
+
+      {/* 5. SUCCESS WITH TREE DATA STATE */}
+      {!isLoading && !isForbidden && !error && tree && tree.categories.length > 0 && (
+        <Card style={{ padding: 0, borderRadius: '16px', overflow: 'hidden', border: '1px solid #E6EAF0' }}>
+          <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {tree.categories.map((cat) => {
               const catKey = `cat_${cat.id}`;
               const isCatExpanded = expandedNodes[catKey];
 
               return (
-                <div key={cat.id} className="p-4">
-                  {/* Category Tier 1 Header */}
-                  <div className="flex items-center justify-between bg-gray-50 p-3 rounded-lg dark:bg-gray-750">
-                    <div className="flex items-center space-x-3">
+                <div key={cat.id} style={{ borderRadius: '12px', border: '1px solid #E6EAF0', backgroundColor: '#FFFFFF', padding: '16px' }}>
+                  {/* Tier 1 Category Header */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F8FAFC', padding: '12px 16px', borderRadius: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                       <button
                         onClick={() => toggleExpand(catKey)}
-                        className="rounded p-1 text-gray-500 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-700"
+                        style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '4px', color: '#64748B' }}
                       >
-                        {isCatExpanded ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                        {isCatExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                       </button>
 
-                      <FolderTree className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                      <FolderTree size={20} color="#EF2323" />
                       <div>
-                        <span className="font-bold text-gray-900 dark:text-white">{cat.nameEn}</span>
-                        <span className="ml-2 font-mono text-xs text-indigo-600 dark:text-indigo-400">({cat.code})</span>
-                        <span className="ml-2 text-xs text-gray-500 font-sans">{cat.nameKn}</span>
+                        <span style={{ fontWeight: 700, color: '#111827', fontSize: '15px' }}>{cat.nameEn}</span>
+                        <span style={{ marginLeft: '8px', fontFamily: 'monospace', fontSize: '12px', color: '#EF2323' }}>({cat.code})</span>
+                        <span style={{ marginLeft: '8px', fontSize: '13px', color: '#64748B' }}>{cat.nameKn}</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center space-x-3">
-                      <span className="text-xs text-gray-500">
-                        {cat.subcategories?.length || 0} subcategories
-                      </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <span style={{ fontSize: '12px', color: '#64748B' }}>{cat.subcategories?.length || 0} subcategories</span>
 
-                      <button
-                        onClick={() => openReorderModal('SUBCATEGORY', `Reorder Subcategories under ${cat.nameEn}`, cat.subcategories || [])}
-                        className="inline-flex items-center space-x-1 rounded bg-white px-2 py-1 text-xs border text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-200"
-                      >
-                        <ArrowUpDown className="h-3.5 w-3.5" />
-                        <span>Reorder</span>
-                      </button>
+                      {canManage && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<ArrowUpDown size={14} />}
+                            onClick={() => openReorderModal('SUBCATEGORY', `Reorder Subcategories under ${cat.nameEn}`, cat.subcategories || [])}
+                          >
+                            Reorder
+                          </Button>
 
-                      <button
-                        onClick={() => openItemModal('SUBCATEGORY', cat.id)}
-                        className="inline-flex items-center space-x-1 rounded bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Add Subcategory</span>
-                      </button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}
+                            leftIcon={<Plus size={14} />}
+                            onClick={() => openItemModal('SUBCATEGORY', cat.id)}
+                          >
+                            Add Subcategory
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </div>
 
-                  {/* Subcategories Level 2 */}
+                  {/* Level 2 Subcategories */}
                   {isCatExpanded && cat.subcategories && (
-                    <div className="mt-3 ml-6 space-y-3 border-l-2 border-indigo-200 pl-4 dark:border-indigo-900/50">
+                    <div style={{ marginTop: '12px', marginLeft: '24px', paddingLeft: '16px', borderLeft: '2px solid #E6EAF0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       {cat.subcategories.map((sub) => {
                         const subKey = `sub_${sub.id}`;
                         const isSubExpanded = expandedNodes[subKey];
 
                         return (
-                          <div key={sub.id} className="rounded-lg border border-gray-100 bg-white p-3 shadow-xs dark:border-gray-700 dark:bg-gray-800">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center space-x-3">
+                          <div key={sub.id} style={{ borderRadius: '8px', border: '1px solid #E6EAF0', backgroundColor: '#FFFFFF', padding: '12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                 <button
                                   onClick={() => toggleExpand(subKey)}
-                                  className="rounded p-1 text-gray-500 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-700"
+                                  style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '2px', color: '#64748B' }}
                                 >
-                                  {isSubExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                                  {isSubExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                                 </button>
-                                <Layers className="h-4 w-4 text-blue-500" />
-                                <span className="font-semibold text-gray-900 dark:text-white">{sub.nameEn}</span>
-                                <span className="font-mono text-xs text-blue-600 dark:text-blue-400">({sub.code})</span>
-                                <span className="text-xs text-gray-500">{sub.nameKn}</span>
+                                <Layers size={18} color="#2563EB" />
+                                <span style={{ fontWeight: 600, color: '#111827', fontSize: '14px' }}>{sub.nameEn}</span>
+                                <span style={{ fontFamily: 'monospace', fontSize: '12px', color: '#2563EB' }}>({sub.code})</span>
+                                <span style={{ fontSize: '13px', color: '#64748B' }}>{sub.nameKn}</span>
                               </div>
 
-                              <div className="flex items-center space-x-2">
-                                <button
-                                  onClick={() => openMoveModal('SUBCATEGORY', sub)}
-                                  className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-indigo-600 dark:hover:bg-gray-700"
-                                  title="Move to another Category"
-                                >
-                                  <ArrowRightLeft className="h-4 w-4" />
-                                </button>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                {canManage && (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => openMoveModal('SUBCATEGORY', sub)}
+                                      title="Move Subcategory"
+                                    >
+                                      <ArrowRightLeft size={14} color="#64748B" />
+                                    </Button>
 
-                                <button
-                                  onClick={() => openReorderModal('TOPIC', `Reorder Topics under ${sub.nameEn}`, sub.topics || [])}
-                                  className="inline-flex items-center space-x-1 rounded bg-gray-50 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-300"
-                                >
-                                  <ArrowUpDown className="h-3 w-3" />
-                                  <span>Topics Order</span>
-                                </button>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => openReorderModal('TOPIC', `Reorder Topics under ${sub.nameEn}`, sub.topics || [])}
+                                    >
+                                      Topics Order
+                                    </Button>
 
-                                <button
-                                  onClick={() => openItemModal('TOPIC', sub.id)}
-                                  className="inline-flex items-center space-x-1 rounded bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-blue-700"
-                                >
-                                  <Plus className="h-3 w-3" />
-                                  <span>Add Topic</span>
-                                </button>
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      leftIcon={<Plus size={14} />}
+                                      onClick={() => openItemModal('TOPIC', sub.id)}
+                                    >
+                                      Add Topic
+                                    </Button>
 
-                                <button
-                                  onClick={() => openItemModal('SUBCATEGORY', cat.id, sub)}
-                                  className="rounded p-1 text-gray-400 hover:text-gray-700 dark:hover:text-white"
-                                >
-                                  <Edit2 className="h-3.5 w-3.5" />
-                                </button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => openItemModal('SUBCATEGORY', cat.id, sub)}
+                                    >
+                                      <Edit2 size={14} color="#2563EB" />
+                                    </Button>
 
-                                <button
-                                  onClick={() => handleDeleteItem('SUBCATEGORY', sub)}
-                                  className="rounded p-1 text-red-400 hover:text-red-600"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => handleDeleteItem('SUBCATEGORY', sub)}
+                                    >
+                                      <Trash2 size={14} color="#EF2323" />
+                                    </Button>
+                                  </>
+                                )}
                               </div>
                             </div>
 
-                            {/* Topics Level 3 */}
+                            {/* Level 3 Topics */}
                             {isSubExpanded && sub.topics && (
-                              <div className="mt-3 ml-6 space-y-2 border-l-2 border-blue-200 pl-4 dark:border-blue-900/50">
+                              <div style={{ marginTop: '10px', marginLeft: '20px', paddingLeft: '14px', borderLeft: '2px solid #93C5FD', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 {sub.topics.map((top) => {
                                   const topKey = `top_${top.id}`;
                                   const isTopExpanded = expandedNodes[topKey];
 
                                   return (
-                                    <div key={top.id} className="rounded-md border border-gray-100 bg-gray-50 p-2.5 dark:border-gray-700 dark:bg-gray-750">
-                                      <div className="flex items-center justify-between">
-                                        <div className="flex items-center space-x-2">
+                                    <div key={top.id} style={{ borderRadius: '6px', border: '1px solid #E6EAF0', backgroundColor: '#F8FAFC', padding: '10px' }}>
+                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                           <button
                                             onClick={() => toggleExpand(topKey)}
-                                            className="rounded p-0.5 text-gray-500 hover:bg-gray-200"
+                                            style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '2px', color: '#64748B' }}
                                           >
-                                            {isTopExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                                            {isTopExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                           </button>
-                                          <span className="font-medium text-sm text-gray-900 dark:text-white">{top.nameEn}</span>
-                                          <span className="font-mono text-xs text-purple-600 dark:text-purple-400">({top.code})</span>
+                                          <span style={{ fontWeight: 600, fontSize: '13px', color: '#111827' }}>{top.nameEn}</span>
+                                          <span style={{ fontFamily: 'monospace', fontSize: '11px', color: '#7C3AED' }}>({top.code})</span>
                                         </div>
 
-                                        <div className="flex items-center space-x-2">
-                                          <button
-                                            onClick={() => openMoveModal('TOPIC', top)}
-                                            className="rounded p-1 text-gray-500 hover:text-purple-600"
-                                            title="Move Topic to another Subcategory"
-                                          >
-                                            <ArrowRightLeft className="h-3.5 w-3.5" />
-                                          </button>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                          {canManage && (
+                                            <>
+                                              <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => openMoveModal('TOPIC', top)}
+                                                title="Move Topic"
+                                              >
+                                                <ArrowRightLeft size={14} color="#64748B" />
+                                              </Button>
 
-                                          <button
-                                            onClick={() => openItemModal('KNOWLEDGE_AREA', top.id)}
-                                            className="inline-flex items-center space-x-1 rounded bg-purple-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-purple-700"
-                                          >
-                                            <Plus className="h-3 w-3" />
-                                            <span>Add KA</span>
-                                          </button>
+                                              <Button
+                                                variant="outline"
+                                                size="sm"
+                                                leftIcon={<Plus size={12} />}
+                                                onClick={() => openItemModal('KNOWLEDGE_AREA', top.id)}
+                                              >
+                                                Add KA
+                                              </Button>
 
-                                          <button
-                                            onClick={() => openItemModal('TOPIC', sub.id, top)}
-                                            className="rounded p-1 text-gray-400 hover:text-gray-700"
-                                          >
-                                            <Edit2 className="h-3.5 w-3.5" />
-                                          </button>
+                                              <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => openItemModal('TOPIC', sub.id, top)}
+                                              >
+                                                <Edit2 size={14} color="#2563EB" />
+                                              </Button>
 
-                                          <button
-                                            onClick={() => handleDeleteItem('TOPIC', top)}
-                                            className="rounded p-1 text-red-400 hover:text-red-600"
-                                          >
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                          </button>
+                                              <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => handleDeleteItem('TOPIC', top)}
+                                              >
+                                                <Trash2 size={14} color="#EF2323" />
+                                              </Button>
+                                            </>
+                                          )}
                                         </div>
                                       </div>
 
-                                      {/* Knowledge Areas Level 4 */}
+                                      {/* Level 4 Knowledge Areas */}
                                       {isTopExpanded && top.knowledgeAreas && (
-                                        <div className="mt-2 ml-6 space-y-1.5 border-l-2 border-purple-200 pl-3 dark:border-purple-900/50">
+                                        <div style={{ marginTop: '8px', marginLeft: '16px', paddingLeft: '12px', borderLeft: '2px solid #C4B5FD', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                           {top.knowledgeAreas.map((ka) => (
-                                            <div key={ka.id} className="flex items-center justify-between rounded bg-white p-2 text-xs border dark:bg-gray-800 dark:border-gray-700">
-                                              <div className="flex items-center space-x-2">
-                                                <BookOpen className="h-3.5 w-3.5 text-green-600" />
-                                                <span className="font-medium text-gray-900 dark:text-white">{ka.nameEn}</span>
-                                                <span className="font-mono text-gray-400">({ka.code})</span>
-                                                <span className="text-gray-500">{ka.nameKn}</span>
+                                            <div key={ka.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFF', padding: '8px 12px', borderRadius: '4px', border: '1px solid #E6EAF0', fontSize: '12px' }}>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                <BookOpen size={14} color="#059669" />
+                                                <span style={{ fontWeight: 500, color: '#111827' }}>{ka.nameEn}</span>
+                                                <span style={{ fontFamily: 'monospace', color: '#64748B' }}>({ka.code})</span>
+                                                <span style={{ color: '#64748B' }}>{ka.nameKn}</span>
                                               </div>
 
-                                              <div className="flex items-center space-x-2">
-                                                <span className="text-[10px] text-gray-400">
-                                                  {ka.studyMaterialCount || 0} mapped
-                                                </span>
-                                                <button
-                                                  onClick={() => openMoveModal('KNOWLEDGE_AREA', ka)}
-                                                  className="text-gray-400 hover:text-green-600"
-                                                  title="Move Knowledge Area"
-                                                >
-                                                  <ArrowRightLeft className="h-3 w-3" />
-                                                </button>
-                                                <button
-                                                  onClick={() => openItemModal('KNOWLEDGE_AREA', top.id, ka)}
-                                                  className="text-gray-400 hover:text-gray-700"
-                                                >
-                                                  <Edit2 className="h-3 w-3" />
-                                                </button>
-                                                <button
-                                                  onClick={() => handleDeleteItem('KNOWLEDGE_AREA', ka)}
-                                                  className="text-red-400 hover:text-red-600"
-                                                >
-                                                  <Trash2 className="h-3 w-3" />
-                                                </button>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <Badge label={`${ka.studyMaterialCount || 0} mapped`} variant="neutral" />
+                                                {canManage && (
+                                                  <>
+                                                    <button onClick={() => openMoveModal('KNOWLEDGE_AREA', ka)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748B' }}>
+                                                      <ArrowRightLeft size={12} />
+                                                    </button>
+                                                    <button onClick={() => openItemModal('KNOWLEDGE_AREA', top.id, ka)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#2563EB' }}>
+                                                      <Edit2 size={12} />
+                                                    </button>
+                                                    <button onClick={() => handleDeleteItem('KNOWLEDGE_AREA', ka)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#EF2323' }}>
+                                                      <Trash2 size={12} />
+                                                    </button>
+                                                  </>
+                                                )}
                                               </div>
                                             </div>
                                           ))}
@@ -550,117 +600,95 @@ export const AcademicSubcategoriesPage: React.FC = () => {
               );
             })}
           </div>
-        )}
-      </div>
+        </Card>
+      )}
 
       {/* Item Form Modal */}
-      {itemModalState.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-              {itemModalState.editingItem ? `Edit ${itemModalState.type}` : `Create New ${itemModalState.type}`}
-            </h3>
+      <Modal
+        isOpen={itemModalState.isOpen}
+        onClose={() => setItemModalState({ ...itemModalState, isOpen: false })}
+        title={itemModalState.editingItem ? `Edit ${itemModalState.type}` : `Create New ${itemModalState.type}`}
+      >
+        <form onSubmit={handleFormSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <FormField label="Code *" required helperText="e.g. MODERN_KARNATAKA">
+              <Input
+                required
+                value={formData.code}
+                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                placeholder="e.g. MODERN_KARNATAKA"
+              />
+            </FormField>
 
-            <form onSubmit={handleFormSubmit} className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Code *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.code}
-                    onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                    placeholder="e.g. MODERN_KARNATAKA"
-                    className="mt-1 block w-full rounded-md border border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Display Order</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={formData.displayOrder}
-                    onChange={(e) => setFormData({ ...formData, displayOrder: Number(e.target.value) })}
-                    className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">English Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.nameEn}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setFormData({
-                        ...formData,
-                        nameEn: val,
-                        slugEn: formData.slugEn || val.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, ''),
-                      });
-                    }}
-                    className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Kannada Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.nameKn}
-                    onChange={(e) => setFormData({ ...formData, nameKn: e.target.value })}
-                    className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">English Slug *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.slugEn}
-                    onChange={(e) => setFormData({ ...formData, slugEn: e.target.value })}
-                    className="mt-1 block w-full rounded-md border border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Kannada Slug *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.slugKn}
-                    onChange={(e) => setFormData({ ...formData, slugKn: e.target.value })}
-                    className="mt-1 block w-full rounded-md border border-gray-300 p-2 font-mono text-xs shadow-sm focus:border-indigo-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-3 border-t dark:border-gray-700">
-                <button
-                  type="button"
-                  onClick={() => setItemModalState({ ...itemModalState, isOpen: false })}
-                  className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-                >
-                  Save
-                </button>
-              </div>
-            </form>
+            <FormField label="Display Order">
+              <Input
+                type="number"
+                min={1}
+                value={formData.displayOrder}
+                onChange={(e) => setFormData({ ...formData, displayOrder: Number(e.target.value) })}
+              />
+            </FormField>
           </div>
-        </div>
-      )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <FormField label="English Name *" required>
+              <Input
+                required
+                value={formData.nameEn}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFormData({
+                    ...formData,
+                    nameEn: val,
+                    slugEn: formData.slugEn || val.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, ''),
+                  });
+                }}
+              />
+            </FormField>
+
+            <FormField label="Kannada Name *" required>
+              <Input
+                required
+                value={formData.nameKn}
+                onChange={(e) => setFormData({ ...formData, nameKn: e.target.value })}
+              />
+            </FormField>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <FormField label="English Slug *" required>
+              <Input
+                required
+                value={formData.slugEn}
+                onChange={(e) => setFormData({ ...formData, slugEn: e.target.value })}
+              />
+            </FormField>
+
+            <FormField label="Kannada Slug *" required>
+              <Input
+                required
+                value={formData.slugKn}
+                onChange={(e) => setFormData({ ...formData, slugKn: e.target.value })}
+              />
+            </FormField>
+          </div>
+
+          <Checkbox
+            label="Active Status"
+            checked={formData.isActive}
+            onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+          />
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
+            <Button type="button" variant="outline" onClick={() => setItemModalState({ ...itemModalState, isOpen: false })}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}>
+              Save Node
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Move Modal */}
       <TaxonomyMoveModal

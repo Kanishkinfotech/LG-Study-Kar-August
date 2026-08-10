@@ -27,7 +27,6 @@ import {
   Network,
   BarChart3,
   FolderTree,
-  Globe,
   CheckSquare,
   History,
 } from 'lucide-react';
@@ -61,13 +60,12 @@ export const EXAM_SUBMENU = [
 export const STUDY_MATERIALS_SUBMENU = [
   { name: 'All Content', path: '/study-materials', icon: BookOpen, permission: 'study_materials.view' as PermissionKey },
   { name: 'Add Content', path: '/study-materials/new', icon: PlusCircle, permission: 'study_materials.create' as PermissionKey },
-  { name: 'Categories', path: '/taxonomy/categories', icon: FolderTree, permission: 'academic_taxonomy.manage' as PermissionKey },
-  { name: 'Subcategories & Taxonomy Tree', path: '/taxonomy/subcategories', icon: Network, permission: 'academic_taxonomy.manage' as PermissionKey },
-  { name: 'Subject Modules', path: '/study-materials/subject-modules', icon: Layers, permission: 'study_materials.view' as PermissionKey },
-  { name: 'Revision Notes', path: '/study-materials/revision-notes', icon: FileText, permission: 'study_materials.view' as PermissionKey },
-  { name: 'Kannada Learning', path: '/study-materials/kannada-learning', icon: Globe, permission: 'study_materials.view' as PermissionKey },
-  { name: 'Content Review Queue', path: '/study-materials/review-queue', icon: CheckSquare, permission: 'study_materials.view' as PermissionKey },
-  { name: 'Publication History', path: '/study-materials/publication-history', icon: History, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Categories', path: '/study-materials/categories', icon: FolderTree, permission: 'academic_taxonomy.manage' as PermissionKey },
+  { name: 'Subcategories', path: '/study-materials/subcategories', icon: Network, permission: 'academic_taxonomy.manage' as PermissionKey },
+  { name: 'Bulk Import', path: '/study-materials/bulk-import', icon: FileText, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Review Queue', path: '/study-materials/review-queue', icon: CheckSquare, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Content Dashboard', path: '/study-materials/content-dashboard', icon: Layers, permission: 'study_materials.view' as PermissionKey },
+  { name: 'Content Reports', path: '/study-materials/content-reports', icon: History, permission: 'study_materials.view' as PermissionKey },
 ];
 
 export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
@@ -103,6 +101,7 @@ export const AdminLayout: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isExamsOpen, setIsExamsOpen] = useState(true);
+  const [isStudyMaterialsOpen, setIsStudyMaterialsOpen] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -163,16 +162,22 @@ export const AdminLayout: React.FC = () => {
         <nav className="sidebar-nav">
           {visibleMenuItems.map((item) => {
             const Icon = item.icon;
-            const isExams = item.name === 'Exams';
-            const isExamsActive = location.pathname.startsWith('/exams');
+            const hasSubItems = Boolean(item.subItems && item.subItems.length > 0);
+            const isItemActive = location.pathname.startsWith(item.path);
 
-            if (isExams && !isCollapsed) {
+            if (hasSubItems && !isCollapsed) {
               const visibleSubItems = item.subItems?.filter((sub) => hasPermission(sub.permission)) || [];
+              const isOpen = item.name === 'Exams' ? isExamsOpen : item.name === 'Study Materials' ? isStudyMaterialsOpen : true;
+              const toggleOpen = () => {
+                if (item.name === 'Exams') setIsExamsOpen(!isExamsOpen);
+                else if (item.name === 'Study Materials') setIsStudyMaterialsOpen(!isStudyMaterialsOpen);
+              };
+
               return (
                 <div key={item.path} className="nav-group">
                   <div
-                    className={`nav-item ${isExamsActive ? 'active' : ''}`}
-                    onClick={() => setIsExamsOpen(!isExamsOpen)}
+                    className={`nav-item ${isItemActive ? 'active' : ''}`}
+                    onClick={toggleOpen}
                     style={{ cursor: 'pointer', justifyContent: 'space-between' }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -182,21 +187,21 @@ export const AdminLayout: React.FC = () => {
                     <ChevronDown
                       size={16}
                       style={{
-                        transform: isExamsOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
                         transition: 'transform 0.2s',
                       }}
                     />
                   </div>
 
-                  {isExamsOpen && (
+                  {isOpen && (
                     <div className="nav-submenu" style={{ paddingLeft: '28px', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
                       {visibleSubItems.map((sub) => {
-                        const SubIcon = sub.icon || GraduationCap;
+                        const SubIcon = sub.icon || BookOpen;
                         return (
                           <NavLink
                             key={sub.path}
                             to={sub.path}
-                            end={sub.path === '/exams'}
+                            end={sub.path === '/exams' || sub.path === '/study-materials'}
                             className={({ isActive }) => `nav-item sub-item ${isActive ? 'active' : ''}`}
                             style={{ fontSize: '13px', padding: '6px 12px' }}
                             onClick={() => setIsMobileOpen(false)}

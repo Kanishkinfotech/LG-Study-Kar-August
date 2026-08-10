@@ -90,13 +90,15 @@ export const App: React.FC = () => (
         {/* Study Materials Foundation Routes */}
         <Route path="study-materials" element={<AllContentPage />} />
         <Route path="study-materials/new" element={<StudyMaterialFormPage />} />
+        <Route path="study-materials/add" element={<StudyMaterialFormPage />} />
+        <Route path="study-materials/categories" element={<AcademicCategoriesPage />} />
+        <Route path="study-materials/subcategories" element={<AcademicSubcategoriesPage />} />
         <Route path="study-materials/:studyMaterialId/edit" element={<StudyMaterialFormPage />} />
         <Route path="study-materials/:studyMaterialId" element={<StudyMaterialDetailPage />} />
-        <Route path="study-materials/subject-modules" element={<StudyMaterialsPlaceholder />} />
-        <Route path="study-materials/revision-notes" element={<StudyMaterialsPlaceholder />} />
-        <Route path="study-materials/kannada-learning" element={<StudyMaterialsPlaceholder />} />
+        <Route path="study-materials/bulk-import" element={<StudyMaterialsPlaceholder />} />
         <Route path="study-materials/review-queue" element={<StudyMaterialsPlaceholder />} />
-        <Route path="study-materials/publication-history" element={<StudyMaterialsPlaceholder />} />
+        <Route path="study-materials/content-dashboard" element={<StudyMaterialsPlaceholder />} />
+        <Route path="study-materials/content-reports" element={<StudyMaterialsPlaceholder />} />
 
         {/* Other Modules */}
         <Route path="mcq-library" element={<McqLibraryPage />} />

@@ -9,22 +9,60 @@ import {
 
 const API_BASE = '/api/v1/admin/academic-taxonomy';
 
+export class TaxonomyApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.name = 'TaxonomyApiError';
+  }
+}
+
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
-  const token = localStorage.getItem('access_token');
+  const token = localStorage.getItem('admin_token');
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
 
-  const response = await fetch(url, { ...options, headers });
-  const data = await response.json();
+  try {
+    const response = await fetch(url, { ...options, headers });
 
-  if (!response.ok) {
-    throw new Error(data.error?.message || data.message || 'Taxonomy API request failed');
+    if (response.status === 401) {
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_user');
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+        window.location.href = '/login';
+      }
+      throw new TaxonomyApiError('Session expired. Please log in again.', 401, 'UNAUTHORIZED');
+    }
+
+    if (response.status === 403) {
+      throw new TaxonomyApiError('Access forbidden. You do not have permission to manage Academic Taxonomy.', 403, 'FORBIDDEN');
+    }
+
+    const contentType = response.headers.get('content-type');
+    let data: any = {};
+    if (contentType && contentType.includes('application/json')) {
+      data = await response.json();
+    } else {
+      const text = await response.text();
+      data = { message: text };
+    }
+
+    if (!response.ok) {
+      const msg = data.error?.message || data.message || `Taxonomy API error (HTTP ${response.status})`;
+      throw new TaxonomyApiError(msg, response.status, data.error?.code);
+    }
+
+    return data;
+  } catch (err: any) {
+    if (err instanceof TaxonomyApiError) throw err;
+    throw new TaxonomyApiError(err.message || 'Unable to connect to Academic Taxonomy API', 500);
   }
-
-  return data;
 }
 
 export const AcademicTaxonomyApi = {

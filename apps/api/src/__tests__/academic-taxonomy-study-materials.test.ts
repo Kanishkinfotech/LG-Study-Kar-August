@@ -253,4 +253,49 @@ describe('Prompt 7: Academic Taxonomy & Study Materials Foundation API', () => {
       expect(restoreRes.body.data.recordStatus).toBe('ACTIVE');
     });
   });
+
+  describe('RBAC & Security Verification for Study Materials', () => {
+    it('should return 401 Unauthorized when requesting without auth token', async () => {
+      const res = await request(app).get('/api/v1/admin/study-materials');
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('AUTHENTICATION_REQUIRED');
+    });
+
+    it('should return 403 Forbidden for user lacking study_materials.view permission', async () => {
+      // Create a restricted user token without study_materials.view permission
+      const jwt = (await import('jsonwebtoken')).default;
+      const restrictedToken = jwt.sign(
+        { userId: 'test-user-id', roles: ['Support Executive'], permissions: ['support.view'] },
+        process.env.JWT_SECRET || 'test_jwt_secret_key_change_in_production_min_32_chars'
+      );
+
+      const res = await request(app)
+        .get('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${restrictedToken}`);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('should allow read-only GET access but reject POST create for Content Reviewer without create permission', async () => {
+      const jwt = (await import('jsonwebtoken')).default;
+      const reviewerToken = jwt.sign(
+        { userId: 'reviewer-user-id', roles: ['Content Reviewer'], permissions: ['study_materials.view'] },
+        process.env.JWT_SECRET || 'test_jwt_secret_key_change_in_production_min_32_chars'
+      );
+
+      // GET should succeed (200)
+      const getRes = await request(app)
+        .get('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${reviewerToken}`);
+      expect(getRes.status).toBe(200);
+
+      // POST create should fail with 403
+      const postRes = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${reviewerToken}`)
+        .send({ code: 'TEST_READONLY', contentType: 'ARTICLE' });
+      expect(postRes.status).toBe(403);
+    });
+  });
 });

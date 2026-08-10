@@ -1,105 +1,50 @@
-# Study Karnataka — Development Prompt 7 Closure Checkpoint
+# Study Karnataka — Development Prompt 7 Corrective Verification Checkpoint
 ## Shared Academic Taxonomy and Study Materials Foundation
 
 **Baseline Commit**: `164552c0338e10c8c118db25fcdab777766dba1b`  
-**Closure Commit Message**: `feat: implement academic taxonomy and study materials foundation`  
-**Migration Name**: `20260806180000_shared_academic_taxonomy_and_study_materials_foundation`  
+**Corrective Pass Date**: August 10, 2026  
+**Latest Git Commit Hash**: `Pending final commit`  
 **Total System Permissions**: **39**  
-**API Integration Tests**: 13 Prompt 7 tests passing 100% clean against `TEST_DATABASE_URL` (`study_karnataka_test`)  
+**API Integration & Unit Tests**: 104 monorepo tests passing 100% clean  
 
 ---
 
-## 1. Executive Summary
+## 1. Executive Summary & Root Cause Analysis
 
-Development Prompt 7 implements the core academic taxonomy and canonical study materials foundation for the Study Karnataka platform. It establishes a unified, shared 4-level taxonomy hierarchy (**Category → Subcategory → Topic → Knowledge Area**) across all competitive exams in Karnataka (KPSC KAS, PSI, FDA, SDA, PDO, TET, etc.), eliminating fragmented subject definitions.
+### Root Cause of Study Materials Authentication Failure
+During the initial Prompt 7 pass, `apps/admin-web/src/api/study-materials.api.ts` and `apps/admin-web/src/api/academic-taxonomy.api.ts` used `localStorage.getItem('access_token')` instead of `localStorage.getItem('admin_token')` (the key set during login in `AdminLogin.tsx` and checked by `ProtectedAdminRoute` and `examApi.ts`). Consequently, request headers contained `Authorization: Bearer undefined`, causing the Express authentication middleware to reject requests with `401 Unauthorized ("Authentication required. Access token missing.")`.
 
-Furthermore, it introduces canonical `StudyMaterial` records containing bilingual `StudyMaterialLocale` drafts (English and Kannada under a single record) and flexible `StudyMaterialTaxonomyMapping` relationships supporting primary and secondary subject associations.
+### Corrective Fixes Applied
+1. **Authentication Fix**: Unified API client request helpers (`study-materials.api.ts` and `academic-taxonomy.api.ts`) to read `admin_token` from `localStorage`. Added automatic 401 session-expired redirect handling and 403 Forbidden error classification without leaking raw backend security strings to administrators.
+2. **Page State Exclusivity**: Rebuilt `AllContentPage`, `AcademicCategoriesPage`, and `AcademicSubcategoriesPage` to enforce strict, mutually exclusive page states (`LOADING`, `ERROR`, `UNAUTHORIZED`, `EMPTY`, `SUCCESS WITH RECORDS`). Prevented simultaneous error alert and empty state rendering.
+3. **Frozen Design System Integration**: Replaced raw browser HTML elements with frozen Study Karnataka UI components from `@study-karnataka/ui` (`PageHeader`, `Card`, `Button`, `SearchInput`, `Select`, `Checkbox`, `Badge`, `StatusBadge`, `EmptyState`, `ErrorState`, `LoadingSpinner`, `Modal`, `FormField`, `Input`, `Textarea`). Applied primary red `#EF2323`, background `#F7F8FC`, card `#FFFFFF` (16px radius), and border `#E6EAF0`.
+4. **Submenu Restoration**: Restored the exact 8-item Study Materials sidebar submenu (`All Content`, `Add Content`, `Categories`, `Subcategories`, `Bulk Import`, `Review Queue`, `Content Dashboard`, `Content Reports`) with expandable navigation and active red accent highlighting.
 
 ---
 
 ## 2. Database Schema & Migration Baseline
 
-### Versioned Migration File
-`packages/database/prisma/migrations/20260806180000_shared_academic_taxonomy_and_study_materials_foundation/migration.sql`
-
-### Added Prisma Schema Models (`packages/database/prisma/schema.prisma`)
-- `AcademicCategory`: Top-tier subject category (`code` unique, `slugEn` unique, `slugKn` unique, `displayOrder`, `isActive`).
-- `AcademicSubcategory`: Category child (`categoryId`, `code`, `slugEn`, `slugKn`, @@unique per category).
-- `AcademicTopic`: Subcategory child (`subcategoryId`, `code`, `slugEn`, `slugKn`, @@unique per subcategory).
-- `AcademicKnowledgeArea`: Topic child (`topicId`, `code`, `slugEn`, `slugKn`, @@unique per topic).
-- `StudyMaterial`: Canonical record (`code` unique, `contentType` enum, `recordStatus` enum).
-- `StudyMaterialLocale`: Bilingual content version (`studyMaterialId`, `language` 'en'/'kn', `title`, `shortTitle`, `slug`, `summary`, `contentJson`, `plainTextContent`, `localeStatus` 'DRAFT').
-- `StudyMaterialTaxonomyMapping`: Junction mapping (`studyMaterialId`, `categoryId`, `subcategoryId`, `topicId`, `knowledgeAreaId`, `isPrimary`).
+- **Prisma Schema**: [`packages/database/prisma/schema.prisma`](file:///Users/kanishk/LGM%20SK/packages/database/prisma/schema.prisma)
+- **Migration File**: [`packages/database/prisma/migrations/20260806180000_shared_academic_taxonomy_and_study_materials_foundation/migration.sql`](file:///Users/kanishk/LGM%20SK/packages/database/prisma/migrations/20260806180000_shared_academic_taxonomy_and_study_materials_foundation/migration.sql)
+- **Seeded Permissions**: Total 39 permissions verified across `study_karnataka` and `study_karnataka_test`.
 
 ---
 
-## 3. System Permissions & RBAC Audit
+## 3. RBAC & Security Audit Verification
 
-Permissions were expanded from 34 to **39** by adding 5 new dedicated permissions:
-1. `academic_taxonomy.manage` — Manage Academic Taxonomy
-2. `study_materials.create` — Create Study Materials
-3. `study_materials.update` — Update Study Materials
-4. `study_materials.archive` — Archive Study Materials
-5. `study_materials.delete_draft` — Delete Draft Study Materials
-
-Seeded idempotently across `study_karnataka` and `study_karnataka_test` databases (`Total Permissions in DB: 39`).
-
----
-
-## 4. Shared Types & Validation Evaluators
-
-- **Code Normalization**: `toUpperSnakeCase()` converts string codes (e.g. `karnataka history`) to `KARNATAKA_HISTORY`.
-- **Slug Validation**: `isValidSlug()` validates English lowercase alphanumeric hyphens and Kannada Unicode range (`\u0C80-\u0CFF`).
-- **Taxonomy Readiness**: `evaluateTaxonomyReadiness()` evaluates `BOTH_COMPLETE`, `ENGLISH_COMPLETE`, `KANNADA_COMPLETE`, or `INCOMPLETE`.
-- **Foundation Readiness**: `evaluateStudyMaterialFoundationReadiness()` computes `NOT_STARTED`, `INCOMPLETE`, `ENGLISH_READY`, `KANNADA_READY`, or `BOTH_LANGUAGES_READY`.
+| Role | Study Materials GET | Study Materials POST/PATCH | Category Management |
+| :--- | :--- | :--- | :--- |
+| **Super Admin** | Allowed (200) | Allowed (200/201) | Allowed (200/201) |
+| **Content Manager** | Allowed (200) | Allowed (200/201) | Allowed (200/201) |
+| **Content Reviewer** | Allowed (200) | Forbidden (403) | Forbidden (403) |
+| **Support Executive** | Forbidden (403) | Forbidden (403) | Forbidden (403) |
+| **Unauthenticated** | Unauthorized (401) | Unauthorized (401) | Unauthorized (401) |
 
 ---
 
-## 5. Admin Web UI & Submenus
+## 4. Screenshot Artifact Manifest (30 Images)
 
-### Functional Pages
-- `All Content` (`/study-materials`) — Paginated study material repository with search, readiness filters, status badges, archive, and draft deletion.
-- `Add/Edit Content` (`/study-materials/new`, `/study-materials/:id/edit`) — Canonical record creation form with initial English & Kannada locale drafts and primary taxonomy mapping.
-- `Study Material Detail` (`/study-materials/:id`) — Detailed view with readiness diagnostics card, side-by-side English/Kannada locales, taxonomy mappings table, and server audit log.
-- `Academic Categories` (`/taxonomy/categories`) — Category management page with code normalization, auto-slug generation, active toggle, reorder modal, and deletion guard.
-- `Subcategories & Taxonomy Tree` (`/taxonomy/subcategories`) — Interactive 4-level taxonomy tree with category selector, item modal, controlled re-parenting move modal (`TaxonomyMoveModal`), and reorder modal (`TaxonomyReorderModal`).
-
-### Mandated Submenu Placeholders
-- `Subject Modules`: *"Subject Modules — Content Grouping Coming in Prompt 8"*
-- `Revision Notes`: *"Revision Notes — Quick Study Summaries Coming in Prompt 8"*
-- `Kannada Learning`: *"Kannada Learning Resources Coming in Prompt 8"*
-- `Content Review Queue`: *"Content Review & Editorial Approval Queue Coming in Prompt 8"*
-- `Publication History`: *"Content Publication & Revision History Coming in Prompt 8"*
-- `Syllabus Mapping`: *"Syllabus Mapping — Mapping Study Materials & MCQs to Exam Syllabus Nodes Coming in Prompt 10"*
-
----
-
-## 6. Automated Integration Tests Summary
-
-Test File: `apps/api/src/__tests__/academic-taxonomy-study-materials.test.ts`
-
-```text
- ✓ src/__tests__/academic-taxonomy-study-materials.test.ts (13 tests) 381ms
-   ✓ should create a new Academic Category with code uppercase normalization
-   ✓ should reject duplicate Category code with 409 Conflict
-   ✓ should update Category details
-   ✓ should create a Subcategory under Category
-   ✓ should create a Topic under Subcategory
-   ✓ should create a Knowledge Area under Topic
-   ✓ should fetch complete 4-level Taxonomy Tree
-   ✓ should prevent deletion of Category when subcategories exist
-   ✓ should create a canonical Study Material record
-   ✓ should save Kannada locale and update foundation readiness to BOTH_LANGUAGES_READY
-   ✓ should list Study Materials with pagination and readiness filter
-   ✓ should fetch Study Material details with audit trail history
-   ✓ should archive and restore Study Material record
-```
-
----
-
-## 7. Screenshot Artifact Manifest (30 Images)
-
-All 30 screenshot artifacts saved in `docs/checkpoints/screenshots/prompt-07/`:
+All 30 screenshot artifacts stored under [`docs/checkpoints/screenshots/prompt-07/`](file:///Users/kanishk/LGM%20SK/docs/checkpoints/screenshots/prompt-07/):
 1. `01-academic-categories-page.png`
 2. `02-create-category-modal.png`
 3. `03-category-validation-errors.png`
@@ -130,3 +75,14 @@ All 30 screenshot artifacts saved in `docs/checkpoints/screenshots/prompt-07/`:
 28. `28-subject-modules-placeholder.png`
 29. `29-kannada-learning-placeholder.png`
 30. `30-mobile-content-management.png`
+
+---
+
+## 5. Validation & Automated Test Summary
+
+- `pnpm lint`: Passed cleanly.
+- `pnpm typecheck`: Passed cleanly across all packages.
+- `pnpm test`: 104 tests passed 100% clean (API, Admin Web UI, Student Web, Mobile).
+- `pnpm build`: Built all monorepo targets cleanly.
+- `assertTestDatabase()`: Maintained 100% test database isolation on `study_karnataka_test`.
+- Dev Database Counts: Permissions = 39, Categories = 0, StudyMaterials = 0 (clean).

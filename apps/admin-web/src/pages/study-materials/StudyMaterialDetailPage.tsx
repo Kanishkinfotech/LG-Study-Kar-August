@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   StudyMaterialDetail,
@@ -6,8 +6,20 @@ import {
   AcademicSubcategory,
   AcademicTopic,
   AcademicKnowledgeArea,
+  PermissionKey,
 } from '@study-karnataka/shared-types';
-import { StudyMaterialApi } from '../../api/study-materials.api';
+import {
+  PageHeader,
+  Card,
+  Button,
+  Badge,
+  ErrorState,
+  LoadingSpinner,
+  Modal,
+  FormField,
+  Select,
+} from '@study-karnataka/ui';
+import { StudyMaterialApi, ApiError } from '../../api/study-materials.api';
 import { AcademicTaxonomyApi } from '../../api/academic-taxonomy.api';
 import {
   ArrowLeft,
@@ -16,7 +28,6 @@ import {
   RotateCcw,
   Trash2,
   Globe,
-  CheckCircle,
   AlertCircle,
   Layers,
   Plus,
@@ -28,11 +39,23 @@ export const StudyMaterialDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const { studyMaterialId } = useParams<{ studyMaterialId: string }>();
 
+  // Permissions
+  const storedUserRaw = localStorage.getItem('admin_user');
+  const user = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+  const userPermissions: PermissionKey[] = user?.permissions || [];
+  const userRoles: string[] = user?.roles || ['Super Admin'];
+  const isSuperAdmin = userRoles.includes('Super Admin');
+
+  const canUpdate = isSuperAdmin || userPermissions.includes('study_materials.update');
+  const canArchive = isSuperAdmin || userPermissions.includes('study_materials.archive');
+  const canDeleteDraft = isSuperAdmin || userPermissions.includes('study_materials.delete_draft');
+
   const [detail, setDetail] = useState<StudyMaterialDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isForbidden, setIsForbidden] = useState(false);
 
-  // Add Mapping Drawer State
+  // Add Mapping Modal State
   const [isAddMappingOpen, setIsAddMappingOpen] = useState(false);
   const [mappingCategory, setMappingCategory] = useState('');
   const [mappingSubcategory, setMappingSubcategory] = useState('');
@@ -44,24 +67,30 @@ export const StudyMaterialDetailPage: React.FC = () => {
   const [topics, setTopics] = useState<AcademicTopic[]>([]);
   const [knowledgeAreas, setKnowledgeAreas] = useState<AcademicKnowledgeArea[]>([]);
 
-  const loadDetail = async () => {
+  const loadDetail = useCallback(async () => {
     if (!studyMaterialId) return;
     setIsLoading(true);
     setError(null);
+    setIsForbidden(false);
+
     try {
       const data = await StudyMaterialApi.getStudyMaterialById(studyMaterialId);
       setDetail(data);
     } catch (err: any) {
-      setError(err.message || 'Failed to load study material detail');
+      if (err instanceof ApiError && err.status === 403) {
+        setIsForbidden(true);
+      } else {
+        setError(err.message || 'Failed to load study material detail');
+      }
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [studyMaterialId]);
 
   useEffect(() => {
     loadDetail();
     AcademicTaxonomyApi.getCategories().then(setCategories).catch(console.error);
-  }, [studyMaterialId]);
+  }, [loadDetail]);
 
   useEffect(() => {
     if (mappingCategory) {
@@ -82,7 +111,7 @@ export const StudyMaterialDetailPage: React.FC = () => {
   }, [mappingTopic]);
 
   const handleArchiveToggle = async () => {
-    if (!detail) return;
+    if (!detail || !canArchive) return;
     try {
       if (detail.recordStatus === 'ACTIVE') {
         await StudyMaterialApi.archiveStudyMaterial(detail.id);
@@ -96,7 +125,7 @@ export const StudyMaterialDetailPage: React.FC = () => {
   };
 
   const handleDeleteDraft = async () => {
-    if (!detail) return;
+    if (!detail || !canDeleteDraft) return;
     if (!window.confirm(`Delete draft study material '${detail.code}'?`)) return;
     try {
       await StudyMaterialApi.deleteDraftStudyMaterial(detail.id);
@@ -108,7 +137,7 @@ export const StudyMaterialDetailPage: React.FC = () => {
 
   const handleAddMapping = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!detail) return;
+    if (!detail || !canUpdate) return;
     try {
       await StudyMaterialApi.addTaxonomyMapping(detail.id, {
         categoryId: mappingCategory,
@@ -125,7 +154,7 @@ export const StudyMaterialDetailPage: React.FC = () => {
   };
 
   const handleMakePrimary = async (mappingId: string) => {
-    if (!detail) return;
+    if (!detail || !canUpdate) return;
     try {
       await StudyMaterialApi.makePrimaryTaxonomyMapping(detail.id, mappingId);
       loadDetail();
@@ -135,7 +164,7 @@ export const StudyMaterialDetailPage: React.FC = () => {
   };
 
   const handleDeleteMapping = async (mappingId: string) => {
-    if (!detail) return;
+    if (!detail || !canUpdate) return;
     if (!window.confirm('Remove this taxonomy mapping?')) return;
     try {
       await StudyMaterialApi.deleteTaxonomyMapping(detail.id, mappingId);
@@ -146,402 +175,346 @@ export const StudyMaterialDetailPage: React.FC = () => {
   };
 
   if (isLoading) {
-    return <div className="p-12 text-center text-gray-500">Loading study material details...</div>;
+    return (
+      <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh' }}>
+        <Card style={{ padding: '48px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '16px' }}>
+          <LoadingSpinner size="lg" />
+          <p style={{ marginTop: '16px', color: '#64748B', fontSize: '14px' }}>Loading study material details...</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (isForbidden) {
+    return (
+      <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh' }}>
+        <ErrorState title="403 — Access Forbidden" message="Your administrative role does not have permission to view this Study Material." />
+      </div>
+    );
   }
 
   if (error || !detail) {
     return (
-      <div className="p-6">
-        <div className="flex items-center space-x-2 rounded-lg bg-red-50 p-4 text-red-800">
-          <AlertCircle className="h-5 w-5" />
-          <span>{error || 'Study Material not found'}</span>
-        </div>
+      <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh' }}>
+        <ErrorState title="Study Material Not Found" message={error || 'The requested study material does not exist.'} onRetry={loadDetail} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={() => navigate('/study-materials')}
-            className="rounded-lg border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
+    <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh', fontFamily: 'Inter, sans-serif', maxWidth: '1080px', margin: '0 auto' }}>
+      {/* Page Header */}
+      <PageHeader
+        title={String(detail?.code || 'Study Material')}
+        subtitle={`Version ${detail.version} • Created ${new Date(detail.createdAt).toLocaleDateString()}`}
+        actions={
+          <div style={{ display: 'flex', gap: '12px' }}>
+            <Button variant="outline" leftIcon={<ArrowLeft size={16} />} onClick={() => navigate('/study-materials')}>
+              Back
+            </Button>
 
-          <div>
-            <div className="flex items-center space-x-3">
-              <h1 className="text-2xl font-bold font-mono text-indigo-600 dark:text-indigo-400">{detail.code}</h1>
-              <span className="rounded bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-300">
-                {detail.contentType}
-              </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  detail.recordStatus === 'ACTIVE' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
-                }`}
+            {canUpdate && (
+              <Button variant="outline" leftIcon={<Edit2 size={16} />} onClick={() => navigate(`/study-materials/${detail.id}/edit`)}>
+                Edit Record
+              </Button>
+            )}
+
+            {canArchive && (
+              <Button
+                variant="secondary"
+                leftIcon={detail.recordStatus === 'ACTIVE' ? <Archive size={16} /> : <RotateCcw size={16} />}
+                onClick={handleArchiveToggle}
               >
-                {detail.recordStatus}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Version {detail.version} • Created {new Date(detail.createdAt).toLocaleDateString()}
-            </p>
+                {detail.recordStatus === 'ACTIVE' ? 'Archive' : 'Restore'}
+              </Button>
+            )}
+
+            {canDeleteDraft && detail.recordStatus === 'ACTIVE' && (
+              <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={handleDeleteDraft}>
+                Delete Draft
+              </Button>
+            )}
           </div>
-        </div>
-
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={() => navigate(`/study-materials/${detail.id}/edit`)}
-            className="inline-flex items-center space-x-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
-          >
-            <Edit2 className="h-4 w-4" />
-            <span>Edit Record</span>
-          </button>
-
-          <button
-            onClick={handleArchiveToggle}
-            className="inline-flex items-center space-x-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-          >
-            {detail.recordStatus === 'ACTIVE' ? <Archive className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-            <span>{detail.recordStatus === 'ACTIVE' ? 'Archive' : 'Restore'}</span>
-          </button>
-
-          <button
-            onClick={handleDeleteDraft}
-            className="inline-flex items-center space-x-1.5 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300"
-          >
-            <Trash2 className="h-4 w-4" />
-            <span>Delete Draft</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Diagnostics Card */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <div className="flex items-center justify-between border-b pb-4 dark:border-gray-700">
+      <Card style={{ marginBottom: '24px', padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '16px' }}>
           <div>
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">Foundation Readiness Diagnostics</h2>
-            <p className="text-xs text-gray-500">
+            <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: '0 0 4px 0' }}>
+              Foundation Readiness Diagnostics
+            </h2>
+            <p style={{ fontSize: '13px', color: '#64748B', margin: 0 }}>
               Evaluates canonical completeness, bilingual locale presence, and taxonomy structural integrity.
             </p>
           </div>
 
-          <div className="text-right">
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
-                detail.foundationReadiness === 'BOTH_LANGUAGES_READY'
-                  ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
-                  : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
-              }`}
-            >
-              {detail.foundationReadiness === 'BOTH_LANGUAGES_READY' ? (
-                <CheckCircle className="mr-1.5 h-4 w-4" />
-              ) : (
-                <AlertCircle className="mr-1.5 h-4 w-4" />
-              )}
-              {detail.foundationReadiness}
-            </span>
+          <div>
+            <Badge
+              label={detail.foundationReadiness || 'NOT_STARTED'}
+              variant={detail.foundationReadiness === 'BOTH_LANGUAGES_READY' ? 'success' : 'warning'}
+            />
           </div>
         </div>
 
         {detail.readinessDetails?.missingFields?.length > 0 && (
-          <div className="mt-4 rounded-lg bg-yellow-50 p-4 dark:bg-yellow-900/30">
-            <div className="flex items-center space-x-2 text-sm font-semibold text-yellow-800 dark:text-yellow-300">
-              <AlertCircle className="h-4 w-4" />
-              <span>Missing Requirements to Reach Both Languages Ready Status:</span>
+          <div style={{ marginTop: '16px', padding: '16px', borderRadius: '8px', backgroundColor: '#FEF3C7', border: '1px solid #FCD34D' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 600, color: '#92400E' }}>
+              <AlertCircle size={16} />
+              <span>Missing Requirements for Both Languages Ready Status:</span>
             </div>
-            <ul className="mt-2 list-disc pl-5 text-xs text-yellow-700 dark:text-yellow-200 space-y-1">
+            <ul style={{ margin: '8px 0 0 20px', padding: 0, fontSize: '13px', color: '#78350F' }}>
               {detail.readinessDetails.missingFields.map((f, i) => (
                 <li key={i}>{f}</li>
               ))}
             </ul>
           </div>
         )}
-      </div>
+      </Card>
 
-      {/* Side-by-Side Locales View */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* English Locale */}
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 dark:border-gray-700">
-            <div className="flex items-center space-x-2">
-              <Globe className="h-5 w-5 text-blue-600" />
-              <h3 className="font-bold text-gray-900 dark:text-white">English Draft Locale</h3>
+      {/* Locales Side-by-Side */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', marginBottom: '24px' }}>
+        {/* English Locale Card */}
+        <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Globe size={18} color="#2563EB" />
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>English Draft Locale</h3>
             </div>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                detail.englishLocale ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-500'
-              }`}
-            >
-              {detail.englishLocale ? 'Draft Available' : 'Missing'}
-            </span>
+            <Badge label={detail.englishLocale ? 'Draft Ready' : 'Missing'} variant={detail.englishLocale ? 'info' : 'neutral'} />
           </div>
 
           {detail.englishLocale ? (
-            <div className="space-y-3 text-sm">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '14px' }}>
               <div>
-                <label className="text-xs font-semibold text-gray-500">Title</label>
-                <div className="font-semibold text-gray-900 dark:text-white">{detail.englishLocale.title}</div>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>Title</label>
+                <div style={{ fontWeight: 600, color: '#111827' }}>{detail.englishLocale.title}</div>
               </div>
 
               {detail.englishLocale.shortTitle && (
                 <div>
-                  <label className="text-xs font-semibold text-gray-500">Short Title</label>
-                  <div className="text-gray-700 dark:text-gray-300">{detail.englishLocale.shortTitle}</div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>Short Title</label>
+                  <div style={{ color: '#334155' }}>{detail.englishLocale.shortTitle}</div>
                 </div>
               )}
 
               <div>
-                <label className="text-xs font-semibold text-gray-500">URL Slug</label>
-                <div className="font-mono text-xs text-indigo-600">{detail.englishLocale.slug}</div>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>URL Slug</label>
+                <div style={{ fontFamily: 'monospace', fontSize: '12px', color: '#2563EB' }}>{detail.englishLocale.slug}</div>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-gray-500">Summary</label>
-                <p className="text-xs text-gray-600 dark:text-gray-300">{detail.englishLocale.summary || 'No summary provided'}</p>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>Summary</label>
+                <p style={{ fontSize: '13px', color: '#475569', margin: '4px 0 0 0' }}>{detail.englishLocale.summary || 'No summary provided'}</p>
               </div>
             </div>
           ) : (
-            <div className="p-6 text-center text-sm text-gray-500">English locale draft not created yet.</div>
+            <div style={{ padding: '24px', textAlign: 'center', color: '#94A3B8', fontSize: '14px' }}>English locale draft missing.</div>
           )}
-        </div>
+        </Card>
 
-        {/* Kannada Locale */}
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 dark:border-gray-700">
-            <div className="flex items-center space-x-2">
-              <Globe className="h-5 w-5 text-purple-600" />
-              <h3 className="font-bold text-gray-900 dark:text-white">Kannada Draft Locale</h3>
+        {/* Kannada Locale Card */}
+        <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Globe size={18} color="#7C3AED" />
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Kannada Draft Locale</h3>
             </div>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                detail.kannadaLocale ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-500'
-              }`}
-            >
-              {detail.kannadaLocale ? 'Draft Available' : 'Missing'}
-            </span>
+            <Badge label={detail.kannadaLocale ? 'Draft Ready' : 'Missing'} variant={detail.kannadaLocale ? 'warning' : 'neutral'} />
           </div>
 
           {detail.kannadaLocale ? (
-            <div className="space-y-3 text-sm">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '14px' }}>
               <div>
-                <label className="text-xs font-semibold text-gray-500">Title</label>
-                <div className="font-semibold text-gray-900 dark:text-white">{detail.kannadaLocale.title}</div>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>Title</label>
+                <div style={{ fontWeight: 600, color: '#111827' }}>{detail.kannadaLocale.title}</div>
               </div>
 
               {detail.kannadaLocale.shortTitle && (
                 <div>
-                  <label className="text-xs font-semibold text-gray-500">Short Title</label>
-                  <div className="text-gray-700 dark:text-gray-300">{detail.kannadaLocale.shortTitle}</div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>Short Title</label>
+                  <div style={{ color: '#334155' }}>{detail.kannadaLocale.shortTitle}</div>
                 </div>
               )}
 
               <div>
-                <label className="text-xs font-semibold text-gray-500">URL Slug</label>
-                <div className="font-mono text-xs text-purple-600">{detail.kannadaLocale.slug}</div>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>URL Slug</label>
+                <div style={{ fontFamily: 'monospace', fontSize: '12px', color: '#7C3AED' }}>{detail.kannadaLocale.slug}</div>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-gray-500">Summary</label>
-                <p className="text-xs text-gray-600 dark:text-gray-300">{detail.kannadaLocale.summary || 'No summary provided'}</p>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748B' }}>Summary</label>
+                <p style={{ fontSize: '13px', color: '#475569', margin: '4px 0 0 0' }}>{detail.kannadaLocale.summary || 'No summary provided'}</p>
               </div>
             </div>
           ) : (
-            <div className="p-6 text-center text-sm text-gray-500">Kannada locale draft not created yet.</div>
+            <div style={{ padding: '24px', textAlign: 'center', color: '#94A3B8', fontSize: '14px' }}>Kannada locale draft missing.</div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Taxonomy Mappings */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-        <div className="flex items-center justify-between border-b pb-3 dark:border-gray-700">
-          <div className="flex items-center space-x-2">
-            <Layers className="h-5 w-5 text-indigo-600" />
-            <h3 className="font-bold text-gray-900 dark:text-white">Taxonomy Mappings</h3>
+      <Card style={{ marginBottom: '24px', padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers size={18} color="#EF2323" />
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Taxonomy Mappings</h3>
           </div>
 
-          <button
-            onClick={() => setIsAddMappingOpen(true)}
-            className="inline-flex items-center space-x-1 rounded bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Secondary Mapping</span>
-          </button>
+          {canUpdate && (
+            <Button
+              variant="primary"
+              size="sm"
+              style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}
+              leftIcon={<Plus size={14} />}
+              onClick={() => setIsAddMappingOpen(true)}
+            >
+              Add Secondary Mapping
+            </Button>
+          )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 text-xs dark:divide-gray-700">
-            <thead className="bg-gray-50 dark:bg-gray-900/50">
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <thead style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E6EAF0' }}>
               <tr>
-                <th className="px-4 py-2 text-left font-medium text-gray-500">Category</th>
-                <th className="px-4 py-2 text-left font-medium text-gray-500">Subcategory</th>
-                <th className="px-4 py-2 text-left font-medium text-gray-500">Topic</th>
-                <th className="px-4 py-2 text-left font-medium text-gray-500">Knowledge Area</th>
-                <th className="px-4 py-2 text-left font-medium text-gray-500">Primary</th>
-                <th className="px-4 py-2 text-right font-medium text-gray-500">Actions</th>
+                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Category</th>
+                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Subcategory</th>
+                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Topic</th>
+                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Knowledge Area</th>
+                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Type</th>
+                <th style={{ padding: '10px 14px', textAlign: 'right', color: '#64748B' }}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody>
               {detail.taxonomyMappings?.map((map) => (
-                <tr key={map.id}>
-                  <td className="px-4 py-2.5 font-medium text-gray-900 dark:text-white">{map.category?.nameEn}</td>
-                  <td className="px-4 py-2.5 text-gray-700 dark:text-gray-300">{map.subcategory?.nameEn}</td>
-                  <td className="px-4 py-2.5 text-gray-700 dark:text-gray-300">{map.topic?.nameEn}</td>
-                  <td className="px-4 py-2.5 text-gray-500">{map.knowledgeArea?.nameEn || '—'}</td>
-                  <td className="px-4 py-2.5">
+                <tr key={map.id} style={{ borderBottom: '1px solid #E6EAF0' }}>
+                  <td style={{ padding: '12px 14px', fontWeight: 600, color: '#111827' }}>{map.category?.nameEn}</td>
+                  <td style={{ padding: '12px 14px', color: '#334155' }}>{map.subcategory?.nameEn}</td>
+                  <td style={{ padding: '12px 14px', color: '#334155' }}>{map.topic?.nameEn}</td>
+                  <td style={{ padding: '12px 14px', color: '#64748B' }}>{map.knowledgeArea?.nameEn || '—'}</td>
+                  <td style={{ padding: '12px 14px' }}>
                     {map.isPrimary ? (
-                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        <Star className="mr-1 h-3 w-3 fill-amber-500 text-amber-500" /> Primary
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 700, fontSize: '11px', backgroundColor: '#FEF3C7', padding: '2px 8px', borderRadius: '12px' }}>
+                        <Star size={12} fill="#D97706" /> Primary
                       </span>
                     ) : (
-                      <span className="text-[10px] text-gray-400">Secondary</span>
+                      <span style={{ fontSize: '11px', color: '#94A3B8' }}>Secondary</span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-right space-x-2">
-                    {!map.isPrimary && (
-                      <button
-                        onClick={() => handleMakePrimary(map.id)}
-                        className="text-indigo-600 hover:underline text-[10px] font-semibold"
-                      >
-                        Make Primary
-                      </button>
+                  <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                    {canUpdate && (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        {!map.isPrimary && (
+                          <Button variant="ghost" size="sm" onClick={() => handleMakePrimary(map.id)}>
+                            Make Primary
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteMapping(map.id)}>
+                          <Trash2 size={14} color="#EF2323" />
+                        </Button>
+                      </div>
                     )}
-                    <button
-                      onClick={() => handleDeleteMapping(map.id)}
-                      className="text-red-500 hover:text-red-700 text-[10px]"
-                    >
-                      Remove
-                    </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
 
       {/* Audit History */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 space-y-4">
-        <div className="flex items-center space-x-2 border-b pb-3 dark:border-gray-700">
-          <History className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-          <h3 className="font-bold text-gray-900 dark:text-white">Audit Trail History</h3>
+      <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+          <History size={18} color="#64748B" />
+          <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Audit Trail History</h3>
         </div>
 
-        <div className="space-y-2">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {detail.auditLogs && detail.auditLogs.length > 0 ? (
             detail.auditLogs.map((log) => (
-              <div key={log.id} className="flex items-center justify-between rounded-lg border bg-gray-50 p-3 text-xs dark:bg-gray-750 dark:border-gray-700">
+              <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', backgroundColor: '#F8FAFC', borderRadius: '8px', border: '1px solid #E6EAF0', fontSize: '12px' }}>
                 <div>
-                  <span className="font-bold text-indigo-600 dark:text-indigo-400">{log.action}</span>
-                  {log.reason && <span className="ml-2 italic text-gray-500">— "{log.reason}"</span>}
+                  <span style={{ fontWeight: 700, color: '#EF2323' }}>{log.action}</span>
+                  {log.reason && <span style={{ marginLeft: '8px', fontStyle: 'italic', color: '#64748B' }}>— "{log.reason}"</span>}
                 </div>
-                <div className="text-gray-400">
-                  {new Date(log.createdAt).toLocaleString()}
-                </div>
+                <div style={{ color: '#94A3B8' }}>{new Date(log.createdAt).toLocaleString()}</div>
               </div>
             ))
           ) : (
-            <div className="text-xs text-gray-500">No audit log entries recorded.</div>
+            <div style={{ fontSize: '13px', color: '#94A3B8' }}>No audit log entries recorded.</div>
           )}
         </div>
-      </div>
+      </Card>
 
-      {/* Add Mapping Drawer / Modal */}
-      {isAddMappingOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Add Secondary Taxonomy Mapping</h3>
+      {/* Add Mapping Modal */}
+      <Modal
+        isOpen={isAddMappingOpen}
+        onClose={() => setIsAddMappingOpen(false)}
+        title="Add Secondary Taxonomy Mapping"
+      >
+        <form onSubmit={handleAddMapping} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <FormField label="Category *" required>
+            <Select
+              required
+              value={mappingCategory}
+              onChange={(e) => setMappingCategory(e.target.value)}
+              options={[
+                { label: '-- Select Category --', value: '' },
+                ...categories.map((c) => ({ label: c.nameEn, value: c.id })),
+              ]}
+            />
+          </FormField>
 
-            <form onSubmit={handleAddMapping} className="mt-4 space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Category *</label>
-                <select
-                  required
-                  value={mappingCategory}
-                  onChange={(e) => setMappingCategory(e.target.value)}
-                  className="mt-1 block w-full rounded border p-2 text-sm dark:bg-gray-700 dark:text-white"
-                >
-                  <option value="">-- Select Category --</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nameEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <FormField label="Subcategory *" required>
+            <Select
+              required
+              disabled={!mappingCategory}
+              value={mappingSubcategory}
+              onChange={(e) => setMappingSubcategory(e.target.value)}
+              options={[
+                { label: '-- Select Subcategory --', value: '' },
+                ...subcategories.map((s) => ({ label: s.nameEn, value: s.id })),
+              ]}
+            />
+          </FormField>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Subcategory *</label>
-                <select
-                  required
-                  disabled={!mappingCategory}
-                  value={mappingSubcategory}
-                  onChange={(e) => setMappingSubcategory(e.target.value)}
-                  className="mt-1 block w-full rounded border p-2 text-sm dark:bg-gray-700 dark:text-white"
-                >
-                  <option value="">-- Select Subcategory --</option>
-                  {subcategories.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nameEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <FormField label="Topic *" required>
+            <Select
+              required
+              disabled={!mappingSubcategory}
+              value={mappingTopic}
+              onChange={(e) => setMappingTopic(e.target.value)}
+              options={[
+                { label: '-- Select Topic --', value: '' },
+                ...topics.map((t) => ({ label: t.nameEn, value: t.id })),
+              ]}
+            />
+          </FormField>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Topic *</label>
-                <select
-                  required
-                  disabled={!mappingSubcategory}
-                  value={mappingTopic}
-                  onChange={(e) => setMappingTopic(e.target.value)}
-                  className="mt-1 block w-full rounded border p-2 text-sm dark:bg-gray-700 dark:text-white"
-                >
-                  <option value="">-- Select Topic --</option>
-                  {topics.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.nameEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <FormField label="Knowledge Area">
+            <Select
+              disabled={!mappingTopic}
+              value={mappingKnowledgeArea}
+              onChange={(e) => setMappingKnowledgeArea(e.target.value)}
+              options={[
+                { label: '-- Optional Knowledge Area --', value: '' },
+                ...knowledgeAreas.map((ka) => ({ label: ka.nameEn, value: ka.id })),
+              ]}
+            />
+          </FormField>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Knowledge Area</label>
-                <select
-                  disabled={!mappingTopic}
-                  value={mappingKnowledgeArea}
-                  onChange={(e) => setMappingKnowledgeArea(e.target.value)}
-                  className="mt-1 block w-full rounded border p-2 text-sm dark:bg-gray-700 dark:text-white"
-                >
-                  <option value="">-- Optional Knowledge Area --</option>
-                  {knowledgeAreas.map((ka) => (
-                    <option key={ka.id} value={ka.id}>
-                      {ka.nameEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsAddMappingOpen(false)}
-                  className="rounded border px-4 py-2 text-sm"
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="rounded bg-indigo-600 px-4 py-2 text-sm text-white">
-                  Add Mapping
-                </button>
-              </div>
-            </form>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
+            <Button type="button" variant="outline" onClick={() => setIsAddMappingOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" style={{ backgroundColor: '#EF2323', borderColor: '#EF2323' }}>
+              Add Mapping
+            </Button>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
     </div>
   );
 };
