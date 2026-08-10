@@ -35,7 +35,6 @@ import {
   Send,
   RefreshCw,
   Globe,
-  BookOpen,
   HelpCircle,
   Lock,
   Coins,
@@ -115,6 +114,7 @@ export const StudyMaterialFormPage: React.FC = () => {
   const [subcategoryId, setSubcategoryId] = useState('');
   const [topicId, setTopicId] = useState('');
   const [knowledgeAreaId, setKnowledgeAreaId] = useState('');
+  const [isTaxonomyExpanded, setIsTaxonomyExpanded] = useState(false);
 
   // Taxonomy Options
   const [categories, setCategories] = useState<AcademicCategory[]>([]);
@@ -316,6 +316,7 @@ export const StudyMaterialFormPage: React.FC = () => {
             setSubcategoryId(detail.primaryMapping.subcategoryId);
             setTopicId(detail.primaryMapping.topicId);
             setKnowledgeAreaId(detail.primaryMapping.knowledgeAreaId || '');
+            setIsTaxonomyExpanded(true);
           }
 
           // Fetch Access Policy & Monetization Settings
@@ -598,28 +599,6 @@ export const StudyMaterialFormPage: React.FC = () => {
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
             {/* Draft Status Badge */}
             <Badge label={isEditing ? enStatus : 'Draft'} variant="neutral" />
-
-            {/* Content Type Selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#FFFFFF', padding: '4px 10px', borderRadius: '8px', border: '1px solid #E6EAF0' }}>
-              <BookOpen size={14} color="#EF2323" />
-              <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Type:</span>
-              <Select
-                value={contentType}
-                onChange={(e) => {
-                  setContentType(e.target.value as StudyMaterialContentType);
-                  markUnsaved();
-                }}
-                style={{ height: '32px', fontSize: '13px', border: 'none', backgroundColor: 'transparent', padding: '0 4px', cursor: 'pointer' }}
-                options={[
-                  { value: 'ARTICLE', label: 'Article' },
-                  { value: 'STUDY_NOTE', label: 'Study Note' },
-                  { value: 'LESSON', label: 'Lesson' },
-                  { value: 'CHAPTER', label: 'Chapter' },
-                  { value: 'GUIDE', label: 'Guide' },
-                  { value: 'REFERENCE', label: 'Reference' },
-                ]}
-              />
-            </div>
 
             {/* Material ID (Read-only metadata when editing) */}
             {isEditing && code && (
@@ -1049,79 +1028,111 @@ export const StudyMaterialFormPage: React.FC = () => {
           </div>
         </div>
 
-        {/* C. Academic Taxonomy Mapping Card */}
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Layers size={20} color="#EF2323" />
-              Academic Taxonomy Mapping
-            </h3>
-            <Badge label="Strict Hierarchy Path" variant="neutral" />
+        {/* C. Academic Mapping Card (Optional) */}
+        <Card style={{ marginBottom: '24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Layers size={18} color="#EF2323" />
+                <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Academic Mapping</h3>
+                <span style={{ fontSize: '11px', color: '#64748B', backgroundColor: '#F1F5F9', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>Optional</span>
+              </div>
+              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748B' }}>
+                Organize this Study Material by academic category or topic when needed.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsTaxonomyExpanded(!isTaxonomyExpanded)}
+            >
+              {isTaxonomyExpanded ? 'Collapse Mapping' : '+ Add Academic Mapping'}
+            </Button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-            <FormField label="Category" required>
-              <Select
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  markUnsaved();
-                }}
-                options={[
-                  { value: '', label: 'Select Category...' },
-                  ...categories.map((c) => ({ value: c.id, label: `${c.nameEn} (${c.nameKn})` })),
-                ]}
-                required
-              />
-            </FormField>
+          {isTaxonomyExpanded && (
+            <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #F1F5F9' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+                <FormField label="Category">
+                  <Select
+                    value={categoryId}
+                    onChange={(e) => {
+                      setCategoryId(e.target.value);
+                      markUnsaved();
+                    }}
+                    options={[
+                      { value: '', label: 'Select Category...' },
+                      ...categories.map((c) => ({ value: c.id, label: `${c.nameEn} (${c.nameKn})` })),
+                    ]}
+                  />
+                </FormField>
 
-            <FormField label="Subcategory" required>
-              <Select
-                value={subcategoryId}
-                disabled={!categoryId}
-                onChange={(e) => {
-                  setSubcategoryId(e.target.value);
-                  markUnsaved();
-                }}
-                options={[
-                  { value: '', label: 'Select Subcategory...' },
-                  ...subcategories.map((s) => ({ value: s.id, label: `${s.nameEn} (${s.nameKn})` })),
-                ]}
-                required
-              />
-            </FormField>
+                <FormField label="Subcategory">
+                  <Select
+                    value={subcategoryId}
+                    disabled={!categoryId}
+                    onChange={(e) => {
+                      setSubcategoryId(e.target.value);
+                      markUnsaved();
+                    }}
+                    options={[
+                      { value: '', label: 'Select Subcategory...' },
+                      ...subcategories.map((s) => ({ value: s.id, label: `${s.nameEn} (${s.nameKn})` })),
+                    ]}
+                  />
+                </FormField>
 
-            <FormField label="Topic" required>
-              <Select
-                value={topicId}
-                disabled={!subcategoryId}
-                onChange={(e) => {
-                  setTopicId(e.target.value);
-                  markUnsaved();
-                }}
-                options={[
-                  { value: '', label: 'Select Topic...' },
-                  ...topics.map((t) => ({ value: t.id, label: `${t.nameEn} (${t.nameKn})` })),
-                ]}
-                required
-              />
-            </FormField>
+                <FormField label="Topic">
+                  <Select
+                    value={topicId}
+                    disabled={!subcategoryId}
+                    onChange={(e) => {
+                      setTopicId(e.target.value);
+                      markUnsaved();
+                    }}
+                    options={[
+                      { value: '', label: 'Select Topic...' },
+                      ...topics.map((t) => ({ value: t.id, label: `${t.nameEn} (${t.nameKn})` })),
+                    ]}
+                  />
+                </FormField>
 
-            <FormField label="Knowledge Area (Optional)">
-              <Select
-                value={knowledgeAreaId}
-                disabled={!topicId}
-                onChange={(e) => {
-                  setKnowledgeAreaId(e.target.value);
-                  markUnsaved();
-                }}
-                options={[
-                  { value: '', label: 'None (Optional)' },
-                  ...knowledgeAreas.map((k) => ({ value: k.id, label: `${k.nameEn} (${k.nameKn})` })),
-                ]}
-              />
-            </FormField>
-          </div>
+                <FormField label="Knowledge Area (Optional)">
+                  <Select
+                    value={knowledgeAreaId}
+                    disabled={!topicId}
+                    onChange={(e) => {
+                      setKnowledgeAreaId(e.target.value);
+                      markUnsaved();
+                    }}
+                    options={[
+                      { value: '', label: 'None (Optional)' },
+                      ...knowledgeAreas.map((k) => ({ value: k.id, label: `${k.nameEn} (${k.nameKn})` })),
+                    ]}
+                  />
+                </FormField>
+              </div>
+              {(categoryId || subcategoryId || topicId) && (
+                <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end' }}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setCategoryId('');
+                      setSubcategoryId('');
+                      setTopicId('');
+                      setKnowledgeAreaId('');
+                      markUnsaved();
+                    }}
+                  >
+                    Remove Academic Mapping
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </Card>
 
         {/* PROMPT 9 — Access & Monetization Card */}
@@ -1498,8 +1509,6 @@ export const StudyMaterialFormPage: React.FC = () => {
         <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40, backgroundColor: '#FFFFFF', borderTop: '1px solid #E6EAF0', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 -4px 12px rgba(0,0,0,0.06)' }}>
           <div style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span>Material ID: <strong style={{ color: '#111827', fontFamily: 'monospace' }}>{code || 'Auto-generated on save'}</strong></span>
-            <span>•</span>
-            <span>Type: <strong>{contentType}</strong></span>
             <span>•</span>
             <span>Access: <strong style={{ color: accessType === 'FREE' ? '#059669' : accessType === 'PAID' ? '#DC2626' : '#D97706' }}>{accessType}</strong></span>
           </div>

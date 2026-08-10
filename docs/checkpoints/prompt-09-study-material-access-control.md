@@ -15,7 +15,14 @@ Development Prompt 9 implements robust, multi-tier commercial access control for
 
 ### Key Architectural Deliverables
 
-1. **Database Access Models & Migration (`20260810230000_study_material_free_paid_freemium_access`)**:
+1. **Independent Study Material Architecture (Simplified Creation & Optional Taxonomy)**:
+   - **Content Classification Removed**: Content Type selector removed from Add/Edit, Detail, and All Content views. Backend field defaults to `'ARTICLE'` internally without client requirement.
+   - **Optional Academic Taxonomy**: Category, Subcategory, Topic, and Knowledge Area are optional metadata. Mapped or Unmapped status is purely informational and never blocks saving, editing, review submission, approval, publishing, or access configuration.
+   - **Simplified Collapsed UI**: Replaced 4 permanent dropdowns with a collapsed optional card (`Academic Mapping (Optional)` with `[ + Add Academic Mapping ]` button).
+   - **Strict Page Hierarchy**: Standardized form hierarchy to Header -> Bilingual Authoring -> Academic Mapping (Optional) -> Related Practice & MCQs (Deferred) -> Access & Monetization -> Readiness & Workflow -> Sticky Save Actions.
+   - **All Content Filtering**: Content Type filter & column removed; added Academic Mapping filter (`All`, `Mapped`, `Not Mapped`).
+
+2. **Database Access Models & Migration (`20260810230000_study_material_free_paid_freemium_access` & `20260810233000_make_content_type_optional_default`)**:
    - `StudyMaterialAccessType`: `FREE`, `PAID`, `FREEMIUM`.
    - `StudyMaterialAccessPolicy`: Stores canonical commercial classification, entitlement key, teaser mode, and future sample counts (`freeMcqSampleCount`, `freeQuickRevisionSampleCount`).
    - `StudyMaterialLocalePreviewConfig`: Stores language-specific preview boundaries (`previewEndNodeId`) and paywall title/message strings for English and Kannada.

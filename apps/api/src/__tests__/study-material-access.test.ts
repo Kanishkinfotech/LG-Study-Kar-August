@@ -396,4 +396,149 @@ describe('Development Prompt 9 — Study Material Access Control Tests', () => {
       expect(res.body.data.accessResult).toBeDefined();
     });
   });
+
+  describe('Simplified Study Material Creation & Optional Taxonomy Tests', () => {
+    let unmappedMaterialId: string;
+    let unmappedEnRevId: string;
+    let unmappedSlug = `independent-study-material-${Date.now()}`;
+
+    it('Study Material can be created without Content Type selection and with zero taxonomy mappings', async () => {
+      const res = await request(app)
+        .post('/api/v1/admin/study-materials')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          initialEnglishLocale: {
+            title: 'Independent Study Material Title',
+            slug: unmappedSlug,
+            summary: 'Summary for unmapped independent material',
+          },
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data).toBeDefined();
+      expect(res.body.data.id).toBeDefined();
+      expect(res.body.data.code).toMatch(/^SM_\d+$/);
+      expect(res.body.data.contentType).toBe('ARTICLE');
+      expect(res.body.data.englishLocale).toBeDefined();
+
+      unmappedMaterialId = res.body.data.id;
+      unmappedEnRevId = res.body.data.englishRevision.id;
+    });
+
+    it('Draft saves without taxonomy mappings', async () => {
+      const res = await request(app)
+        .put(`/api/v1/admin/study-materials/${unmappedMaterialId}/locales/en/revisions/${unmappedEnRevId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          title: 'Independent Study Material Title Updated',
+          slug: unmappedSlug,
+          summary: 'Updated summary without taxonomy',
+          contentJson: { type: 'doc', content: [{ type: 'paragraph', text: 'Hello independent content' }] },
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.title).toBe('Independent Study Material Title Updated');
+    });
+
+    it('Review submission works without taxonomy mappings', async () => {
+      const res = await request(app)
+        .post(`/api/v1/admin/study-materials/${unmappedMaterialId}/locales/en/revisions/${unmappedEnRevId}/submit-review`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe('REVIEW_PENDING');
+    });
+
+    it('Approval works without taxonomy mappings', async () => {
+      const res = await request(app)
+        .post(`/api/v1/admin/study-materials/${unmappedMaterialId}/locales/en/revisions/${unmappedEnRevId}/approve`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe('APPROVED');
+    });
+
+    it('Publishing works without taxonomy mappings', async () => {
+      const res = await request(app)
+        .post(`/api/v1/admin/study-materials/${unmappedMaterialId}/locales/en/revisions/${unmappedEnRevId}/publish`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe('PUBLISHED');
+
+      // Verify unmapped content is publicly accessible
+      const publicRes = await request(app).get(`/api/v1/content/study-materials/${unmappedSlug}?language=en`);
+      expect(publicRes.status).toBe(200);
+      expect(publicRes.body.data.locale.title).toBe('Independent Study Material Title Updated');
+    });
+
+    it('Taxonomy mapping may be added later', async () => {
+      // Create category, subcategory, topic for mapping
+      const cat = await prisma.academicCategory.create({
+        data: { code: `CAT_LATER_${Date.now()}`, nameEn: 'Later Cat', nameKn: 'ನಂತರದ ವರ್ಗ', slugEn: `later-cat-${Date.now()}`, slugKn: `later-cat-kn-${Date.now()}` },
+      });
+      const sub = await prisma.academicSubcategory.create({
+        data: { categoryId: cat.id, code: `SUB_LATER_${Date.now()}`, nameEn: 'Later Sub', nameKn: 'ನಂತರದ ಉಪವರ್ಗ', slugEn: `later-sub-${Date.now()}`, slugKn: `later-sub-kn-${Date.now()}` },
+      });
+      const top = await prisma.academicTopic.create({
+        data: { subcategoryId: sub.id, code: `TOP_LATER_${Date.now()}`, nameEn: 'Later Topic', nameKn: 'ನಂತರದ ವಿಷಯ', slugEn: `later-top-${Date.now()}`, slugKn: `later-top-kn-${Date.now()}` },
+      });
+
+      const res = await request(app)
+        .post(`/api/v1/admin/study-materials/${unmappedMaterialId}/taxonomy-mappings`)
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          categoryId: cat.id,
+          subcategoryId: sub.id,
+          topicId: top.id,
+          isPrimary: true,
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.categoryId).toBe(cat.id);
+    });
+
+    it('Taxonomy mapping may be removed later', async () => {
+      const detail = await request(app)
+        .get(`/api/v1/admin/study-materials/${unmappedMaterialId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      const mappingId = detail.body.data.taxonomyMappings[0].id;
+
+      const delRes = await request(app)
+        .delete(`/api/v1/admin/study-materials/${unmappedMaterialId}/taxonomy-mappings/${mappingId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      expect(delRes.status).toBe(200);
+
+      const refetched = await request(app)
+        .get(`/api/v1/admin/study-materials/${unmappedMaterialId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      expect(refetched.body.data.taxonomyMappings.length).toBe(0);
+    });
+
+    it('Invalid optional mapping is still rejected', async () => {
+      const res = await request(app)
+        .post(`/api/v1/admin/study-materials/${unmappedMaterialId}/taxonomy-mappings`)
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          categoryId: 'invalid-uuid',
+          subcategoryId: 'invalid-uuid',
+          topicId: 'invalid-uuid',
+        });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('Existing mapped Study Materials continue working with no lost IDs or revisions', async () => {
+      const res = await request(app)
+        .get(`/api/v1/admin/study-materials/${publishedMatId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.id).toBe(publishedMatId);
+      expect(res.body.data.locales.length).toBeGreaterThan(0);
+    });
+  });
 });

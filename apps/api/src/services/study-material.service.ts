@@ -133,8 +133,8 @@ export class StudyMaterialService {
       const bilingualStatus = StudyMaterialWorkflowService.calculateBilingualStatus(enRev, knRev);
 
       const primaryMap = sm.taxonomyMappings.find((m) => m.isPrimary) || sm.taxonomyMappings[0];
-      let primaryPath = 'Unassigned Taxonomy';
-      if (primaryMap) {
+      let primaryPath = 'Unmapped';
+      if (primaryMap && primaryMap.category) {
         primaryPath = `${primaryMap.category.nameEn} > ${primaryMap.subcategory.nameEn} > ${primaryMap.topic.nameEn}`;
         if (primaryMap.knowledgeArea) primaryPath += ` > ${primaryMap.knowledgeArea.nameEn}`;
       }
@@ -355,7 +355,7 @@ export class StudyMaterialService {
         where: { language_slug: { language: 'en', slug } },
       });
       if (!existingSlug) {
-        await prisma.studyMaterialLocale.create({
+        const loc = await prisma.studyMaterialLocale.create({
           data: {
             studyMaterialId: sm.id,
             language: 'en',
@@ -367,6 +367,7 @@ export class StudyMaterialService {
             updatedByAdminId: adminUserId,
           },
         });
+        await StudyMaterialWorkflowService.ensureCurrentDraftRevision(loc.id, adminUserId);
       }
     }
 
@@ -377,7 +378,7 @@ export class StudyMaterialService {
         where: { language_slug: { language: 'kn', slug } },
       });
       if (!existingSlug) {
-        await prisma.studyMaterialLocale.create({
+        const loc = await prisma.studyMaterialLocale.create({
           data: {
             studyMaterialId: sm.id,
             language: 'kn',
@@ -389,6 +390,7 @@ export class StudyMaterialService {
             updatedByAdminId: adminUserId,
           },
         });
+        await StudyMaterialWorkflowService.ensureCurrentDraftRevision(loc.id, adminUserId);
       }
     }
 

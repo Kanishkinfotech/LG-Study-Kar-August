@@ -227,9 +227,6 @@ export class StudyMaterialWorkflowService {
     if (!revision.title.trim()) throw new StudyMaterialError('Title is required for review submission.', 'STUDY_MATERIAL_CONTENT_INCOMPLETE', 400);
     if (!revision.slug.trim()) throw new StudyMaterialError('URL Slug is required for review submission.', 'STUDY_MATERIAL_CONTENT_INCOMPLETE', 400);
 
-    const hasTaxonomy = revision.studyMaterialLocale.studyMaterial.taxonomyMappings.length > 0;
-    if (!hasTaxonomy) throw new StudyMaterialError('Study Material must have primary taxonomy mapping before review submission.', 'STUDY_MATERIAL_CONTENT_INCOMPLETE', 400);
-
     const isResubmission = revision.status === 'CHANGES_REQUESTED';
     const newStatus = 'REVIEW_PENDING';
 

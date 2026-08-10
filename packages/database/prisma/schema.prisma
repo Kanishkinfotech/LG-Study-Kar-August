@@ -1012,7 +1012,7 @@ enum StudyMaterialReviewAction {
 model StudyMaterial {
   id                String                    @id @default(uuid())
   code              String                    @unique
-  contentType       StudyMaterialContentType
+  contentType       StudyMaterialContentType @default(ARTICLE)
   recordStatus      StudyMaterialRecordStatus @default(ACTIVE)
   createdByAdminId  String?
   updatedByAdminId  String?

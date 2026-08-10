@@ -204,21 +204,22 @@ describe('Development Prompt 8 — Bilingual Study Material Editor, Review Workf
 
   describe('2. Revision Lifecycle, Autosave & Concurrency', () => {
     it('should create a new Study Material with initial English and Kannada revisions', async () => {
+      const timestamp = Date.now();
       const res = await request(app)
         .post('/api/v1/admin/study-materials')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
-          code: 'P8_SM_TEST_01',
+          code: `P8_SM_TEST_${timestamp}`,
           contentType: 'ARTICLE',
           initialEnglishLocale: {
             title: 'Karnataka Administrative Services Guide',
             summary: 'Comprehensive KAS guide in English',
-            slug: 'karnataka-administrative-services-guide',
+            slug: `karnataka-administrative-services-guide-${timestamp}`,
           },
           initialKannadaLocale: {
             title: 'ಕರ್ನಾಟಕ ಆಡಳಿತ ಸೇವೆ ಮಾರ್ಗದರ್ಶಿ',
             summary: 'ಕನ್ನಡದಲ್ಲಿ ಕೆಎಎಸ್ ಕೈಪಿಡಿ',
-            slug: 'karnataka-adalita-seve-margadarshi',
+            slug: `karnataka-adalita-seve-margadarshi-${timestamp}`,
           },
           taxonomyMapping: {
             categoryId: testCategoryId,
@@ -230,7 +231,7 @@ describe('Development Prompt 8 — Bilingual Study Material Editor, Review Workf
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.code).toBe('P8_SM_TEST_01');
+      expect(res.body.data.code).toMatch(/^P8_SM_TEST_/);
       createdMaterialId = res.body.data.id;
       expect(res.body.data.englishRevision).toBeDefined();
       expect(res.body.data.kannadaRevision).toBeDefined();
@@ -484,13 +485,18 @@ describe('Development Prompt 8 — Bilingual Study Material Editor, Review Workf
       await prisma.studyMaterial.delete({ where: { id: smId } });
     });
 
-    it('should require contentType when creating a Study Material', async () => {
+    it('should default contentType to ARTICLE when creating a Study Material without contentType', async () => {
       const res = await request(app)
         .post('/api/v1/admin/study-materials')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({});
 
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(201);
+      expect(res.body.data.contentType).toBe('ARTICLE');
+
+      if (res.body.data?.id) {
+        await prisma.studyMaterial.delete({ where: { id: res.body.data.id } });
+      }
     });
 
     it('should handle concurrent creations without code collision', async () => {

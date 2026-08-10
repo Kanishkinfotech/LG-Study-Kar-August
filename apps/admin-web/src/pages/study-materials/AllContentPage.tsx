@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   StudyMaterialListItem,
-  StudyMaterialContentType,
   StudyMaterialFoundationReadiness,
   AcademicCategory,
   AcademicSubcategory,
@@ -60,7 +59,7 @@ export const AllContentPage: React.FC = () => {
 
   // Filters
   const [search, setSearch] = useState('');
-  const [contentType, setContentType] = useState<string>('');
+  const [mappingFilter, setMappingFilter] = useState<string>('');
   const [foundationReadiness, setFoundationReadiness] = useState<string>('');
   const [accessTypeFilter, setAccessTypeFilter] = useState<string>('');
   const [recordStatus, setRecordStatus] = useState<string>('');
@@ -125,7 +124,6 @@ export const AllContentPage: React.FC = () => {
 
       const res = await StudyMaterialApi.getStudyMaterials({
         search: search.trim() || undefined,
-        contentType: (contentType as StudyMaterialContentType) || undefined,
         foundationReadiness: (foundationReadiness as StudyMaterialFoundationReadiness) || undefined,
         recordStatus: (recordStatus as any) || undefined,
         hasEnglishLocale: hasEnglish,
@@ -139,7 +137,17 @@ export const AllContentPage: React.FC = () => {
         pageSize: 20,
       });
 
-      setItems(res.items);
+      let filteredItems = res.items;
+      if (accessTypeFilter) {
+        filteredItems = filteredItems.filter((i: any) => i.accessType === accessTypeFilter);
+      }
+      if (mappingFilter === 'MAPPED') {
+        filteredItems = filteredItems.filter((i: any) => i.primaryTaxonomyPath && i.primaryTaxonomyPath !== 'Unmapped' && i.primaryTaxonomyPath !== 'Unassigned Taxonomy');
+      } else if (mappingFilter === 'UNMAPPED') {
+        filteredItems = filteredItems.filter((i: any) => !i.primaryTaxonomyPath || i.primaryTaxonomyPath === 'Unmapped' || i.primaryTaxonomyPath === 'Unassigned Taxonomy');
+      }
+
+      setItems(filteredItems);
       setPagination(res.meta);
     } catch (err: any) {
       if (err instanceof ApiError && err.status === 403) {
@@ -150,7 +158,7 @@ export const AllContentPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [search, contentType, foundationReadiness, recordStatus, languageFilter, categoryId, subcategoryId, topicId, knowledgeAreaId, includeArchived]);
+  }, [search, mappingFilter, accessTypeFilter, foundationReadiness, recordStatus, languageFilter, categoryId, subcategoryId, topicId, knowledgeAreaId, includeArchived]);
 
   useEffect(() => {
     loadData(1);
@@ -158,7 +166,7 @@ export const AllContentPage: React.FC = () => {
 
   const resetFilters = () => {
     setSearch('');
-    setContentType('');
+    setMappingFilter('');
     setFoundationReadiness('');
     setRecordStatus('');
     setLanguageFilter('');
@@ -276,16 +284,12 @@ export const AllContentPage: React.FC = () => {
             />
 
             <Select
-              value={contentType}
-              onChange={(e) => setContentType(e.target.value)}
+              value={mappingFilter}
+              onChange={(e) => setMappingFilter(e.target.value)}
               options={[
-                { label: 'All Content Types', value: '' },
-                { label: 'Article', value: 'ARTICLE' },
-                { label: 'Study Note', value: 'STUDY_NOTE' },
-                { label: 'Lesson', value: 'LESSON' },
-                { label: 'Chapter', value: 'CHAPTER' },
-                { label: 'Guide', value: 'GUIDE' },
-                { label: 'Reference', value: 'REFERENCE' },
+                { label: 'All Academic Mappings', value: '' },
+                { label: 'Mapped Only', value: 'MAPPED' },
+                { label: 'Not Mapped Only', value: 'UNMAPPED' },
               ]}
             />
 
@@ -450,7 +454,6 @@ export const AllContentPage: React.FC = () => {
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Content Code</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>English Title</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Kannada Title</th>
-                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Type</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Access</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Primary Taxonomy</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Bilingual Status</th>
@@ -473,10 +476,6 @@ export const AllContentPage: React.FC = () => {
 
                     <td style={{ padding: '14px 16px', color: '#334155' }}>
                       {item.titleKn || <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>No Kannada Title</span>}
-                    </td>
-
-                    <td style={{ padding: '14px 16px' }}>
-                      <Badge label={item.contentType} variant="info" />
                     </td>
 
                     <td style={{ padding: '14px 16px' }}>

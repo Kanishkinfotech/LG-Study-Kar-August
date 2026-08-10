@@ -33,12 +33,11 @@ export function evaluateStudyMaterialFoundationReadiness(
   const missingFields: string[] = [];
   const warnings: string[] = [];
 
-  // 1. Canonical structural checks
-  const isCanonicalReady = Boolean(material.code && material.contentType);
+  // 1. Canonical structural checks (Material Code is sufficient)
+  const isCanonicalReady = Boolean(material.code);
   if (!material.code) missingFields.push('Study Material Code');
-  if (!material.contentType) missingFields.push('Content Type');
 
-  // 2. Taxonomy mapping structural checks
+  // 2. Taxonomy mapping structural checks (Informational only — optional)
   const primaryMapping = mappings.find((m) => m.isPrimary) || mappings[0];
   const isTaxonomyReady = Boolean(
     mappings.length > 0 &&
@@ -49,12 +48,7 @@ export function evaluateStudyMaterialFoundationReadiness(
   );
 
   if (mappings.length === 0) {
-    missingFields.push('Taxonomy Mapping');
-  } else {
-    if (!primaryMapping) missingFields.push('Primary Taxonomy Mapping');
-    if (primaryMapping && (!primaryMapping.categoryId || !primaryMapping.subcategoryId || !primaryMapping.topicId)) {
-      missingFields.push('Complete Primary Taxonomy Path (Category, Subcategory, Topic)');
-    }
+    warnings.push('Taxonomy Mapping is unassigned (Optional)');
   }
 
   // 3. Locale checks
@@ -87,10 +81,10 @@ export function evaluateStudyMaterialFoundationReadiness(
   if (!knLocale) missingFields.push('Kannada Locale (Title, Slug, Summary)');
   else if (!isKannadaReady) missingFields.push('Complete Kannada Locale (Title, Slug, Summary)');
 
-  // Overall foundation readiness calculation
+  // Overall foundation readiness calculation (Taxonomy is NO LONGER a blocker)
   let foundationReadiness: StudyMaterialFoundationReadiness = 'NOT_STARTED';
 
-  const isStructurallyComplete = isCanonicalReady && isTaxonomyReady;
+  const isStructurallyComplete = isCanonicalReady;
 
   if (!enLocale && !knLocale) {
     foundationReadiness = 'NOT_STARTED';
@@ -118,7 +112,7 @@ export function evaluateStudyMaterialFoundationReadiness(
 // Zod Schemas for Study Material APIs
 export const createStudyMaterialSchema = z.object({
   code: z.string().min(2).max(100).transform(toUpperSnakeCase).optional().nullable(),
-  contentType: z.enum(['ARTICLE', 'STUDY_NOTE', 'LESSON', 'CHAPTER', 'GUIDE', 'REFERENCE']),
+  contentType: z.enum(['ARTICLE', 'STUDY_NOTE', 'LESSON', 'CHAPTER', 'GUIDE', 'REFERENCE']).optional().default('ARTICLE'),
   initialEnglishLocale: z
     .object({
       title: z.string().min(2).max(200),

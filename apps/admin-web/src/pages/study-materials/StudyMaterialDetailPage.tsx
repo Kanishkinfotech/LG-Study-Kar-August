@@ -359,7 +359,8 @@ export const StudyMaterialDetailPage: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Layers size={18} color="#EF2323" />
-            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Taxonomy Mappings</h3>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Academic Taxonomy Mappings (Optional)</h3>
+            <span style={{ fontSize: '11px', color: '#64748B', backgroundColor: '#F1F5F9', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>Optional</span>
           </div>
 
           {canUpdate && (
@@ -370,58 +371,66 @@ export const StudyMaterialDetailPage: React.FC = () => {
               leftIcon={<Plus size={14} />}
               onClick={() => setIsAddMappingOpen(true)}
             >
-              Add Secondary Mapping
+              Add Academic Mapping
             </Button>
           )}
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-            <thead style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E6EAF0' }}>
-              <tr>
-                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Category</th>
-                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Subcategory</th>
-                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Topic</th>
-                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Knowledge Area</th>
-                <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Type</th>
-                <th style={{ padding: '10px 14px', textAlign: 'right', color: '#64748B' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.taxonomyMappings?.map((map) => (
-                <tr key={map.id} style={{ borderBottom: '1px solid #E6EAF0' }}>
-                  <td style={{ padding: '12px 14px', fontWeight: 600, color: '#111827' }}>{map.category?.nameEn}</td>
-                  <td style={{ padding: '12px 14px', color: '#334155' }}>{map.subcategory?.nameEn}</td>
-                  <td style={{ padding: '12px 14px', color: '#334155' }}>{map.topic?.nameEn}</td>
-                  <td style={{ padding: '12px 14px', color: '#64748B' }}>{map.knowledgeArea?.nameEn || '—'}</td>
-                  <td style={{ padding: '12px 14px' }}>
-                    {map.isPrimary ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 700, fontSize: '11px', backgroundColor: '#FEF3C7', padding: '2px 8px', borderRadius: '12px' }}>
-                        <Star size={12} fill="#D97706" /> Primary
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: '11px', color: '#94A3B8' }}>Secondary</span>
-                    )}
-                  </td>
-                  <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                    {canUpdate && (
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                        {!map.isPrimary && (
-                          <Button variant="ghost" size="sm" onClick={() => handleMakePrimary(map.id)}>
-                            Make Primary
-                          </Button>
-                        )}
-                        <Button variant="ghost" size="sm" onClick={() => handleDeleteMapping(map.id)}>
-                          <Trash2 size={14} color="#EF2323" />
-                        </Button>
-                      </div>
-                    )}
-                  </td>
+        {!detail.taxonomyMappings || detail.taxonomyMappings.length === 0 ? (
+          <div style={{ padding: '24px', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px dashed #CBD5E1' }}>
+            <p style={{ margin: 0, fontSize: '13px', color: '#64748B', fontWeight: 500 }}>
+              Unmapped — This Study Material is independent and has no assigned academic category or topic.
+            </p>
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <thead style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E6EAF0' }}>
+                <tr>
+                  <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Category</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Subcategory</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Topic</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Knowledge Area</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'left', color: '#64748B' }}>Type</th>
+                  <th style={{ padding: '10px 14px', textAlign: 'right', color: '#64748B' }}>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {detail.taxonomyMappings?.map((map) => (
+                  <tr key={map.id} style={{ borderBottom: '1px solid #E6EAF0' }}>
+                    <td style={{ padding: '12px 14px', fontWeight: 600, color: '#111827' }}>{map.category?.nameEn}</td>
+                    <td style={{ padding: '12px 14px', color: '#334155' }}>{map.subcategory?.nameEn}</td>
+                    <td style={{ padding: '12px 14px', color: '#334155' }}>{map.topic?.nameEn}</td>
+                    <td style={{ padding: '12px 14px', color: '#64748B' }}>{map.knowledgeArea?.nameEn || '—'}</td>
+                    <td style={{ padding: '12px 14px' }}>
+                      {map.isPrimary ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 700, fontSize: '11px', backgroundColor: '#FEF3C7', padding: '2px 8px', borderRadius: '12px' }}>
+                          <Star size={12} fill="#D97706" /> Primary
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '11px', color: '#94A3B8' }}>Secondary</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '12px 14px', textAlign: 'right' }}>
+                      {canUpdate && (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                          {!map.isPrimary && (
+                            <Button variant="ghost" size="sm" onClick={() => handleMakePrimary(map.id)}>
+                              Make Primary
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="sm" onClick={() => handleDeleteMapping(map.id)}>
+                            <Trash2 size={14} color="#EF2323" />
+                          </Button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       {/* Access & Monetization Section */}
