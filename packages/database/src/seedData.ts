@@ -61,6 +61,9 @@ export const INITIAL_PERMISSIONS = [
   { code: 'study_materials.review', name: 'Review Study Materials', description: 'Review submitted study material locale revisions' },
   { code: 'study_materials.approve', name: 'Approve Study Materials', description: 'Approve reviewed study material locale revisions' },
   { code: 'study_materials.publish', name: 'Publish Study Materials', description: 'Publish approved study material locale revisions' },
+  { code: 'study_materials.access.manage', name: 'Manage Study Material Access', description: 'Manage Study Material commercial access policies, paywalls, and freemium boundaries' },
+  { code: 'study_materials.access.preview', name: 'Preview Study Material Access', description: 'Preview Study Material commercial access states, paywalls, and boundary previews' },
+  { code: 'study_materials.access.override', name: 'Override Study Material Access', description: 'Override Study Material commercial access rules for administrative testing' },
 ];
 
 export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
@@ -85,6 +88,8 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
     'study_materials.archive',
     'study_materials.delete_draft',
     'study_materials.submit_review',
+    'study_materials.access.manage',
+    'study_materials.access.preview',
     'mcq_tests.view',
     'study_plans.view',
     'current_affairs.view',
@@ -99,6 +104,7 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
     'study_materials.view',
     'study_materials.review',
     'study_materials.approve',
+    'study_materials.access.preview',
   ],
   'Support Executive': ['dashboard.view', 'students.view', 'subscriptions_payments.view', 'support.view'],
 };

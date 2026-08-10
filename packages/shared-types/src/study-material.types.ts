@@ -293,3 +293,96 @@ export interface StudyMaterialLocaleRevisionSaveRequest {
   robotsIndex?: boolean;
   robotsFollow?: boolean;
 }
+
+export type StudyMaterialAccessType = 'FREE' | 'PAID' | 'FREEMIUM';
+
+export type StudyMaterialPreviewMode = 'FULL' | 'SUMMARY_ONLY' | 'CONTENT_BOUNDARY';
+
+export type StudyMaterialAccessState = 'FULL_ACCESS' | 'FREE_ACCESS' | 'PREVIEW_ACCESS' | 'LOCKED';
+
+export type StudyMaterialAccessReadiness = 'ACCESS_READY' | 'ACCESS_INCOMPLETE' | 'BLOCKED';
+
+export type StudyMaterialAccessPreviewMode = 'ANONYMOUS_VISITOR' | 'FREE_USER' | 'ENTITLED_USER' | 'FULL_ADMIN_PREVIEW';
+
+export interface StudyMaterialAccessPolicy {
+  id: string;
+  studyMaterialId: string;
+  accessType: StudyMaterialAccessType;
+  entitlementKey: string;
+  teaserMode: string;
+  freeMcqSampleCount: number;
+  freeQuickRevisionSampleCount: number;
+  isActive: boolean;
+  version: number;
+  createdByAdminId?: string | null;
+  updatedByAdminId?: string | null;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  previewConfigs?: StudyMaterialLocalePreviewConfig[];
+}
+
+export interface StudyMaterialLocalePreviewConfig {
+  id: string;
+  accessPolicyId: string;
+  localeRevisionId: string;
+  language: 'en' | 'kn';
+  previewMode: StudyMaterialPreviewMode;
+  previewEndNodeId?: string | null;
+  previewEndInclusive: boolean;
+  paywallTitle?: string | null;
+  paywallMessage?: string | null;
+  version: number;
+  createdByAdminId?: string | null;
+  updatedByAdminId?: string | null;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+}
+
+export interface StudyMaterialPreviewOutlineItem {
+  nodeId: string;
+  type: string;
+  label: string;
+  location: string;
+  wordOffset: number;
+  totalWords: number;
+}
+
+export interface StudyMaterialPaywall {
+  title: string;
+  message: string;
+  entitlementKey: string;
+  callToActionNotice: string;
+}
+
+export interface StudyMaterialAccessResult {
+  accessType: StudyMaterialAccessType;
+  accessState: StudyMaterialAccessState;
+  entitled: boolean;
+  previewAvailable: boolean;
+  contentAccess: 'FULL' | 'PREVIEW' | 'SUMMARY_ONLY';
+  entitlementRequired: boolean;
+  entitlementKey?: string;
+  freeContentJson?: any;
+  fullContentJson?: any;
+  paywall?: StudyMaterialPaywall;
+}
+
+export interface StudyMaterialEntitlementContext {
+  userId?: string | null;
+  grantedKeys?: string[];
+  isSuperAdmin?: boolean;
+}
+
+export interface StudyMaterialAccessUpdateRequest {
+  accessType: StudyMaterialAccessType;
+  paywallTitleEn?: string;
+  paywallMessageEn?: string;
+  paywallTitleKn?: string;
+  paywallMessageKn?: string;
+  previewEndNodeIdEn?: string;
+  previewEndNodeIdKn?: string;
+  freeMcqSampleCount?: number;
+  freeQuickRevisionSampleCount?: number;
+  reason?: string;
+}
+

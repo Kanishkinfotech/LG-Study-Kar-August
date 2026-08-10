@@ -424,6 +424,50 @@ export const StudyMaterialDetailPage: React.FC = () => {
         </div>
       </Card>
 
+      {/* Access & Monetization Section */}
+      <Card style={{ marginBottom: '24px', padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0', borderTop: '4px solid #8B5CF6' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>
+          <div>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Access & Monetization Policy</h3>
+            <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748B' }}>Commercial entitlement classification and language preview configurations.</p>
+          </div>
+          <Badge
+            label={(detail as any).accessType || 'FREE'}
+            variant={(detail as any).accessType === 'PAID' ? 'error' : (detail as any).accessType === 'FREEMIUM' ? 'warning' : 'success'}
+          />
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', fontSize: '13px' }}>
+          <div>
+            <label style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>Access Classification</label>
+            <div style={{ fontWeight: 700, color: '#111827', marginTop: '2px' }}>
+              {(detail as any).accessType === 'FREE' ? 'Completely Free' : (detail as any).accessType === 'PAID' ? 'Completely Paid' : 'Freemium (Free Preview)'}
+            </div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>Entitlement Key</label>
+            <div style={{ fontFamily: 'monospace', fontSize: '12px', color: '#8B5CF6', marginTop: '2px' }}>
+              `STUDY_MATERIAL:${detail.id}:FULL`
+            </div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>Free MCQ Sample Count</label>
+            <div style={{ fontWeight: 600, color: '#334155', marginTop: '2px' }}>
+              {(detail as any).freeMcqSampleCount ?? 0} Samples
+            </div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>Free Quick Revision Cards</label>
+            <div style={{ fontWeight: 600, color: '#334155', marginTop: '2px' }}>
+              {(detail as any).freeQuickRevisionSampleCount ?? 0} Cards
+            </div>
+          </div>
+        </div>
+      </Card>
+
       {/* Audit History */}
       <Card style={{ padding: '24px', borderRadius: '16px', border: '1px solid #E6EAF0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #E6EAF0', paddingBottom: '12px', marginBottom: '16px' }}>

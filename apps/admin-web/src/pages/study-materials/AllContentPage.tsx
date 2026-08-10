@@ -62,6 +62,7 @@ export const AllContentPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [contentType, setContentType] = useState<string>('');
   const [foundationReadiness, setFoundationReadiness] = useState<string>('');
+  const [accessTypeFilter, setAccessTypeFilter] = useState<string>('');
   const [recordStatus, setRecordStatus] = useState<string>('');
   const [languageFilter, setLanguageFilter] = useState<string>('');
   const [categoryId, setCategoryId] = useState('');
@@ -302,6 +303,17 @@ export const AllContentPage: React.FC = () => {
             />
 
             <Select
+              value={accessTypeFilter}
+              onChange={(e) => setAccessTypeFilter(e.target.value)}
+              options={[
+                { label: 'All Access Types', value: '' },
+                { label: 'Completely Free', value: 'FREE' },
+                { label: 'Completely Paid', value: 'PAID' },
+                { label: 'Freemium', value: 'FREEMIUM' },
+              ]}
+            />
+
+            <Select
               value={recordStatus}
               onChange={(e) => setRecordStatus(e.target.value)}
               options={[
@@ -439,6 +451,7 @@ export const AllContentPage: React.FC = () => {
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>English Title</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Kannada Title</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Type</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Access</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Primary Taxonomy</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Bilingual Status</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: '#64748B', fontSize: '12px', textTransform: 'uppercase' }}>Foundation Readiness</th>
@@ -464,6 +477,13 @@ export const AllContentPage: React.FC = () => {
 
                     <td style={{ padding: '14px 16px' }}>
                       <Badge label={item.contentType} variant="info" />
+                    </td>
+
+                    <td style={{ padding: '14px 16px' }}>
+                      <Badge
+                        label={(item as any).accessType || 'FREE'}
+                        variant={(item as any).accessType === 'PAID' ? 'error' : (item as any).accessType === 'FREEMIUM' ? 'warning' : 'success'}
+                      />
                     </td>
 
                     <td style={{ padding: '14px 16px', color: '#475569', fontSize: '13px' }}>

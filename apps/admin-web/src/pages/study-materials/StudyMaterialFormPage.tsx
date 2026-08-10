@@ -37,6 +37,10 @@ import {
   Globe,
   BookOpen,
   HelpCircle,
+  Lock,
+  Coins,
+  Sliders,
+  ShieldCheck,
 } from 'lucide-react';
 
 export const StudyMaterialFormPage: React.FC = () => {
@@ -121,6 +125,104 @@ export const StudyMaterialFormPage: React.FC = () => {
   // SEO Accordion toggle state
   const [showEnSeo, setShowEnSeo] = useState(false);
   const [showKnSeo, setShowKnSeo] = useState(false);
+
+  // Prompt 9 — Access Control & Monetization State
+  const [accessType, setAccessType] = useState<'FREE' | 'PAID' | 'FREEMIUM'>('FREE');
+  const [entitlementKey, setEntitlementKey] = useState<string>('');
+  const [paywallTitleEn, setPaywallTitleEn] = useState('Unlock Full English Content');
+  const [paywallMessageEn, setPaywallMessageEn] = useState('Access complete English study material with Study Karnataka entitlement.');
+  const [paywallTitleKn, setPaywallTitleKn] = useState('ಸಂಪೂರ್ಣ ಕನ್ನಡ ವಿಷಯವನ್ನು ವೀಕ್ಷಿಸಿ');
+  const [paywallMessageKn, setPaywallMessageKn] = useState('ಅಧ್ಯಯನ ಕರ್ನಾಟಕ ಚಂದಾದಾರಿಕೆಯೊಂದಿಗೆ ಸಂಪೂರ್ಣ ವಿಷಯವನ್ನು ಓದಿ.');
+  const [previewEndNodeIdEn, setPreviewEndNodeIdEn] = useState<string>('');
+  const [previewEndNodeIdKn, setPreviewEndNodeIdKn] = useState<string>('');
+  const [freeMcqSampleCount, setFreeMcqSampleCount] = useState<number>(0);
+  const [freeQuickRevisionSampleCount, setFreeQuickRevisionSampleCount] = useState<number>(0);
+
+  // Access Preview Simulator Modal State
+  const [showAccessPreviewModal, setShowAccessPreviewModal] = useState(false);
+  const [previewModeSim, setPreviewModeSim] = useState<'ANONYMOUS_VISITOR' | 'FREE_USER' | 'ENTITLED_USER' | 'FULL_ADMIN_PREVIEW'>('ANONYMOUS_VISITOR');
+  const [previewLangSim, setPreviewLangSim] = useState<'en' | 'kn'>('en');
+  const [previewSimResult, setPreviewSimResult] = useState<any>(null);
+  const [isPreviewSimLoading, setIsPreviewSimLoading] = useState(false);
+
+  // Helper function to extract document outline
+  const extractOutlineFromContent = (contentJson: any) => {
+    if (!contentJson || typeof contentJson !== 'object' || !Array.isArray(contentJson.content)) return [];
+    let wordOffset = 0;
+    return contentJson.content.map((node: any, idx: number) => {
+      const type = node.type || 'paragraph';
+      const text = (function getText(n: any): string {
+        if (!n) return '';
+        if (typeof n.text === 'string') return n.text;
+        if (Array.isArray(n.content)) return n.content.map(getText).join(' ');
+        return '';
+      })(node).trim();
+
+      const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+      const label = type === 'heading' ? `H${node.attrs?.level || 1}: ${text || 'Heading'}` : `${type.charAt(0).toUpperCase() + type.slice(1)}: ${text.slice(0, 40) || 'Block'}`;
+      const location = `Block #${idx + 1} (${words} words)`;
+      const nodeId = node.attrs?.nodeId || `node_${idx + 1}`;
+      wordOffset += words;
+      return { nodeId, type, label, location, totalWords: words };
+    });
+  };
+
+  const enOutline = extractOutlineFromContent(enContentJson);
+  const knOutline = extractOutlineFromContent(knContentJson);
+
+  // Helper function to compute word stats
+  const calculateWordStats = (contentJson: any, boundaryNodeId?: string) => {
+    if (!contentJson || !Array.isArray(contentJson.content)) {
+      return { freeWordCount: 0, lockedWordCount: 0, freePercentage: 0 };
+    }
+    let freeWords = 0;
+    let lockedWords = 0;
+    let pastBoundary = false;
+
+    for (const node of contentJson.content) {
+      const text = (function getText(n: any): string {
+        if (!n) return '';
+        if (typeof n.text === 'string') return n.text;
+        if (Array.isArray(n.content)) return n.content.map(getText).join(' ');
+        return '';
+      })(node).trim();
+      const count = text ? text.split(/\s+/).filter(Boolean).length : 0;
+
+      if (!pastBoundary) {
+        freeWords += count;
+        if (boundaryNodeId && node.attrs?.nodeId === boundaryNodeId) {
+          pastBoundary = true;
+        }
+      } else {
+        lockedWords += count;
+      }
+    }
+
+    const total = freeWords + lockedWords;
+    const pct = total > 0 ? Math.round((freeWords / total) * 100) : 0;
+    return { freeWordCount: freeWords, lockedWordCount: lockedWords, freePercentage: pct };
+  };
+
+  const enStats = calculateWordStats(enContentJson, previewEndNodeIdEn);
+  const knStats = calculateWordStats(knContentJson, previewEndNodeIdKn);
+
+  const fetchPreviewSim = async (mode: string, lang: 'en' | 'kn') => {
+    if (!studyMaterialId) return;
+    setIsPreviewSimLoading(true);
+    try {
+      const data = await StudyMaterialApi.getAccessPreview(studyMaterialId, mode, lang);
+      setPreviewSimResult(data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsPreviewSimLoading(false);
+    }
+  };
+
+  const handleOpenAccessPreviewSim = () => {
+    setShowAccessPreviewModal(true);
+    fetchPreviewSim(previewModeSim, previewLangSim);
+  };
 
   useEffect(() => {
     AcademicTaxonomyApi.getCategories().then(setCategories).catch(console.error);
@@ -215,6 +317,32 @@ export const StudyMaterialFormPage: React.FC = () => {
             setTopicId(detail.primaryMapping.topicId);
             setKnowledgeAreaId(detail.primaryMapping.knowledgeAreaId || '');
           }
+
+          // Fetch Access Policy & Monetization Settings
+          StudyMaterialApi.getAccessPolicy(studyMaterialId)
+            .then((policy) => {
+              if (policy) {
+                setAccessType(policy.accessType);
+                setEntitlementKey(policy.entitlementKey);
+                setFreeMcqSampleCount(policy.freeMcqSampleCount || 0);
+                setFreeQuickRevisionSampleCount(policy.freeQuickRevisionSampleCount || 0);
+
+                const enConfig = policy.previewConfigs?.find((c: any) => c.language === 'en');
+                if (enConfig) {
+                  if (enConfig.paywallTitle) setPaywallTitleEn(enConfig.paywallTitle);
+                  if (enConfig.paywallMessage) setPaywallMessageEn(enConfig.paywallMessage);
+                  if (enConfig.previewEndNodeId) setPreviewEndNodeIdEn(enConfig.previewEndNodeId);
+                }
+
+                const knConfig = policy.previewConfigs?.find((c: any) => c.language === 'kn');
+                if (knConfig) {
+                  if (knConfig.paywallTitle) setPaywallTitleKn(knConfig.paywallTitle);
+                  if (knConfig.paywallMessage) setPaywallMessageKn(knConfig.paywallMessage);
+                  if (knConfig.previewEndNodeId) setPreviewEndNodeIdKn(knConfig.previewEndNodeId);
+                }
+              }
+            })
+            .catch(console.error);
         })
         .catch((err) => setError(err.message))
         .finally(() => setIsLoading(false));
@@ -338,11 +466,25 @@ export const StudyMaterialFormPage: React.FC = () => {
             isPrimary: true,
           });
         }
+
+        // Save Access Policy & Monetization Settings
+        await StudyMaterialApi.updateAccessPolicy(studyMaterialId, {
+          accessType,
+          paywallTitleEn,
+          paywallMessageEn,
+          paywallTitleKn,
+          paywallMessageKn,
+          previewEndNodeIdEn: accessType === 'FREEMIUM' ? previewEndNodeIdEn : null,
+          previewEndNodeIdKn: accessType === 'FREEMIUM' ? previewEndNodeIdKn : null,
+          freeMcqSampleCount,
+          freeQuickRevisionSampleCount,
+        });
+
         setAutosaveStatus('SAVED');
         setLastSavedAt(new Date().toLocaleTimeString());
         navigate('/study-materials');
       } else {
-        await StudyMaterialApi.createStudyMaterial({
+        const created = await StudyMaterialApi.createStudyMaterial({
           contentType,
           initialEnglishLocale: enTitle
             ? {
@@ -373,6 +515,21 @@ export const StudyMaterialFormPage: React.FC = () => {
                 }
               : undefined,
         });
+
+        if (created?.id) {
+          await StudyMaterialApi.updateAccessPolicy(created.id, {
+            accessType,
+            paywallTitleEn,
+            paywallMessageEn,
+            paywallTitleKn,
+            paywallMessageKn,
+            previewEndNodeIdEn: accessType === 'FREEMIUM' ? previewEndNodeIdEn : null,
+            previewEndNodeIdKn: accessType === 'FREEMIUM' ? previewEndNodeIdKn : null,
+            freeMcqSampleCount,
+            freeQuickRevisionSampleCount,
+          });
+        }
+
         navigate('/study-materials');
       }
     } catch (err: any) {
@@ -967,6 +1124,328 @@ export const StudyMaterialFormPage: React.FC = () => {
           </div>
         </Card>
 
+        {/* PROMPT 9 — Access & Monetization Card */}
+        <Card style={{ borderTop: '4px solid #8B5CF6' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E6EAF0', paddingBottom: '14px', marginBottom: '16px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Coins size={20} color="#8B5CF6" />
+                Access & Monetization
+              </h3>
+              <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748B' }}>
+                Configure Commercial Access Rules, Free Preview Boundaries, and Paywall Messaging across languages.
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {isEditing && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenAccessPreviewSim}
+                  leftIcon={<Eye size={14} color="#8B5CF6" />}
+                >
+                  Preview Access
+                </Button>
+              )}
+              <Badge
+                label={accessType === 'FREE' ? 'Completely Free' : accessType === 'PAID' ? 'Completely Paid' : 'Freemium'}
+                variant={accessType === 'FREE' ? 'success' : accessType === 'PAID' ? 'error' : 'warning'}
+              />
+            </div>
+          </div>
+
+          {/* Selectable Commercial Access Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+            {/* COMPLETELY FREE */}
+            <div
+              onClick={() => {
+                setAccessType('FREE');
+                markUnsaved();
+              }}
+              style={{
+                border: accessType === 'FREE' ? '2px solid #10B981' : '1px solid #E2E8F0',
+                backgroundColor: accessType === 'FREE' ? '#ECFDF5' : '#FFFFFF',
+                borderRadius: '10px',
+                padding: '16px',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: accessType === 'FREE' ? '#10B981' : '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Globe size={16} color={accessType === 'FREE' ? '#FFFFFF' : '#64748B'} />
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#065F46' }}>Completely Free</div>
+              </div>
+              <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>
+                Entire published Study Material is available to readers without a paid entitlement.
+              </p>
+            </div>
+
+            {/* COMPLETELY PAID */}
+            <div
+              onClick={() => {
+                setAccessType('PAID');
+                markUnsaved();
+              }}
+              style={{
+                border: accessType === 'PAID' ? '2px solid #EF2323' : '1px solid #E2E8F0',
+                backgroundColor: accessType === 'PAID' ? '#FEF2F2' : '#FFFFFF',
+                borderRadius: '10px',
+                padding: '16px',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: accessType === 'PAID' ? '#EF2323' : '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Lock size={16} color={accessType === 'PAID' ? '#FFFFFF' : '#64748B'} />
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#991B1B' }}>Completely Paid</div>
+              </div>
+              <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>
+                Only title, summary and teaser are available without entitlement. Full body requires access.
+              </p>
+            </div>
+
+            {/* FREEMIUM */}
+            <div
+              onClick={() => {
+                setAccessType('FREEMIUM');
+                markUnsaved();
+              }}
+              style={{
+                border: accessType === 'FREEMIUM' ? '2px solid #F59E0B' : '1px solid #E2E8F0',
+                backgroundColor: accessType === 'FREEMIUM' ? '#FFFBEB' : '#FFFFFF',
+                borderRadius: '10px',
+                padding: '16px',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <div style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: accessType === 'FREEMIUM' ? '#F59E0B' : '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Sliders size={16} color={accessType === 'FREEMIUM' ? '#FFFFFF' : '#64748B'} />
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#92400E' }}>Freemium</div>
+              </div>
+              <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>
+                Allow part of the Study Material to be read before requiring access at a custom section boundary.
+              </p>
+            </div>
+          </div>
+
+          {/* READ-ONLY ENTITLEMENT METADATA */}
+          {(accessType === 'PAID' || accessType === 'FREEMIUM') && (
+            <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 16px', marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <ShieldCheck size={18} color="#8B5CF6" />
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155' }}>Generated Entitlement Key</div>
+                  <div style={{ fontSize: '11px', fontFamily: 'monospace', color: '#64748B', marginTop: '2px' }}>
+                    {entitlementKey || `STUDY_MATERIAL:${studyMaterialId || 'AUTO_ID'}:FULL`}
+                  </div>
+                </div>
+              </div>
+              <Badge label="Server Managed" variant="neutral" />
+            </div>
+          )}
+
+          {/* FREEMIUM PREVIEW BOUNDARY CONFIGURATION PANELS */}
+          {accessType === 'FREEMIUM' && (
+            <div style={{ display: 'grid', gridTemplateColumns: isDesktop ? '1fr 1fr' : '1fr', gap: '20px', marginBottom: '20px' }}>
+              {/* ENGLISH PREVIEW BOUNDARY PANEL */}
+              <div style={{ border: '1px solid #3B82F6', borderRadius: '10px', padding: '16px', backgroundColor: '#EFF6FF' }}>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#1E40AF', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>🇬🇧</span> English Free Preview Boundary
+                </div>
+
+                <FormField label="Free Preview Ends After Section">
+                  <Select
+                    value={previewEndNodeIdEn}
+                    onChange={(e) => {
+                      setPreviewEndNodeIdEn(e.target.value);
+                      markUnsaved();
+                    }}
+                    options={[
+                      { value: '', label: 'Select Boundary Node...' },
+                      ...enOutline.map((item: any) => ({
+                        value: item.nodeId,
+                        label: `${item.label} (${item.location})`,
+                      })),
+                    ]}
+                  />
+                </FormField>
+
+                {/* WORD STATISTICS */}
+                <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #DBEAFE', display: 'flex', justifyContent: 'space-around', textAlign: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#10B981' }}>{enStats.freeWordCount}</div>
+                    <div style={{ fontSize: '11px', color: '#64748B' }}>Free Words</div>
+                  </div>
+                  <div style={{ borderLeft: '1px solid #E2E8F0' }} />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#EF2323' }}>{enStats.lockedWordCount}</div>
+                    <div style={{ fontSize: '11px', color: '#64748B' }}>Locked Words</div>
+                  </div>
+                  <div style={{ borderLeft: '1px solid #E2E8F0' }} />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#3B82F6' }}>{enStats.freePercentage}%</div>
+                    <div style={{ fontSize: '11px', color: '#64748B' }}>Free Ratio</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* KANNADA PREVIEW BOUNDARY PANEL */}
+              <div style={{ border: '1px solid #059669', borderRadius: '10px', padding: '16px', backgroundColor: '#ECFDF5' }}>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#065F46', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>🇮🇳</span> ಕನ್ನಡ ಉಚಿತ ಮುನ್ನೋಟದ ಗಡಿ
+                </div>
+
+                <FormField label="ಉಚಿತ ಮುನ್ನೋಟ ಕೊನೆಗೊಳ್ಳುವ ವಿಭಾಗ">
+                  <Select
+                    value={previewEndNodeIdKn}
+                    onChange={(e) => {
+                      setPreviewEndNodeIdKn(e.target.value);
+                      markUnsaved();
+                    }}
+                    options={[
+                      { value: '', label: 'ವಿಭಾಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ...' },
+                      ...knOutline.map((item: any) => ({
+                        value: item.nodeId,
+                        label: `${item.label} (${item.location})`,
+                      })),
+                    ]}
+                  />
+                </FormField>
+
+                {/* WORD STATISTICS */}
+                <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #A7F3D0', display: 'flex', justifyContent: 'space-around', textAlign: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#10B981' }}>{knStats.freeWordCount}</div>
+                    <div style={{ fontSize: '11px', color: '#64748B' }}>Free Words</div>
+                  </div>
+                  <div style={{ borderLeft: '1px solid #E2E8F0' }} />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#EF2323' }}>{knStats.lockedWordCount}</div>
+                    <div style={{ fontSize: '11px', color: '#64748B' }}>Locked Words</div>
+                  </div>
+                  <div style={{ borderLeft: '1px solid #E2E8F0' }} />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#059669' }}>{knStats.freePercentage}%</div>
+                    <div style={{ fontSize: '11px', color: '#64748B' }}>Free Ratio</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* PAYWALL MESSAGING INPUTS FOR PAID AND FREEMIUM */}
+          {(accessType === 'PAID' || accessType === 'FREEMIUM') && (
+            <div style={{ border: '1px solid #E2E8F0', borderRadius: '10px', padding: '16px', backgroundColor: '#F8FAFC', marginBottom: '20px' }}>
+              <div style={{ fontWeight: 700, fontSize: '13px', color: '#334155', marginBottom: '12px' }}>
+                Localized Paywall Title & Message Configuration
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: isDesktop ? '1fr 1fr' : '1fr', gap: '16px' }}>
+                <div>
+                  <FormField label="English Paywall Title">
+                    <Input
+                      value={paywallTitleEn}
+                      onChange={(e) => {
+                        setPaywallTitleEn(e.target.value);
+                        markUnsaved();
+                      }}
+                      placeholder="Unlock Full English Content"
+                    />
+                  </FormField>
+                  <FormField label="English Paywall Message">
+                    <Textarea
+                      value={paywallMessageEn}
+                      onChange={(e) => {
+                        setPaywallMessageEn(e.target.value);
+                        markUnsaved();
+                      }}
+                      rows={2}
+                      placeholder="Access complete English study material..."
+                    />
+                  </FormField>
+                </div>
+
+                <div>
+                  <FormField label="Kannada Paywall Title (ಕನ್ನಡ ಶೀರ್ಷಿಕೆ)">
+                    <Input
+                      value={paywallTitleKn}
+                      onChange={(e) => {
+                        setPaywallTitleKn(e.target.value);
+                        markUnsaved();
+                      }}
+                      placeholder="ಸಂಪೂರ್ಣ ಕನ್ನಡ ವಿಷಯವನ್ನು ವೀಕ್ಷಿಸಿ"
+                    />
+                  </FormField>
+                  <FormField label="Kannada Paywall Message (ಕನ್ನಡ ಸಂದೇಶ)">
+                    <Textarea
+                      value={paywallMessageKn}
+                      onChange={(e) => {
+                        setPaywallMessageKn(e.target.value);
+                        markUnsaved();
+                      }}
+                      rows={2}
+                      placeholder="ಸಂಪೂರ್ಣ ವಿಷಯವನ್ನು ಓದಲು ಪ್ರವೇಶ ಪಡೆಯಿರಿ..."
+                    />
+                  </FormField>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* FUTURE LEARNING SAMPLES SETTINGS */}
+          <div style={{ border: '1px solid #E2E8F0', borderRadius: '10px', padding: '16px', backgroundColor: '#FAFAFA' }}>
+            <div style={{ fontWeight: 700, fontSize: '13px', color: '#334155', marginBottom: '4px' }}>
+              Future Learning Samples
+            </div>
+            <p style={{ margin: '0 0 12px 0', fontSize: '11px', color: '#64748B' }}>
+              Configure sample counts for upcoming MCQ and Quick Revision modules.
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+              <FormField label="Free MCQ Samples (0–50)">
+                <Input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={freeMcqSampleCount}
+                  onChange={(e) => {
+                    setFreeMcqSampleCount(Math.min(50, Math.max(0, parseInt(e.target.value) || 0)));
+                    markUnsaved();
+                  }}
+                />
+                <span style={{ fontSize: '11px', color: '#64748B', display: 'block', marginTop: '4px' }}>
+                  This setting will be applied when MCQ linking becomes available.
+                </span>
+              </FormField>
+
+              <FormField label="Free Quick Revision Cards (0–50)">
+                <Input
+                  type="number"
+                  min={0}
+                  max={50}
+                  value={freeQuickRevisionSampleCount}
+                  onChange={(e) => {
+                    setFreeQuickRevisionSampleCount(Math.min(50, Math.max(0, parseInt(e.target.value) || 0)));
+                    markUnsaved();
+                  }}
+                />
+                <span style={{ fontSize: '11px', color: '#64748B', display: 'block', marginTop: '4px' }}>
+                  This setting will be applied when Quick Revision integration becomes available.
+                </span>
+              </FormField>
+            </div>
+          </div>
+        </Card>
+
         {/* D. Related Practice & MCQs (Deferred Integration State for Prompt 8) */}
         <Card style={{ backgroundColor: '#FAF9FF', border: '1px solid #E2E8F0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: '12px', marginBottom: '16px' }}>
@@ -1021,6 +1500,8 @@ export const StudyMaterialFormPage: React.FC = () => {
             <span>Material ID: <strong style={{ color: '#111827', fontFamily: 'monospace' }}>{code || 'Auto-generated on save'}</strong></span>
             <span>•</span>
             <span>Type: <strong>{contentType}</strong></span>
+            <span>•</span>
+            <span>Access: <strong style={{ color: accessType === 'FREE' ? '#059669' : accessType === 'PAID' ? '#DC2626' : '#D97706' }}>{accessType}</strong></span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1034,6 +1515,115 @@ export const StudyMaterialFormPage: React.FC = () => {
           </div>
         </div>
       </form>
+
+      {/* PROMPT 9 — ACCESS PREVIEW SIMULATOR MODAL */}
+      {showAccessPreviewModal && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', width: '100%', maxWidth: '800px', maxHeight: '90vh', overflowY: 'auto', padding: '24px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #E2E8F0', paddingBottom: '14px', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Eye size={20} color="#8B5CF6" />
+                  Access Preview Simulator
+                </h3>
+                <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748B' }}>
+                  Simulate access resolution for different user entitlement states and languages.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAccessPreviewModal(false)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', fontSize: '18px' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+              <FormField label="Simulate User Role / State">
+                <Select
+                  value={previewModeSim}
+                  onChange={(e) => {
+                    setPreviewModeSim(e.target.value as any);
+                    fetchPreviewSim(e.target.value, previewLangSim);
+                  }}
+                  options={[
+                    { value: 'ANONYMOUS_VISITOR', label: 'Anonymous Visitor (Unauthenticated)' },
+                    { value: 'FREE_USER', label: 'Registered Free User (No Entitlement)' },
+                    { value: 'ENTITLED_USER', label: 'Entitled User (Active Subscription)' },
+                    { value: 'FULL_ADMIN_PREVIEW', label: 'Super Admin Full Content Preview' },
+                  ]}
+                />
+              </FormField>
+
+              <FormField label="Target Language">
+                <Select
+                  value={previewLangSim}
+                  onChange={(e) => {
+                    const l = e.target.value as 'en' | 'kn';
+                    setPreviewLangSim(l);
+                    fetchPreviewSim(previewModeSim, l);
+                  }}
+                  options={[
+                    { value: 'en', label: '🇬🇧 English (ಆಂಗ್ಲ)' },
+                    { value: 'kn', label: '🇮🇳 Kannada (ಕನ್ನಡ)' },
+                  ]}
+                />
+              </FormField>
+            </div>
+
+            {/* SIMULATED API RESPONSE PREVIEW */}
+            <div style={{ border: '1px solid #E2E8F0', borderRadius: '8px', padding: '16px', backgroundColor: '#F8FAFC' }}>
+              {isPreviewSimLoading ? (
+                <LoadingSpinner />
+              ) : previewSimResult ? (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <Badge label={`Access Type: ${previewSimResult.accessResult?.accessType}`} variant="info" />
+                      <Badge label={`Access State: ${previewSimResult.accessResult?.accessState}`} variant={previewSimResult.accessResult?.accessState === 'FULL_ACCESS' || previewSimResult.accessResult?.accessState === 'FREE_ACCESS' ? 'success' : 'error'} />
+                    </div>
+                    <span style={{ fontSize: '11px', color: '#64748B' }}>
+                      Entitled: <strong>{previewSimResult.accessResult?.entitled ? 'YES' : 'NO'}</strong>
+                    </span>
+                  </div>
+
+                  {/* Paywall Banner if Locked or Preview */}
+                  {previewSimResult.accessResult?.paywall && (
+                    <div style={{ backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '8px', padding: '12px', marginBottom: '12px', color: '#991B1B' }}>
+                      <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>
+                        🔒 {previewSimResult.accessResult.paywall.title}
+                      </div>
+                      <div style={{ fontSize: '12px' }}>{previewSimResult.accessResult.paywall.message}</div>
+                      <div style={{ fontSize: '11px', marginTop: '6px', fontWeight: 600, color: '#B91C1C' }}>
+                        Notice: {previewSimResult.accessResult.paywall.callToActionNotice}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Document Body Snippet */}
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                    Returned Server Payload Body:
+                  </div>
+                  <pre style={{ backgroundColor: '#0F172A', color: '#38BDF8', padding: '12px', borderRadius: '6px', fontSize: '11px', overflowX: 'auto', maxHeight: '200px' }}>
+                    {JSON.stringify(previewSimResult.accessResult?.freeContentJson || previewSimResult.accessResult?.fullContentJson || { note: 'No protected body content returned by server.' }, null, 2)}
+                  </pre>
+                </div>
+              ) : (
+                <div style={{ textAlign: 'center', color: '#64748B', fontSize: '13px', padding: '20px' }}>
+                  Click below to load simulated backend access response.
+                </div>
+              )}
+            </div>
+
+            <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+              <Button type="button" onClick={() => setShowAccessPreviewModal(false)}>
+                Close Simulator
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -56,7 +56,10 @@ export type PermissionKey =
   | 'study_materials.submit_review'
   | 'study_materials.review'
   | 'study_materials.approve'
-  | 'study_materials.publish';
+  | 'study_materials.publish'
+  | 'study_materials.access.manage'
+  | 'study_materials.access.preview'
+  | 'study_materials.access.override';
 
 export interface StudentLanguagePreference {
   language: PreparationLanguage;

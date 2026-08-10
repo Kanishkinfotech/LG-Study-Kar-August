@@ -209,10 +209,10 @@ describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Int
   });
 
   describe('1. Permissions & RBAC', () => {
-    it('confirms 33 total system permissions are seeded idempotently', async () => {
+    it('confirms total system permissions are seeded idempotently', async () => {
       await seedDatabase();
       const perms = await prisma.permission.findMany();
-      expect(perms.length).toBe(43);
+      expect(perms.length).toBe(46);
 
       const syllPerm = perms.find((p) => p.code === 'exams.syllabus.manage');
       expect(syllPerm).toBeDefined();

@@ -1,10 +1,18 @@
 import { Request, Response, NextFunction } from 'express';
 import { sendError } from '../utils/response';
 
-export interface AppError extends Error {
-  statusCode?: number;
-  code?: string;
+export class AppError extends Error {
+  statusCode: number;
+  code: string;
   details?: unknown;
+
+  constructor(message: string, statusCode: number = 400, code: string = 'BAD_REQUEST', details?: unknown) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+    this.name = 'AppError';
+  }
 }
 
 export function errorHandler(

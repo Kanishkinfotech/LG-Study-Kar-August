@@ -355,4 +355,106 @@ router.delete('/:studyMaterialId', requirePermission('study_materials.delete_dra
   }
 });
 
+// Prompt 9 — Access Policy & Monetization Endpoints
+router.get(
+  '/:studyMaterialId/access-policy',
+  requirePermission('study_materials.access.manage', 'study_materials.access.preview', 'study_materials.view'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { StudyMaterialAccessService } = await import('../services/study-material-access.service');
+      const policy = await StudyMaterialAccessService.getAccessPolicy(p(req.params.studyMaterialId));
+      return res.json({ success: true, data: policy, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+router.put(
+  '/:studyMaterialId/access-policy',
+  requirePermission('study_materials.access.manage'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { StudyMaterialAccessService } = await import('../services/study-material-access.service');
+      const updated = await StudyMaterialAccessService.updateAccessPolicy(
+        p(req.params.studyMaterialId),
+        req.body,
+        req.user!.userId
+      );
+      return res.json({ success: true, data: updated, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+router.get(
+  '/:studyMaterialId/access-preview',
+  requirePermission('study_materials.access.preview', 'study_materials.access.manage'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { StudyMaterialAccessService } = await import('../services/study-material-access.service');
+      const previewMode = (req.query.mode as any) || 'ANONYMOUS_VISITOR';
+      const language = (req.query.language as any) || 'en';
+
+      const result = await StudyMaterialAccessService.resolveAccessAndContent({
+        slugOrId: p(req.params.studyMaterialId),
+        language,
+        previewMode,
+      });
+
+      return res.json({ success: true, data: result, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+router.get(
+  '/:studyMaterialId/locales/:language/revisions/:revisionId/preview-outline',
+  requirePermission('study_materials.access.manage', 'study_materials.access.preview'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { StudyMaterialAccessService } = await import('../services/study-material-access.service');
+      const outline = await StudyMaterialAccessService.getPreviewOutline(
+        p(req.params.studyMaterialId),
+        p(req.params.language) as 'en' | 'kn',
+        p(req.params.revisionId)
+      );
+      return res.json({ success: true, data: outline, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
+router.post(
+  '/:studyMaterialId/access-policy/validate',
+  requirePermission('study_materials.access.manage', 'study_materials.access.preview'),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const { StudyMaterialAccessService } = await import('../services/study-material-access.service');
+      const { evaluateStudyMaterialAccessReadiness } = await import('@study-karnataka/validation');
+
+      const policy = await StudyMaterialAccessService.getAccessPolicy(p(req.params.studyMaterialId));
+      const material = await StudyMaterialService.getStudyMaterialById(p(req.params.studyMaterialId));
+
+      const locales = [
+        material.englishRevision ? { language: 'en', contentJson: material.englishRevision.contentJson, isCurrentPublished: true } : null,
+        material.kannadaRevision ? { language: 'kn', contentJson: material.kannadaRevision.contentJson, isCurrentPublished: true } : null,
+      ].filter(Boolean) as any[];
+
+      const readiness = evaluateStudyMaterialAccessReadiness(
+        policy.accessType as any,
+        policy.previewConfigs || [],
+        locales
+      );
+
+      return res.json({ success: true, data: readiness, timestamp: new Date().toISOString() });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  }
+);
+
 export default router;

@@ -1024,11 +1024,73 @@ model StudyMaterial {
 
   locales          StudyMaterialLocale[]
   taxonomyMappings StudyMaterialTaxonomyMapping[]
+  accessPolicy     StudyMaterialAccessPolicy?
 
   @@index([code])
   @@index([contentType, recordStatus])
   @@index([updatedAt])
   @@map("study_materials")
+}
+
+enum StudyMaterialAccessType {
+  FREE
+  PAID
+  FREEMIUM
+}
+
+enum StudyMaterialPreviewMode {
+  FULL
+  SUMMARY_ONLY
+  CONTENT_BOUNDARY
+}
+
+model StudyMaterialAccessPolicy {
+  id                           String                  @id @default(uuid())
+  studyMaterialId              String                  @unique
+  accessType                   StudyMaterialAccessType @default(FREE)
+  entitlementKey               String                  @unique
+  teaserMode                   String                  @default("SUMMARY_ONLY")
+  freeMcqSampleCount           Int                     @default(0)
+  freeQuickRevisionSampleCount Int                     @default(0)
+  isActive                     Boolean                 @default(true)
+  version                      Int                     @default(1)
+  createdByAdminId             String?
+  updatedByAdminId             String?
+  createdAt                    DateTime                @default(now())
+  updatedAt                    DateTime                @updatedAt
+
+  studyMaterial  StudyMaterial                       @relation(fields: [studyMaterialId], references: [id], onDelete: Cascade)
+  previewConfigs StudyMaterialLocalePreviewConfig[]
+
+  @@index([studyMaterialId])
+  @@index([accessType])
+  @@index([entitlementKey])
+  @@map("study_material_access_policies")
+}
+
+model StudyMaterialLocalePreviewConfig {
+  id                  String                   @id @default(uuid())
+  accessPolicyId      String
+  localeRevisionId    String
+  language            String
+  previewMode         StudyMaterialPreviewMode @default(FULL)
+  previewEndNodeId    String?
+  previewEndInclusive Boolean                  @default(true)
+  paywallTitle        String?
+  paywallMessage      String?                  @db.Text
+  version             Int                      @default(1)
+  createdByAdminId    String?
+  updatedByAdminId    String?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  accessPolicy   StudyMaterialAccessPolicy   @relation(fields: [accessPolicyId], references: [id], onDelete: Cascade)
+  localeRevision StudyMaterialLocaleRevision @relation(fields: [localeRevisionId], references: [id], onDelete: Cascade)
+
+  @@unique([accessPolicyId, localeRevisionId])
+  @@index([accessPolicyId])
+  @@index([localeRevisionId])
+  @@map("study_material_locale_preview_configs")
 }
 
 model StudyMaterialLocale {
@@ -1105,6 +1167,7 @@ model StudyMaterialLocaleRevision {
   sourceRevision        StudyMaterialLocaleRevision?      @relation("RevisionHistory", fields: [sourceRevisionId], references: [id], onDelete: SetNull)
   derivedRevisions      StudyMaterialLocaleRevision[]     @relation("RevisionHistory")
   reviewEvents          StudyMaterialReviewEvent[]
+  previewConfigs        StudyMaterialLocalePreviewConfig[]
 
   @@unique([studyMaterialLocaleId, revisionNumber])
   @@index([studyMaterialLocaleId, status])

@@ -463,12 +463,12 @@ describe('Development Prompt 4 — Exam Stages, Papers & Exam Pattern Integratio
       expect(actions).toContain('CLONE_PATTERN_REVISION');
     });
 
-    it('confirms re-running seed creates no duplicate permissions and total permissions equal 32', async () => {
+    it('confirms re-running seed creates no duplicate permissions and total permissions equal 46', async () => {
       const { seedDatabase } = await import('@study-karnataka/database');
       await seedDatabase();
 
       const permissionsCount = await prisma.permission.count();
-      expect(permissionsCount).toBe(43);
+      expect(permissionsCount).toBe(46);
     });
   });
 });

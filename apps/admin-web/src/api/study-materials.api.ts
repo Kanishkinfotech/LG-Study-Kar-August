@@ -243,4 +243,35 @@ export const StudyMaterialApi = {
     const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId}/review-events`);
     return res.data! || [];
   },
+
+  getAccessPolicy: async (id: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/access-policy`);
+    return res.data!;
+  },
+
+  updateAccessPolicy: async (id: string, payload: any) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/access-policy`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return res.data!;
+  },
+
+  getAccessPreview: async (id: string, mode: string, language: 'en' | 'kn') => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/access-preview?mode=${mode}&language=${language}`);
+    return res.data!;
+  },
+
+  getPreviewOutline: async (id: string, language: 'en' | 'kn', revisionId?: string) => {
+    const revParam = revisionId ? `?revisionId=${revisionId}` : '';
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/locales/${language}/revisions/${revisionId || 'published'}/preview-outline${revParam}`);
+    return res.data! || [];
+  },
+
+  validateAccessPolicy: async (id: string) => {
+    const res: ApiResponse<any> = await fetchWithAuth(`${API_BASE}/${id}/access-policy/validate`, {
+      method: 'POST',
+    });
+    return res.data!;
+  },
 };
