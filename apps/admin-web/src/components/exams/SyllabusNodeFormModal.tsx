@@ -7,6 +7,16 @@ import {
   ExamPaper,
 } from '@study-karnataka/shared-types';
 import { CreateNodePayload } from '../../services/examSyllabusApi';
+import {
+  Drawer,
+  FormField,
+  Input,
+  Select,
+  Textarea,
+  Switch,
+  Button,
+  Badge,
+} from '@study-karnataka/ui';
 
 interface SyllabusNodeFormModalProps {
   isOpen: boolean;
@@ -14,10 +24,28 @@ interface SyllabusNodeFormModalProps {
   onSubmit: (payload: CreateNodePayload) => Promise<void>;
   initialData?: ExamSyllabusNode | null;
   parentId?: string | null;
+  parentNode?: ExamSyllabusNode | null;
   stages?: ExamStage[];
   papers?: ExamPaper[];
   isSubmitting?: boolean;
 }
+
+const nodeTypeOptions = [
+  { label: 'Subject', value: 'SUBJECT' },
+  { label: 'Section', value: 'SECTION' },
+  { label: 'Unit', value: 'UNIT' },
+  { label: 'Topic', value: 'TOPIC' },
+  { label: 'Subtopic', value: 'SUBTOPIC' },
+  { label: 'Knowledge Area', value: 'KNOWLEDGE_AREA' },
+  { label: 'Theme', value: 'THEME' },
+  { label: 'Other', value: 'OTHER' },
+];
+
+const scopeTypeOptions = [
+  { label: 'Global (Entire Exam)', value: 'GLOBAL' },
+  { label: 'Stage Scope (Specific Stage)', value: 'STAGE' },
+  { label: 'Paper Scope (Specific Paper)', value: 'PAPER' },
+];
 
 export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
   isOpen,
@@ -25,6 +53,7 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
   onSubmit,
   initialData,
   parentId,
+  parentNode,
   stages = [],
   papers = [],
   isSubmitting = false,
@@ -45,7 +74,12 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
   const [sourceReference, setSourceReference] = useState('');
   const [displayOrder, setDisplayOrder] = useState<number>(1);
   const [isActive, setIsActive] = useState<boolean>(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Field level validation errors
+  const [codeError, setCodeError] = useState<string | undefined>();
+  const [nameEnError, setNameEnError] = useState<string | undefined>();
+  const [nameKnError, setNameKnError] = useState<string | undefined>();
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -83,31 +117,37 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
       setDisplayOrder(1);
       setIsActive(true);
     }
-    setErrorMessage(null);
+    setCodeError(undefined);
+    setNameEnError(undefined);
+    setNameKnError(undefined);
+    setFormError(null);
   }, [initialData, parentId, isOpen]);
 
   const handleCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Automatically sanitize code input by replacing spaces with underscores
     const sanitized = e.target.value.toUpperCase().replace(/\s+/g, '_');
     setCode(sanitized);
+    if (sanitized.trim()) setCodeError(undefined);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
+    setFormError(null);
 
+    let hasError = false;
     if (!code.trim()) {
-      setErrorMessage('Node Code is required.');
-      return;
+      setCodeError('Node Code is required.');
+      hasError = true;
     }
     if (!nameEn.trim()) {
-      setErrorMessage('English Node Name is required.');
-      return;
+      setNameEnError('English Node Name is required.');
+      hasError = true;
     }
     if (!nameKn.trim()) {
-      setErrorMessage('Kannada Node Name is required.');
-      return;
+      setNameKnError('Kannada Node Name is required.');
+      hasError = true;
     }
+
+    if (hasError) return;
 
     try {
       const payload: CreateNodePayload = {
@@ -137,286 +177,276 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
       if (typeof msg === 'object') {
         msg = JSON.stringify(msg);
       }
-      setErrorMessage(msg);
+      setFormError(msg);
     }
   };
 
-  if (!isOpen) return null;
+  const stageOptions = [
+    { label: '-- Select Stage --', value: '' },
+    ...stages.map((st) => ({ label: `${st.nameEn} (${st.code})`, value: st.id })),
+  ];
+
+  const paperOptions = [
+    { label: '-- Select Paper --', value: '' },
+    ...papers.map((p) => ({ label: `${p.nameEn} (${p.code})`, value: p.id })),
+  ];
+
+  const drawerTitle = initialData
+    ? 'Edit Syllabus Node'
+    : parentId
+    ? 'Add Child Syllabus Node'
+    : 'Add Root Subject Node';
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center pb-4 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-900">
-            {initialData ? 'Edit Syllabus Node' : parentId ? 'Add Child Syllabus Node' : 'Add Root Subject Node'}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 font-bold text-xl"
-          >
-            &times;
-          </button>
-        </div>
-
-        {errorMessage && (
-          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
-            {errorMessage}
+    <Drawer isOpen={isOpen} onClose={onClose} title={drawerTitle}>
+      <div className="space-y-6 pb-12">
+        {/* Parent Node Header Card */}
+        {parentNode && (
+          <div className="p-3.5 bg-[#EAF3F9] border border-[#084B7A]/20 rounded-xl space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-[#084B7A] uppercase tracking-wider">Parent Node</span>
+              <Badge label={parentNode.nodeType} variant="info" />
+            </div>
+            <p className="text-sm font-bold text-slate-900">{parentNode.nameEn}</p>
+            <p className="text-xs font-medium text-slate-600">{parentNode.nameKn}</p>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Node Code <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={code}
-                onChange={handleCodeChange}
-                placeholder="e.g. HIST_KAR_MODERN"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono text-sm"
+        {/* Global Error Notice */}
+        {formError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium">
+            {formError}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* SECTION A: BASIC DETAILS */}
+          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
+            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+              Section A: Basic Node Identifiers & Scope
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField
+                label="Node Code"
                 required
-              />
-              <p className="text-xs text-gray-500 mt-1">Spaces automatically convert to underscores (_)</p>
+                error={codeError}
+                helperText="Spaces automatically convert to underscores (_)"
+              >
+                <Input
+                  type="text"
+                  value={code}
+                  onChange={handleCodeChange}
+                  placeholder="e.g. HIST_KAR_MODERN"
+                  style={{ fontFamily: 'monospace', height: '44px' }}
+                  error={Boolean(codeError)}
+                />
+              </FormField>
+
+              <FormField label="Node Type" required>
+                <Select
+                  options={nodeTypeOptions}
+                  value={nodeType}
+                  onChange={(e) => setNodeType(e.target.value as ExamSyllabusNodeType)}
+                  style={{ height: '44px' }}
+                />
+              </FormField>
             </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Node Type <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={nodeType}
-                onChange={(e) => setNodeType(e.target.value as ExamSyllabusNodeType)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-              >
-                <option value="SUBJECT">SUBJECT</option>
-                <option value="SECTION">SECTION</option>
-                <option value="UNIT">UNIT</option>
-                <option value="TOPIC">TOPIC</option>
-                <option value="SUBTOPIC">SUBTOPIC</option>
-                <option value="KNOWLEDGE_AREA">KNOWLEDGE_AREA</option>
-                <option value="THEME">THEME</option>
-                <option value="OTHER">OTHER</option>
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Scope Type" required>
+                <Select
+                  options={scopeTypeOptions}
+                  value={scopeType}
+                  onChange={(e) => setScopeType(e.target.value as ExamSyllabusScopeType)}
+                  style={{ height: '44px' }}
+                />
+              </FormField>
+
+              {scopeType === 'STAGE' && (
+                <FormField label="Target Exam Stage" required>
+                  <Select
+                    options={stageOptions}
+                    value={examStageId}
+                    onChange={(e) => setExamStageId(e.target.value)}
+                    style={{ height: '44px' }}
+                  />
+                </FormField>
+              )}
+
+              {scopeType === 'PAPER' && (
+                <FormField label="Target Exam Paper" required>
+                  <Select
+                    options={paperOptions}
+                    value={examPaperId}
+                    onChange={(e) => setExamPaperId(e.target.value)}
+                    style={{ height: '44px' }}
+                  />
+                </FormField>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">
-                Scope Type <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={scopeType}
-                onChange={(e) => setScopeType(e.target.value as ExamSyllabusScopeType)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-              >
-                <option value="GLOBAL">GLOBAL (Entire Exam)</option>
-                <option value="STAGE">STAGE (Specific Stage)</option>
-                <option value="PAPER">PAPER (Specific Paper)</option>
-              </select>
-            </div>
+          {/* SECTION B: ENGLISH CONTENT */}
+          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
+            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+              Section B: English Content
+            </h3>
 
-            {scopeType === 'STAGE' && (
-              <div className="md:col-span-2">
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Target Exam Stage <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={examStageId}
-                  onChange={(e) => setExamStageId(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                  required
-                >
-                  <option value="">-- Select Stage --</option>
-                  {stages.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.nameEn} ({st.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {scopeType === 'PAPER' && (
-              <div className="md:col-span-2">
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Target Exam Paper <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={examPaperId}
-                  onChange={(e) => setExamPaperId(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                  required
-                >
-                  <option value="">-- Select Paper --</option>
-                  {papers.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nameEn} ({p.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-gray-200 pt-4">
-            <h3 className="text-sm font-bold text-gray-900 mb-2">Bilingual Names & Titles</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  English Name <span className="text-red-500">*</span>
-                </label>
-                <input
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="English Name" required error={nameEnError}>
+                <Input
                   type="text"
                   value={nameEn}
-                  onChange={(e) => setNameEn(e.target.value)}
+                  onChange={(e) => {
+                    setNameEn(e.target.value);
+                    if (e.target.value.trim()) setNameEnError(undefined);
+                  }}
                   placeholder="e.g. Modern History of Karnataka"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                  required
+                  style={{ height: '44px' }}
+                  error={Boolean(nameEnError)}
                 />
-              </div>
+              </FormField>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Kannada Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={nameKn}
-                  onChange={(e) => setNameKn(e.target.value)}
-                  placeholder="ಉದಾ. ಕರ್ನಾಟಕದ ಆಧುನಿಕ ಇತಿಹಾಸ"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  English Short Name (Optional)
-                </label>
-                <input
+              <FormField label="English Short Name (Optional)">
+                <Input
                   type="text"
                   value={shortNameEn}
                   onChange={(e) => setShortNameEn(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                  placeholder="e.g. Kar History"
+                  style={{ height: '44px' }}
                 />
-              </div>
+              </FormField>
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Kannada Short Name (Optional)
-                </label>
-                <input
+            <FormField label="English Description (Optional)">
+              <Textarea
+                rows={3}
+                value={descriptionEn}
+                onChange={(e) => setDescriptionEn(e.target.value)}
+                placeholder="Enter detailed English syllabus description..."
+                style={{ minHeight: '100px' }}
+              />
+            </FormField>
+
+            <FormField label="English Official Text (Optional)">
+              <Textarea
+                rows={2}
+                value={officialTextEn}
+                onChange={(e) => setOfficialTextEn(e.target.value)}
+                placeholder="Enter official gazette or notification text..."
+                style={{ minHeight: '80px' }}
+              />
+            </FormField>
+          </div>
+
+          {/* SECTION C: KANNADA CONTENT */}
+          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
+            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+              Section C: Kannada Content (ಕನ್ನಡ ವಿಷಯ)
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Kannada Name" required error={nameKnError}>
+                <Input
+                  type="text"
+                  value={nameKn}
+                  onChange={(e) => {
+                    setNameKn(e.target.value);
+                    if (e.target.value.trim()) setNameKnError(undefined);
+                  }}
+                  placeholder="ಉದಾ. ಕರ್ನಾಟಕದ ಆಧುನಿಕ ಇತಿಹಾಸ"
+                  style={{ height: '44px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+                  error={Boolean(nameKnError)}
+                />
+              </FormField>
+
+              <FormField label="Kannada Short Name (Optional)">
+                <Input
                   type="text"
                   value={shortNameKn}
                   onChange={(e) => setShortNameKn(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                  placeholder="ಉದಾ. ಕರ್ನಾ ಇತಿಹಾಸ"
+                  style={{ height: '44px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
                 />
-              </div>
+              </FormField>
             </div>
-          </div>
 
-          <div className="border-t border-gray-200 pt-4">
-            <h3 className="text-sm font-bold text-gray-900 mb-2">Descriptions & Official Text</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">English Description</label>
-                <textarea
-                  rows={2}
-                  value={descriptionEn}
-                  onChange={(e) => setDescriptionEn(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Kannada Description</label>
-                <textarea
-                  rows={2}
-                  value={descriptionKn}
-                  onChange={(e) => setDescriptionKn(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">English Official Text</label>
-                <textarea
-                  rows={2}
-                  value={officialTextEn}
-                  onChange={(e) => setOfficialTextEn(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Kannada Official Text</label>
-                <textarea
-                  rows={2}
-                  value={officialTextKn}
-                  onChange={(e) => setOfficialTextKn(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-gray-200 pt-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Source Reference</label>
-              <input
-                type="text"
-                value={sourceReference}
-                onChange={(e) => setSourceReference(e.target.value)}
-                placeholder="e.g. KPSC 2026 Notification Section 4.2"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+            <FormField label="Kannada Description (Optional)">
+              <Textarea
+                rows={3}
+                value={descriptionKn}
+                onChange={(e) => setDescriptionKn(e.target.value)}
+                placeholder="ವಿವರವಾದ ಕನ್ನಡ ಪಠ್ಯಕ್ರಮ ವಿವರಣೆಯನ್ನು ನಮೂದಿಸಿ..."
+                style={{ minHeight: '100px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Display Order</label>
-              <input
-                type="number"
-                min={1}
-                value={displayOrder}
-                onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 1)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+            <FormField label="Kannada Official Text (Optional)">
+              <Textarea
+                rows={2}
+                value={officialTextKn}
+                onChange={(e) => setOfficialTextKn(e.target.value)}
+                placeholder="ಅಧಿಕೃತ ಗೆಜೆಟ್ ಅಥವಾ ಅಧಿಸೂಚನೆ ಪಠ್ಯವನ್ನು ನಮೂದಿಸಿ..."
+                style={{ minHeight: '80px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
               />
+            </FormField>
+          </div>
+
+          {/* SECTION D: SOURCE & ORDERING */}
+          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
+            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+              Section D: Source Reference & Ordering
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Source Reference (Optional)">
+                <Input
+                  type="text"
+                  value={sourceReference}
+                  onChange={(e) => setSourceReference(e.target.value)}
+                  placeholder="e.g. KPSC 2026 Notification Section 4.2"
+                  style={{ height: '44px' }}
+                />
+              </FormField>
+
+              <FormField label="Display Order">
+                <Input
+                  type="number"
+                  min={1}
+                  value={displayOrder}
+                  onChange={(e) => setDisplayOrder(parseInt(e.target.value) || 1)}
+                  style={{ height: '44px' }}
+                />
+              </FormField>
             </div>
 
-            <div className="flex items-center pt-5">
-              <label className="flex items-center space-x-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
-                  className="w-4 h-4 text-amber-600 rounded border-gray-300 focus:ring-amber-500"
-                />
-                <span className="text-sm font-semibold text-gray-700">Active Status</span>
-              </label>
+            {/* Styled Switch for Active Status */}
+            <div className="pt-2 border-t border-slate-100">
+              <Switch
+                checked={isActive}
+                onChange={(checked) => setIsActive(checked)}
+                label="Active Node"
+              />
+              <p className="text-xs text-slate-500 mt-1 pl-12">
+                Inactive nodes remain available to administrators but are excluded from public syllabus output.
+              </p>
             </div>
           </div>
 
-          <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-            >
+          {/* Drawer Actions */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#DCE6EE]">
+            <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-amber-600 border border-transparent rounded-md hover:bg-amber-700 disabled:opacity-50"
-            >
+            </Button>
+            <Button type="submit" variant="primary" isLoading={isSubmitting} disabled={isSubmitting}>
               {isSubmitting ? 'Saving...' : initialData ? 'Update Node' : 'Create Node'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
-    </div>
+    </Drawer>
   );
 };
+
+export default SyllabusNodeFormModal;
