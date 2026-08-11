@@ -19,11 +19,14 @@
     "db:seed": "pnpm --filter @study-karnataka/database db:seed",
     "db:seed:demo": "pnpm --filter @study-karnataka/database db:seed:demo",
     "db:demo:cleanup": "pnpm --filter @study-karnataka/database db:demo:cleanup",
+    "db:seed:syllabus-demo": "pnpm --filter @study-karnataka/database db:seed:syllabus-demo",
+    "db:cleanup:syllabus-demo": "pnpm --filter @study-karnataka/database db:cleanup:syllabus-demo",
     "database:migrate": "pnpm db:migrate:dev",
     "database:seed": "pnpm db:seed"
   },
   "devDependencies": {
     "dotenv-cli": "^11.0.0",
+    "playwright": "^1.62.1",
     "prettier": "^3.5.0",
     "typescript": "^5.7.3"
   },

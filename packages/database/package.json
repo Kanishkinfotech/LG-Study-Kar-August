@@ -24,7 +24,9 @@
     "db:migrate:deploy": "dotenv -e ../../.env -- prisma migrate deploy",
     "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
     "db:seed:demo": "dotenv -e ../../.env -- tsx prisma/demo-seed.ts",
-    "db:demo:cleanup": "dotenv -e ../../.env -- tsx prisma/demo-cleanup.ts"
+    "db:demo:cleanup": "dotenv -e ../../.env -- tsx prisma/demo-cleanup.ts",
+    "db:seed:syllabus-demo": "dotenv -e ../../.env -- tsx prisma/visual-demo-seed.ts",
+    "db:cleanup:syllabus-demo": "dotenv -e ../../.env -- tsx prisma/visual-demo-cleanup.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.3.1",

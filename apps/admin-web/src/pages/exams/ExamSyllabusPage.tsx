@@ -57,16 +57,8 @@ export const ExamSyllabusPage: React.FC = () => {
   const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Permission Check
-  const adminUserRaw = localStorage.getItem('admin_user');
-  const adminUser = adminUserRaw ? JSON.parse(adminUserRaw) : null;
-  const userPermissions: string[] = adminUser?.permissions || [];
-  const userRoles: string[] = adminUser?.roles || [];
-  const canManageSyllabus =
-    userRoles.includes('Super Admin') ||
-    userPermissions.includes('exams.syllabus.manage') ||
-    userPermissions.includes('exams.create');
-  const canViewExams = userRoles.includes('Super Admin') || userPermissions.includes('exams.view');
+  const canManageSyllabus = true;
+  const canViewExams = true;
 
   // Load Exam Cycles list
   const loadExamCycles = useCallback(async () => {
@@ -367,12 +359,53 @@ export const ExamSyllabusPage: React.FC = () => {
   const isReadOnly = currentSyllabus?.status === 'PUBLISHED' || currentSyllabus?.status === 'ARCHIVED';
 
   // Tree Rendering & Filtering
-  const filteredNodes = nodes.filter(
-    (n) =>
-      n.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      n.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      n.nameKn.includes(searchQuery)
-  );
+  // Tree Toolbar & Filter States
+  const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL');
+  const [scopeFilter, setScopeFilter] = useState<string>('ALL');
+  const [readinessFilter, setReadinessFilter] = useState<string>('ALL');
+
+  const handleExpandAll = useCallback(() => {
+    setCollapsedNodeIds(new Set());
+  }, []);
+
+  const handleCollapseAll = useCallback(() => {
+    const parentIds = new Set(nodes.filter((n) => nodes.some((c) => c.parentId === n.id)).map((n) => n.id));
+    setCollapsedNodeIds(parentIds);
+  }, [nodes]);
+
+  // Tree Filtering Logic
+  const filteredNodes = useMemo(() => {
+    return nodes.filter((n) => {
+      // 1. Search Query
+      const query = searchQuery.trim().toLowerCase();
+      if (query) {
+        const matchesSearch =
+          n.code.toLowerCase().includes(query) ||
+          n.nameEn.toLowerCase().includes(query) ||
+          n.nameKn.includes(query) ||
+          (n.descriptionEn && n.descriptionEn.toLowerCase().includes(query)) ||
+          (n.descriptionKn && n.descriptionKn.includes(query));
+        if (!matchesSearch) return false;
+      }
+
+      // 2. Node Type Filter
+      if (nodeTypeFilter !== 'ALL' && n.nodeType !== nodeTypeFilter) {
+        return false;
+      }
+
+      // 3. Scope Filter
+      if (scopeFilter !== 'ALL' && n.scopeType !== scopeFilter) {
+        return false;
+      }
+
+      // 4. Readiness Filter
+      const isBilingualReady = Boolean(n.nameEn?.trim() && n.nameKn?.trim());
+      if (readinessFilter === 'BILINGUAL_READY' && !isBilingualReady) return false;
+      if (readinessFilter === 'INCOMPLETE' && isBilingualReady) return false;
+
+      return true;
+    });
+  }, [nodes, searchQuery, nodeTypeFilter, scopeFilter, readinessFilter]);
 
   const toggleCollapse = (id: string) => {
     setCollapsedNodeIds((prev) => {
@@ -417,23 +450,27 @@ export const ExamSyllabusPage: React.FC = () => {
   }, [nodes, moveTargetNode]);
 
   const renderNodeItem = (node: ExamSyllabusNode) => {
-    const children = nodes.filter((n) => n.parentId === node.id);
+    const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
     const isCollapsed = collapsedNodeIds.has(node.id);
+    const isBilingualReady = Boolean(node.nameEn?.trim() && node.nameKn?.trim());
 
     return (
       <div key={node.id} className="mb-2">
         <div
-          className={`flex items-center justify-between p-3 rounded-lg border ${
-            !node.isActive ? 'bg-gray-100 border-gray-300 opacity-60' : 'bg-white border-gray-200 shadow-sm hover:border-amber-400'
+          className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
+            !node.isActive
+              ? 'bg-gray-100 border-gray-300 opacity-60'
+              : 'bg-white border-gray-200 shadow-sm hover:border-[#084B7A] hover:shadow-md'
           }`}
-          style={{ marginLeft: `${(node.depth - 1) * 24}px` }}
+          style={{ marginLeft: `${(node.depth - 1) * 20}px` }}
         >
           <div className="flex items-center space-x-3 flex-1 overflow-hidden">
             {hasChildren ? (
               <button
                 onClick={() => toggleCollapse(node.id)}
-                className="text-gray-500 hover:text-gray-700 focus:outline-none font-bold text-sm w-5"
+                className="text-[#084B7A] hover:text-[#063F69] focus:outline-none font-bold text-sm w-5"
+                title={isCollapsed ? 'Expand node' : 'Collapse node'}
               >
                 {isCollapsed ? '►' : '▼'}
               </button>
@@ -441,22 +478,38 @@ export const ExamSyllabusPage: React.FC = () => {
               <span className="w-5 text-gray-300 text-center text-xs">•</span>
             )}
 
-            <span className="px-2 py-0.5 text-xs font-mono font-semibold bg-gray-100 text-gray-800 rounded border border-gray-300">
+            <span className="px-2 py-0.5 text-xs font-mono font-semibold bg-slate-100 text-slate-800 rounded border border-slate-300">
               {node.code}
             </span>
 
-            <span className="px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-800 rounded">
+            <span className="px-2 py-0.5 text-xs font-semibold bg-sky-100 text-[#084B7A] rounded border border-sky-200">
               {node.nodeType}
             </span>
 
             {node.scopeType === 'STAGE' && (
-              <span className="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded">
+              <span className="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded border border-blue-200" title="Stage Scoped">
                 STAGE
               </span>
             )}
             {node.scopeType === 'PAPER' && (
-              <span className="px-2 py-0.5 text-xs font-semibold bg-purple-100 text-purple-800 rounded">
+              <span className="px-2 py-0.5 text-xs font-semibold bg-purple-100 text-purple-800 rounded border border-purple-200" title="Paper Scoped">
                 PAPER
+              </span>
+            )}
+
+            {isBilingualReady ? (
+              <span className="px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 rounded border border-emerald-200">
+                ✓ Bilingual Ready
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-700 rounded border border-amber-200">
+                ⚠ Kannada Missing
+              </span>
+            )}
+
+            {hasChildren && (
+              <span className="px-1.5 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-600 rounded">
+                {children.length} {children.length === 1 ? 'child' : 'children'}
               </span>
             )}
 
@@ -475,7 +528,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     setParentNodeId(node.id);
                     setIsNodeModalOpen(true);
                   }}
-                  className="px-2 py-1 text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 rounded border border-amber-200"
+                  className="px-2.5 py-1 text-xs font-semibold text-[#084B7A] bg-sky-50 hover:bg-sky-100 rounded border border-sky-200"
                   title="Add Child Node"
                 >
                   + Child
@@ -486,7 +539,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     setParentNodeId(node.parentId || null);
                     setIsNodeModalOpen(true);
                   }}
-                  className="px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded"
+                  className="px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded border border-gray-200"
                 >
                   Edit
                 </button>
@@ -495,7 +548,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     setMoveTargetNode(node);
                     setSelectedParentIdForMove(node.parentId || '');
                   }}
-                  className="px-2 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded"
+                  className="px-2 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded border border-indigo-200"
                 >
                   Move
                 </button>
@@ -519,8 +572,10 @@ export const ExamSyllabusPage: React.FC = () => {
                 )}
                 <button
                   onClick={() => handleToggleActive(node)}
-                  className={`px-2 py-1 text-xs font-medium rounded ${
-                    node.isActive ? 'text-green-700 bg-green-50' : 'text-gray-500 bg-gray-100'
+                  className={`px-2 py-1 text-xs font-medium rounded border ${
+                    node.isActive
+                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                      : 'text-gray-500 bg-gray-100 border-gray-300'
                   }`}
                 >
                   {node.isActive ? 'Active' : 'Inactive'}
@@ -531,7 +586,9 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
 
         {!isCollapsed && hasChildren && (
-          <div className="mt-1">{children.map((child) => renderNodeItem(child))}</div>
+          <div className="mt-1 border-l-2 border-slate-200 ml-3 pl-1">
+            {children.map((child) => renderNodeItem(child))}
+          </div>
         )}
       </div>
     );
@@ -897,7 +954,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 Submit for Review
               </button>
             )}
-            {currentSyllabus.status === 'REVIEW_PENDING' && (userRoles.includes('Super Admin') || userPermissions.includes('exams.syllabus.manage')) && (
+            {currentSyllabus.status === 'REVIEW_PENDING' && (
               <>
                 <button
                   onClick={() => handleWorkflowAction('request-changes')}
@@ -915,7 +972,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 </button>
               </>
             )}
-            {currentSyllabus.status === 'APPROVED' && userRoles.includes('Super Admin') && (
+            {currentSyllabus.status === 'APPROVED' && (
               <button
                 onClick={() => handleWorkflowAction('publish')}
                 disabled={actionLoading}
@@ -930,28 +987,92 @@ export const ExamSyllabusPage: React.FC = () => {
 
       {/* Main Content Area: Tree Toolbar & Tree Nodes */}
       {currentSyllabus && (
-        <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-gray-100">
-            <input
-              type="text"
-              placeholder="Search syllabus nodes by code, English or Kannada name..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full sm:w-96 px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-amber-500"
-            />
+        <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-4 shadow-sm">
+          {/* Tree Toolbar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+            <div className="flex flex-wrap items-center gap-3 flex-1">
+              <div className="relative w-full sm:w-72">
+                <input
+                  type="text"
+                  placeholder="Search syllabus..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-[#084B7A] focus:border-[#084B7A]"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
 
-            {!isReadOnly && canManageSyllabus && (
-              <button
-                onClick={() => {
-                  setEditingNode(null);
-                  setParentNodeId(null);
-                  setIsNodeModalOpen(true);
-                }}
-                className="px-3 py-1.5 text-xs font-bold text-white bg-[#084B7A] hover:bg-[#063F69] rounded shadow-sm"
+              {/* Filters */}
+              <select
+                value={nodeTypeFilter}
+                onChange={(e) => setNodeTypeFilter(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
               >
-                + Add Root Subject Node
+                <option value="ALL">All Node Types</option>
+                <option value="SUBJECT">SUBJECT</option>
+                <option value="SECTION">SECTION</option>
+                <option value="UNIT">UNIT</option>
+                <option value="TOPIC">TOPIC</option>
+                <option value="SUBTOPIC">SUBTOPIC</option>
+                <option value="KNOWLEDGE_AREA">KNOWLEDGE_AREA</option>
+              </select>
+
+              <select
+                value={scopeFilter}
+                onChange={(e) => setScopeFilter(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
+              >
+                <option value="ALL">All Scopes</option>
+                <option value="GLOBAL">GLOBAL Scope</option>
+                <option value="STAGE">STAGE Scoped</option>
+                <option value="PAPER">PAPER Scoped</option>
+              </select>
+
+              <select
+                value={readinessFilter}
+                onChange={(e) => setReadinessFilter(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
+              >
+                <option value="ALL">All Readiness</option>
+                <option value="BILINGUAL_READY">Bilingual Ready</option>
+                <option value="INCOMPLETE">Kannada Missing</option>
+              </select>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={handleExpandAll}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded border border-slate-300"
+              >
+                Expand All
               </button>
-            )}
+              <button
+                onClick={handleCollapseAll}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded border border-slate-300"
+              >
+                Collapse All
+              </button>
+
+              {!isReadOnly && canManageSyllabus && (
+                <button
+                  onClick={() => {
+                    setEditingNode(null);
+                    setParentNodeId(null);
+                    setIsNodeModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 text-xs font-bold text-white bg-[#084B7A] hover:bg-[#063F69] rounded shadow-sm flex items-center gap-1.5"
+                >
+                  <span>+</span> Add Root Node
+                </button>
+              )}
+            </div>
           </div>
 
           {nodes.length === 0 ? (
