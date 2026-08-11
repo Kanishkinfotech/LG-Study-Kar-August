@@ -45,6 +45,13 @@ export const ExamSyllabusPage: React.FC = () => {
   const [editingNode, setEditingNode] = useState<ExamSyllabusNode | null>(null);
   const [parentNodeId, setParentNodeId] = useState<string | null>(null);
 
+  // Selected Node & Detail Panel State
+  const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
+  const [isDetailPanelOpen, setIsDetailPanelOpen] = useState<boolean>(false);
+
+  // Actions Menu State (active dropdown nodeId)
+  const [activeMenuNodeId, setActiveMenuNodeId] = useState<string | null>(null);
+
   // Delete Subtree Modal
   const [deleteSubtreeNode, setDeleteSubtreeNode] = useState<ExamSyllabusNode | null>(null);
   const [confirmSubtreeCheck, setConfirmSubtreeCheck] = useState<boolean>(false);
@@ -56,9 +63,23 @@ export const ExamSyllabusPage: React.FC = () => {
   // Tree UI state
   const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL');
+  const [scopeFilter, setScopeFilter] = useState<string>('ALL');
+  const [readinessFilter, setReadinessFilter] = useState<string>('ALL');
 
   const canManageSyllabus = true;
   const canViewExams = true;
+
+  // Close active dropdown menu when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('.node-action-menu-container')) {
+        setActiveMenuNodeId(null);
+      }
+    };
+    document.addEventListener('click', handleOutsideClick);
+    return () => document.removeEventListener('click', handleOutsideClick);
+  }, []);
 
   // Load Exam Cycles list
   const loadExamCycles = useCallback(async () => {
@@ -84,17 +105,14 @@ export const ExamSyllabusPage: React.FC = () => {
       if (!isMounted) return;
 
       if (examId) {
-        // Explicit URL parameter takes highest priority
         if (cycles.some((c) => c.id === examId)) {
           sessionStorage.setItem('last_selected_exam_id', examId);
         }
       } else {
-        // Check session memory fallback
         const rememberedId = sessionStorage.getItem('last_selected_exam_id');
         if (rememberedId && cycles.some((c) => c.id === rememberedId)) {
           navigate(`/exams/syllabus?examId=${rememberedId}`, { replace: true });
         } else if (cycles.length === 1) {
-          // Exactly 1 cycle -> auto-select
           sessionStorage.setItem('last_selected_exam_id', cycles[0].id);
           navigate(`/exams/syllabus?examId=${cycles[0].id}`, { replace: true });
         }
@@ -106,17 +124,9 @@ export const ExamSyllabusPage: React.FC = () => {
     };
   }, [examId, loadExamCycles, navigate]);
 
-  // Selected Exam object
-  const selectedExam = useMemo(() => {
-    return allCycles.find((c) => c.id === examId) || null;
-  }, [allCycles, examId]);
-
-  // Load pattern summary for selected exam
+  // Load pattern summary
   useEffect(() => {
-    if (!examId) {
-      setPatternSummary('None');
-      return;
-    }
+    if (!examId) return;
     fetchPatterns(examId)
       .then((pats) => {
         if (pats && pats.length > 0) {
@@ -278,10 +288,10 @@ export const ExamSyllabusPage: React.FC = () => {
     if (!currentSyllabus) return;
     if (editingNode) {
       await examSyllabusApi.updateNode(currentSyllabus.id, editingNode.id, payload);
-      setSuccessMessage(`Updated node '${payload.code}'`);
+      setSuccessMessage(`Updated node '${payload.nameEn}'`);
     } else {
       await examSyllabusApi.createNode(currentSyllabus.id, payload);
-      setSuccessMessage(`Created node '${payload.code}'`);
+      setSuccessMessage(`Created node '${payload.nameEn}'`);
     }
     await loadSyllabusDetails(currentSyllabus.id);
   };
@@ -289,12 +299,16 @@ export const ExamSyllabusPage: React.FC = () => {
   // Delete Leaf Node
   const handleDeleteNode = async (node: ExamSyllabusNode) => {
     if (!currentSyllabus) return;
-    if (!window.confirm(`Are you sure you want to delete leaf node '${node.code}'?`)) return;
+    if (!window.confirm(`Are you sure you want to delete leaf node '${node.nameEn}'?`)) return;
 
     try {
       setActionLoading(true);
       await examSyllabusApi.deleteNode(currentSyllabus.id, node.id);
-      setSuccessMessage(`Deleted leaf node '${node.code}'`);
+      setSuccessMessage(`Deleted leaf node '${node.nameEn}'`);
+      if (selectedNode?.id === node.id) {
+        setSelectedNode(null);
+        setIsDetailPanelOpen(false);
+      }
       await loadSyllabusDetails(currentSyllabus.id);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to delete node');
@@ -309,7 +323,11 @@ export const ExamSyllabusPage: React.FC = () => {
     try {
       setActionLoading(true);
       await examSyllabusApi.deleteSubtree(currentSyllabus.id, deleteSubtreeNode.id);
-      setSuccessMessage(`Deleted node '${deleteSubtreeNode.code}' and all its recursive descendants`);
+      setSuccessMessage(`Deleted node '${deleteSubtreeNode.nameEn}' and all its recursive descendants`);
+      if (selectedNode?.id === deleteSubtreeNode.id) {
+        setSelectedNode(null);
+        setIsDetailPanelOpen(false);
+      }
       setDeleteSubtreeNode(null);
       setConfirmSubtreeCheck(false);
       await loadSyllabusDetails(currentSyllabus.id);
@@ -330,12 +348,40 @@ export const ExamSyllabusPage: React.FC = () => {
         moveTargetNode.id,
         selectedParentIdForMove || null
       );
-      setSuccessMessage(`Moved node '${moveTargetNode.code}' successfully`);
+      setSuccessMessage(`Moved node '${moveTargetNode.nameEn}' successfully`);
       setMoveTargetNode(null);
       setSelectedParentIdForMove('');
       await loadSyllabusDetails(currentSyllabus.id);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to move node');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Reorder Adjacent Siblings
+  const handleMoveReorder = async (node: ExamSyllabusNode, direction: 'up' | 'down') => {
+    if (!currentSyllabus) return;
+    const siblings = nodes.filter((n) => n.parentId === node.parentId);
+    siblings.sort((a, b) => a.displayOrder - b.displayOrder);
+    const currentIndex = siblings.findIndex((n) => n.id === node.id);
+    if (currentIndex === -1) return;
+
+    const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    if (targetIndex < 0 || targetIndex >= siblings.length) return;
+
+    const orderedIds = [...siblings.map((n) => n.id)];
+    const temp = orderedIds[currentIndex];
+    orderedIds[currentIndex] = orderedIds[targetIndex];
+    orderedIds[targetIndex] = temp;
+
+    try {
+      setActionLoading(true);
+      await examSyllabusApi.reorderNodes(currentSyllabus.id, orderedIds);
+      setSuccessMessage(`Reordered '${node.nameEn}'`);
+      await loadSyllabusDetails(currentSyllabus.id);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Failed to reorder node');
     } finally {
       setActionLoading(false);
     }
@@ -347,8 +393,10 @@ export const ExamSyllabusPage: React.FC = () => {
     try {
       if (node.isActive) {
         await examSyllabusApi.deactivateNode(currentSyllabus.id, node.id);
+        setSuccessMessage(`Deactivated '${node.nameEn}'`);
       } else {
         await examSyllabusApi.activateNode(currentSyllabus.id, node.id);
+        setSuccessMessage(`Activated '${node.nameEn}'`);
       }
       await loadSyllabusDetails(currentSyllabus.id);
     } catch (err: any) {
@@ -357,12 +405,16 @@ export const ExamSyllabusPage: React.FC = () => {
   };
 
   const isReadOnly = currentSyllabus?.status === 'PUBLISHED' || currentSyllabus?.status === 'ARCHIVED';
+  const selectedExam = allCycles.find((c) => c.id === examId);
 
-  // Tree Rendering & Filtering
-  // Tree Toolbar & Filter States
-  const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL');
-  const [scopeFilter, setScopeFilter] = useState<string>('ALL');
-  const [readinessFilter, setReadinessFilter] = useState<string>('ALL');
+  // Calculated Syllabus Metrics
+  const syllabusMetrics = useMemo(() => {
+    const total = nodes.length;
+    const subjects = nodes.filter((n) => n.nodeType === 'SUBJECT').length;
+    const bilingualReady = nodes.filter((n) => Boolean(n.nameEn?.trim() && n.nameKn?.trim())).length;
+    const incomplete = total - bilingualReady;
+    return { total, subjects, bilingualReady, incomplete };
+  }, [nodes]);
 
   const handleExpandAll = useCallback(() => {
     setCollapsedNodeIds(new Set());
@@ -416,6 +468,28 @@ export const ExamSyllabusPage: React.FC = () => {
     });
   };
 
+  // Helper formatting labels
+  const getNodeTypeLabel = (nodeType: string): string => {
+    switch (nodeType) {
+      case 'SUBJECT': return 'Subject';
+      case 'SECTION': return 'Section';
+      case 'UNIT': return 'Unit';
+      case 'TOPIC': return 'Topic';
+      case 'SUBTOPIC': return 'Subtopic';
+      case 'KNOWLEDGE_AREA': return 'Knowledge Area';
+      default: return nodeType;
+    }
+  };
+
+  const getScopeLabel = (scopeType: string): string => {
+    switch (scopeType) {
+      case 'GLOBAL': return 'Global';
+      case 'STAGE': return 'Stage Scope';
+      case 'PAPER': return 'Paper Scope';
+      default: return scopeType;
+    }
+  };
+
   // Combobox Options
   const cycleComboboxOptions = useMemo(() => {
     return allCycles.map((c) => ({
@@ -449,144 +523,259 @@ export const ExamSyllabusPage: React.FC = () => {
     ];
   }, [nodes, moveTargetNode]);
 
+  // Tree Node Card Renderer
   const renderNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
     const isCollapsed = collapsedNodeIds.has(node.id);
     const isBilingualReady = Boolean(node.nameEn?.trim() && node.nameKn?.trim());
+    const isSelected = selectedNode?.id === node.id;
+    const isMenuOpen = activeMenuNodeId === node.id;
 
     return (
       <div key={node.id} className="mb-2">
         <div
-          className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
-            !node.isActive
-              ? 'bg-gray-100 border-gray-300 opacity-60'
-              : 'bg-white border-gray-200 shadow-sm hover:border-[#084B7A] hover:shadow-md'
+          onClick={() => {
+            setSelectedNode(node);
+            setIsDetailPanelOpen(true);
+          }}
+          className={`group relative flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-lg border transition-all cursor-pointer ${
+            isSelected
+              ? 'bg-[#EAF3F9] border-l-4 border-l-[#084B7A] border-[#DCE6EE] shadow-sm'
+              : !node.isActive
+              ? 'bg-slate-50 border-slate-200 opacity-65 hover:bg-slate-100'
+              : 'bg-white border-[#DCE6EE] shadow-xs hover:border-[#084B7A] hover:bg-[#F7F9FC] hover:shadow-sm'
           }`}
           style={{ marginLeft: `${(node.depth - 1) * 20}px` }}
         >
-          <div className="flex items-center space-x-3 flex-1 overflow-hidden">
+          {/* Main Title & Bilingual Info */}
+          <div className="flex items-start space-x-3 flex-1 overflow-hidden min-w-0 pr-2">
             {hasChildren ? (
               <button
-                onClick={() => toggleCollapse(node.id)}
-                className="text-[#084B7A] hover:text-[#063F69] focus:outline-none font-bold text-sm w-5"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleCollapse(node.id);
+                }}
+                className="mt-0.5 text-[#084B7A] hover:text-[#004475] focus:outline-none font-bold text-sm w-5 h-5 flex items-center justify-center rounded hover:bg-sky-100 transition-colors"
                 title={isCollapsed ? 'Expand node' : 'Collapse node'}
               >
                 {isCollapsed ? '►' : '▼'}
               </button>
             ) : (
-              <span className="w-5 text-gray-300 text-center text-xs">•</span>
+              <span className="mt-1 w-5 text-slate-300 text-center text-xs">•</span>
             )}
 
-            <span className="px-2 py-0.5 text-xs font-mono font-semibold bg-slate-100 text-slate-800 rounded border border-slate-300">
-              {node.code}
-            </span>
-
-            <span className="px-2 py-0.5 text-xs font-semibold bg-sky-100 text-[#084B7A] rounded border border-sky-200">
-              {node.nodeType}
-            </span>
-
-            {node.scopeType === 'STAGE' && (
-              <span className="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded border border-blue-200" title="Stage Scoped">
-                STAGE
+            <div className="flex flex-col min-w-0 flex-1">
+              {/* Separate English Name */}
+              <span className="text-sm font-semibold text-slate-900 truncate tracking-tight">
+                {node.nameEn}
               </span>
-            )}
-            {node.scopeType === 'PAPER' && (
-              <span className="px-2 py-0.5 text-xs font-semibold bg-purple-100 text-purple-800 rounded border border-purple-200" title="Paper Scoped">
-                PAPER
+              {/* Separate Kannada Name */}
+              <span className="text-xs font-medium text-slate-500 truncate mt-0.5">
+                {node.nameKn}
               </span>
-            )}
 
-            {isBilingualReady ? (
-              <span className="px-2 py-0.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 rounded border border-emerald-200">
-                ✓ Bilingual Ready
-              </span>
-            ) : (
-              <span className="px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-700 rounded border border-amber-200">
-                ⚠ Kannada Missing
-              </span>
-            )}
+              {/* Badges Container */}
+              <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                {/* Node Type Badge */}
+                <span className="px-2 py-0.5 text-[11px] font-semibold bg-[#EAF3F9] text-[#084B7A] rounded border border-sky-200">
+                  {getNodeTypeLabel(node.nodeType)}
+                </span>
 
-            {hasChildren && (
-              <span className="px-1.5 py-0.5 text-[11px] font-medium bg-gray-100 text-gray-600 rounded">
-                {children.length} {children.length === 1 ? 'child' : 'children'}
-              </span>
-            )}
+                {/* Scope Badge */}
+                {node.scopeType === 'STAGE' && (
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-800 rounded border border-blue-200">
+                    Stage Scope
+                  </span>
+                )}
+                {node.scopeType === 'PAPER' && (
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-50 text-purple-800 rounded border border-purple-200">
+                    Paper Scope
+                  </span>
+                )}
 
-            <div className="flex flex-col truncate">
-              <span className="text-sm font-semibold text-gray-900 truncate">{node.nameEn}</span>
-              <span className="text-xs text-gray-500 truncate">{node.nameKn}</span>
+                {/* Readiness Badge */}
+                {isBilingualReady ? (
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 rounded border border-emerald-200">
+                    ✓ Bilingual Ready
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-700 rounded border border-amber-200">
+                    ⚠ Kannada Missing
+                  </span>
+                )}
+
+                {/* Separate Child Count Badge */}
+                {hasChildren && (
+                  <span className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-600 rounded border border-slate-200">
+                    {children.length} {children.length === 1 ? 'child' : 'children'}
+                  </span>
+                )}
+
+                {/* Active Status Badge */}
+                {!node.isActive && (
+                  <span className="px-2 py-0.5 text-[11px] font-medium bg-slate-200 text-slate-700 rounded">
+                    Inactive
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
-            {!isReadOnly && (
-              <>
-                <button
-                  onClick={() => {
-                    setEditingNode(null);
-                    setParentNodeId(node.id);
-                    setIsNodeModalOpen(true);
-                  }}
-                  className="px-2.5 py-1 text-xs font-semibold text-[#084B7A] bg-sky-50 hover:bg-sky-100 rounded border border-sky-200"
-                  title="Add Child Node"
-                >
-                  + Child
-                </button>
-                <button
-                  onClick={() => {
-                    setEditingNode(node);
-                    setParentNodeId(node.parentId || null);
-                    setIsNodeModalOpen(true);
-                  }}
-                  className="px-2 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded border border-gray-200"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => {
-                    setMoveTargetNode(node);
-                    setSelectedParentIdForMove(node.parentId || '');
-                  }}
-                  className="px-2 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded border border-indigo-200"
-                >
-                  Move
-                </button>
-                {hasChildren ? (
-                  <button
-                    onClick={() => {
-                      setDeleteSubtreeNode(node);
-                      setConfirmSubtreeCheck(false);
-                    }}
-                    className="px-2 py-1 text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded border border-red-200"
-                  >
-                    Delete Subtree
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => handleDeleteNode(node)}
-                    className="px-2 py-1 text-xs font-medium text-red-600 hover:text-red-800"
-                  >
-                    Delete
-                  </button>
-                )}
-                <button
-                  onClick={() => handleToggleActive(node)}
-                  className={`px-2 py-1 text-xs font-medium rounded border ${
-                    node.isActive
-                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                      : 'text-gray-500 bg-gray-100 border-gray-300'
-                  }`}
-                >
-                  {node.isActive ? 'Active' : 'Inactive'}
-                </button>
-              </>
+          {/* Quick Actions & Menu */}
+          <div className="flex items-center space-x-2 mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            {!isReadOnly && canManageSyllabus && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditingNode(null);
+                  setParentNodeId(node.id);
+                  setIsNodeModalOpen(true);
+                }}
+                className="px-2.5 py-1 text-xs font-semibold text-[#084B7A] bg-sky-50 hover:bg-sky-100 rounded border border-sky-200 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Add Child Node"
+              >
+                + Add Child
+              </button>
             )}
+
+            {/* Context Action Menu (Dropdown) */}
+            <div className="relative node-action-menu-container">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveMenuNodeId(isMenuOpen ? null : node.id);
+                }}
+                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md focus:outline-none text-sm font-bold w-8 h-8 flex items-center justify-center border border-transparent hover:border-slate-200"
+                title="Node Actions"
+              >
+                ⋯
+              </button>
+
+              {isMenuOpen && (
+                <div className="absolute right-0 top-9 w-48 bg-white rounded-lg shadow-xl border border-slate-200 z-30 py-1 text-xs font-medium text-slate-700">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedNode(node);
+                      setIsDetailPanelOpen(true);
+                      setActiveMenuNodeId(null);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"
+                  >
+                    <span>👁️</span> View Details
+                  </button>
+
+                  {!isReadOnly && canManageSyllabus && (
+                    <>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingNode(null);
+                          setParentNodeId(node.id);
+                          setIsNodeModalOpen(true);
+                          setActiveMenuNodeId(null);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-sky-50 text-[#084B7A] flex items-center gap-2"
+                      >
+                        <span>➕</span> Add Child Node
+                      </button>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingNode(node);
+                          setParentNodeId(node.parentId || null);
+                          setIsNodeModalOpen(true);
+                          setActiveMenuNodeId(null);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"
+                      >
+                        <span>✏️</span> Edit Node
+                      </button>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMoveTargetNode(node);
+                          setSelectedParentIdForMove(node.parentId || '');
+                          setActiveMenuNodeId(null);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"
+                      >
+                        <span>↕️</span> Move Node
+                      </button>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveReorder(node, 'up');
+                          setActiveMenuNodeId(null);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"
+                      >
+                        <span>⬆️</span> Move Up
+                      </button>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveReorder(node, 'down');
+                          setActiveMenuNodeId(null);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"
+                      >
+                        <span>⬇️</span> Move Down
+                      </button>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleActive(node);
+                          setActiveMenuNodeId(null);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"
+                      >
+                        <span>{node.isActive ? '⚪ Deactivate' : '🟢 Activate'}</span>
+                      </button>
+
+                      <div className="border-t border-slate-100 my-1"></div>
+
+                      {hasChildren ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteSubtreeNode(node);
+                            setConfirmSubtreeCheck(false);
+                            setActiveMenuNodeId(null);
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-red-50 text-red-700 flex items-center gap-2 font-semibold"
+                        >
+                          <span>🗑️</span> Delete Subtree
+                        </button>
+                      ) : (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteNode(node);
+                            setActiveMenuNodeId(null);
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-red-50 text-red-600 flex items-center gap-2"
+                        >
+                          <span>🗑️</span> Delete Node
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
+        {/* Tree Connectors & Children */}
         {!isCollapsed && hasChildren && (
-          <div className="mt-1 border-l-2 border-slate-200 ml-3 pl-1">
+          <div className="mt-1 border-l-2 border-[#DCE6EE] ml-3.5 pl-1.5 space-y-1">
             {children.map((child) => renderNodeItem(child))}
           </div>
         )}
@@ -613,9 +802,9 @@ export const ExamSyllabusPage: React.FC = () => {
     if (allCycles.length === 0) {
       return (
         <div className="p-6 max-w-7xl mx-auto space-y-6">
-          <div className="border-b border-gray-200 pb-4">
-            <h1 className="text-2xl font-bold text-gray-900">Exam Syllabus Tree & Bilingual Management</h1>
-            <p className="text-xs text-gray-500">
+          <div className="border-b border-slate-200 pb-4">
+            <h1 className="text-2xl font-bold text-slate-900">Exam Syllabus Tree & Bilingual Management</h1>
+            <p className="text-xs text-slate-500 font-medium">
               Manage hierarchical syllabus trees, subjects, units, topics, and bilingual readiness
             </p>
           </div>
@@ -634,10 +823,10 @@ export const ExamSyllabusPage: React.FC = () => {
 
     return (
       <div className="p-6 max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Exam Syllabus Tree & Bilingual Management</h1>
-            <p className="text-xs text-gray-500">
+            <h1 className="text-2xl font-bold text-slate-900">Exam Syllabus Tree & Bilingual Management</h1>
+            <p className="text-xs text-slate-500 font-medium">
               Manage hierarchical syllabus trees, subjects, units, topics, and bilingual readiness
             </p>
           </div>
@@ -684,10 +873,10 @@ export const ExamSyllabusPage: React.FC = () => {
   if (errorMessage && syllabi.length === 0) {
     return (
       <div className="p-6 max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between border-b border-gray-200 pb-4">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-4">
           <button
             onClick={() => navigate('/exams')}
-            className="text-xs font-semibold text-amber-600 hover:text-amber-700 inline-block"
+            className="text-xs font-semibold text-[#084B7A] hover:text-[#004475] inline-block"
           >
             &larr; Back to Exams List
           </button>
@@ -716,15 +905,15 @@ export const ExamSyllabusPage: React.FC = () => {
   if (!loading && syllabi.length === 0) {
     return (
       <div className="p-6 max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <button
               onClick={() => navigate(`/exams/${examId}`)}
-              className="text-xs font-semibold text-[#084B7A] hover:text-[#063F69] mb-1 inline-block"
+              className="text-xs font-semibold text-[#084B7A] hover:text-[#004475] mb-1 inline-block"
             >
               &larr; Back to Exam Details
             </button>
-            <h1 className="text-2xl font-bold text-gray-900">Exam Syllabus Tree</h1>
+            <h1 className="text-2xl font-bold text-slate-900">Exam Syllabus Tree</h1>
           </div>
 
           <div className="w-full md:w-80">
@@ -739,38 +928,32 @@ export const ExamSyllabusPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Compact Header Context Area */}
+        {/* Reformatted Exam Summary Card */}
         {selectedExam && (
-          <Card style={{ padding: '16px 20px', backgroundColor: '#F8FAFC' }}>
+          <Card style={{ padding: '20px 24px', backgroundColor: '#F7F9FC', borderColor: '#DCE6EE' }}>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold text-gray-900">{selectedExam.titleEn}</h2>
-                  <Badge
-                    label={selectedExam.status === 'PUBLISHED' ? 'Current Cycle' : 'Historical Cycle'}
-                    variant={selectedExam.status === 'PUBLISHED' ? 'success' : 'neutral'}
-                  />
-                </div>
-                <p className="text-xs text-gray-500 font-medium">{selectedExam.titleKn}</p>
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight">{selectedExam.titleEn}</h2>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">{selectedExam.titleKn}</p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-6 text-xs text-gray-600">
-                <div>
-                  <span className="text-gray-400 block font-medium">Programme</span>
-                  <span className="font-semibold text-gray-800">
+              <div className="flex flex-wrap items-center gap-6 text-xs text-slate-600">
+                <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE]">
+                  <span className="text-slate-400 block font-medium text-[10px]">Programme</span>
+                  <span className="font-semibold text-slate-800">
                     {selectedExam.programme?.authority?.code || '—'} / {selectedExam.programme?.code || '—'}
                   </span>
                 </div>
-                <div>
-                  <span className="text-gray-400 block font-medium">Cycle Year</span>
-                  <span className="font-semibold text-gray-800">{selectedExam.cycleYear}</span>
+                <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE]">
+                  <span className="text-slate-400 block font-medium text-[10px]">Cycle Year</span>
+                  <span className="font-semibold text-slate-800">{selectedExam.cycleYear}</span>
                 </div>
-                <div>
-                  <span className="text-gray-400 block font-medium">Pattern Revision</span>
-                  <span className="font-semibold text-gray-800">{patternSummary}</span>
+                <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE]">
+                  <span className="text-slate-400 block font-medium text-[10px]">Pattern</span>
+                  <span className="font-semibold text-slate-800">{patternSummary}</span>
                 </div>
-                <div>
-                  <span className="text-gray-400 block font-medium">Syllabus Revision</span>
+                <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE]">
+                  <span className="text-slate-400 block font-medium text-[10px]">Syllabus</span>
                   <span className="font-semibold text-amber-700">None</span>
                 </div>
               </div>
@@ -794,17 +977,17 @@ export const ExamSyllabusPage: React.FC = () => {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4">
+      {/* Top Navigation & Cycle Selector */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <button
             onClick={() => navigate(`/exams/${examId}`)}
-            className="text-xs font-semibold text-[#084B7A] hover:text-[#063F69] mb-1 inline-block"
+            className="text-xs font-semibold text-[#084B7A] hover:text-[#004475] mb-1 inline-block"
           >
             &larr; Back to Exam Details
           </button>
-          <h1 className="text-2xl font-bold text-gray-900">Exam Syllabus Tree & Bilingual Management</h1>
-          <p className="text-xs text-gray-500">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Exam Syllabus Tree & Bilingual Management</h1>
+          <p className="text-xs text-slate-500 font-medium">
             Manage hierarchical syllabus trees, subjects, units, topics, and bilingual readiness
           </p>
         </div>
@@ -845,54 +1028,41 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Compact Header Context Area */}
+      {/* Exam Summary Card (Section 13) */}
       {selectedExam && (
-        <Card style={{ padding: '16px 20px', backgroundColor: '#F8FAFC' }}>
+        <Card style={{ padding: '20px 24px', backgroundColor: '#F7F9FC', borderColor: '#DCE6EE' }}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-gray-900">{selectedExam.titleEn}</h2>
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight">{selectedExam.titleEn}</h2>
                 <Badge
-                  label={selectedExam.status === 'PUBLISHED' ? 'Current Cycle' : 'Historical Cycle'}
+                  label={selectedExam.status === 'PUBLISHED' ? 'Current Cycle' : 'Draft Cycle'}
                   variant={selectedExam.status === 'PUBLISHED' ? 'success' : 'neutral'}
                 />
               </div>
-              <p className="text-xs text-gray-500 font-medium">{selectedExam.titleKn}</p>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">{selectedExam.titleKn}</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 text-xs text-gray-600">
-              <div>
-                <span className="text-gray-400 block font-medium">Programme</span>
-                <span className="font-semibold text-gray-800">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+              <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE] shadow-2xs">
+                <span className="text-slate-400 block font-medium text-[10px]">Programme</span>
+                <span className="font-semibold text-slate-800">
                   {selectedExam.programme?.authority?.code || '—'} / {selectedExam.programme?.code || '—'}
                 </span>
               </div>
-              <div>
-                <span className="text-gray-400 block font-medium">Cycle Year</span>
-                <span className="font-semibold text-gray-800">{selectedExam.cycleYear}</span>
+              <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE] shadow-2xs">
+                <span className="text-slate-400 block font-medium text-[10px]">Cycle Year</span>
+                <span className="font-semibold text-slate-800">{selectedExam.cycleYear}</span>
               </div>
-              <div>
-                <span className="text-gray-400 block font-medium">Pattern Revision</span>
-                <span className="font-semibold text-gray-800">{patternSummary}</span>
+              <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE] shadow-2xs">
+                <span className="text-slate-400 block font-medium text-[10px]">Pattern</span>
+                <span className="font-semibold text-slate-800">{patternSummary}</span>
               </div>
-              <div>
-                <span className="text-gray-400 block font-medium">Current Syllabus</span>
-                <span className="font-semibold text-gray-800">
-                  Rev {currentSyllabus?.revisionNumber || '—'}
+              <div className="bg-white px-3 py-1.5 rounded-md border border-[#DCE6EE] shadow-2xs">
+                <span className="text-slate-400 block font-medium text-[10px]">Syllabus</span>
+                <span className="font-semibold text-[#084B7A]">
+                  Revision {currentSyllabus?.revisionNumber || '—'} · {currentSyllabus?.status}
                 </span>
-              </div>
-              <div>
-                <span className="text-gray-400 block font-medium">Workflow Status</span>
-                <Badge
-                  label={currentSyllabus?.status || 'UNKNOWN'}
-                  variant={
-                    currentSyllabus?.status === 'PUBLISHED'
-                      ? 'success'
-                      : currentSyllabus?.status === 'APPROVED'
-                      ? 'info'
-                      : 'warning'
-                  }
-                />
               </div>
             </div>
           </div>
@@ -907,15 +1077,15 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
       )}
       {successMessage && (
-        <div className="p-4 bg-green-50 border border-green-200 rounded-md text-green-700 text-sm font-medium flex justify-between items-center">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-md text-emerald-800 text-sm font-medium flex justify-between items-center">
           <span>{successMessage}</span>
-          <button onClick={() => setSuccessMessage(null)} className="text-xs font-bold text-green-700 ml-4">✕</button>
+          <button onClick={() => setSuccessMessage(null)} className="text-xs font-bold text-emerald-800 ml-4">✕</button>
         </div>
       )}
 
-      {/* Read-Only Lock Notice */}
+      {/* Read-Only Notice for Published */}
       {isReadOnly && (
-        <div className="p-4 bg-blue-50 border border-blue-200 rounded-md text-blue-800 text-sm font-medium flex items-center justify-between">
+        <div className="p-4 bg-sky-50 border border-sky-200 rounded-md text-[#084B7A] text-sm font-medium flex items-center justify-between">
           <div>
             <strong>Syllabus Status: {currentSyllabus?.status}</strong> — This revision is immutable. To make changes, click "+ Create New Revision".
           </div>
@@ -923,7 +1093,7 @@ export const ExamSyllabusPage: React.FC = () => {
             <button
               onClick={handleCreateRevision}
               disabled={actionLoading}
-              className="px-3 py-1 text-xs font-bold text-blue-900 bg-blue-100 hover:bg-blue-200 rounded border border-blue-300"
+              className="px-3 py-1 text-xs font-bold text-[#084B7A] bg-white hover:bg-sky-100 rounded border border-sky-300"
             >
               Clone to New Draft Revision
             </button>
@@ -931,17 +1101,40 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
       )}
 
-      {/* Workflow Controls Bar */}
+      {/* Revision Header Card with Real Calculated Metrics (Section 12) */}
       {currentSyllabus && (
-        <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <span className="text-sm font-bold text-gray-700">
-              Revision {currentSyllabus.revisionNumber}
-            </span>
-            <Badge variant={currentSyllabus.status === 'PUBLISHED' ? 'success' : currentSyllabus.status === 'APPROVED' ? 'info' : 'warning'} label={currentSyllabus.status} />
-            {currentSyllabus.isCurrent && (
-              <Badge variant="success" label="CURRENT PUBLISHED" />
-            )}
+        <div className="p-4 bg-white border border-[#DCE6EE] rounded-lg shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center space-x-2">
+              <span className="text-base font-bold text-slate-900">
+                Revision {currentSyllabus.revisionNumber}
+              </span>
+              <Badge
+                variant={currentSyllabus.status === 'PUBLISHED' ? 'success' : currentSyllabus.status === 'APPROVED' ? 'info' : 'warning'}
+                label={currentSyllabus.status}
+              />
+              {currentSyllabus.isCurrent && (
+                <Badge variant="success" label="CURRENT PUBLISHED" />
+              )}
+            </div>
+
+            {/* Metrics Badges */}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium border-l border-slate-200 pl-4">
+              <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md border border-slate-200">
+                <strong>{syllabusMetrics.total}</strong> Nodes
+              </span>
+              <span className="px-2.5 py-1 bg-sky-50 text-[#084B7A] rounded-md border border-sky-200">
+                <strong>{syllabusMetrics.subjects}</strong> Subjects
+              </span>
+              <span className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md border border-emerald-200">
+                Bilingual Ready: <strong>{syllabusMetrics.bilingualReady}</strong>
+              </span>
+              {syllabusMetrics.incomplete > 0 && (
+                <span className="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-md border border-amber-200">
+                  Incomplete: <strong>{syllabusMetrics.incomplete}</strong>
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center space-x-2">
@@ -949,7 +1142,7 @@ export const ExamSyllabusPage: React.FC = () => {
               <button
                 onClick={() => handleWorkflowAction('submit')}
                 disabled={actionLoading}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded shadow-sm disabled:opacity-50"
+                className="px-3.5 py-1.5 text-xs font-bold text-white bg-[#084B7A] hover:bg-[#004475] rounded shadow-xs disabled:opacity-50"
               >
                 Submit for Review
               </button>
@@ -966,7 +1159,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 <button
                   onClick={() => handleWorkflowAction('approve')}
                   disabled={actionLoading}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-green-600 hover:bg-green-700 rounded shadow-sm disabled:opacity-50"
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded shadow-xs disabled:opacity-50"
                 >
                   Approve Revision
                 </button>
@@ -976,7 +1169,7 @@ export const ExamSyllabusPage: React.FC = () => {
               <button
                 onClick={() => handleWorkflowAction('publish')}
                 disabled={actionLoading}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-green-700 hover:bg-green-800 rounded shadow-sm disabled:opacity-50"
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded shadow-xs disabled:opacity-50"
               >
                 Publish as Current Syllabus
               </button>
@@ -987,8 +1180,8 @@ export const ExamSyllabusPage: React.FC = () => {
 
       {/* Main Content Area: Tree Toolbar & Tree Nodes */}
       {currentSyllabus && (
-        <div className="bg-white rounded-lg border border-gray-200 p-5 space-y-4 shadow-sm">
-          {/* Tree Toolbar */}
+        <div className="bg-white rounded-lg border border-[#DCE6EE] p-5 space-y-4 shadow-xs">
+          {/* Tree Toolbar Card (Section 11) */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative w-full sm:w-72">
@@ -1002,7 +1195,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
                   >
                     ✕
                   </button>
@@ -1013,32 +1206,32 @@ export const ExamSyllabusPage: React.FC = () => {
               <select
                 value={nodeTypeFilter}
                 onChange={(e) => setNodeTypeFilter(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
+                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
               >
                 <option value="ALL">All Node Types</option>
-                <option value="SUBJECT">SUBJECT</option>
-                <option value="SECTION">SECTION</option>
-                <option value="UNIT">UNIT</option>
-                <option value="TOPIC">TOPIC</option>
-                <option value="SUBTOPIC">SUBTOPIC</option>
-                <option value="KNOWLEDGE_AREA">KNOWLEDGE_AREA</option>
+                <option value="SUBJECT">Subject</option>
+                <option value="SECTION">Section</option>
+                <option value="UNIT">Unit</option>
+                <option value="TOPIC">Topic</option>
+                <option value="SUBTOPIC">Subtopic</option>
+                <option value="KNOWLEDGE_AREA">Knowledge Area</option>
               </select>
 
               <select
                 value={scopeFilter}
                 onChange={(e) => setScopeFilter(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
+                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
               >
                 <option value="ALL">All Scopes</option>
-                <option value="GLOBAL">GLOBAL Scope</option>
-                <option value="STAGE">STAGE Scoped</option>
-                <option value="PAPER">PAPER Scoped</option>
+                <option value="GLOBAL">Global</option>
+                <option value="STAGE">Stage Scope</option>
+                <option value="PAPER">Paper Scope</option>
               </select>
 
               <select
                 value={readinessFilter}
                 onChange={(e) => setReadinessFilter(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
+                className="px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-[#084B7A]"
               >
                 <option value="ALL">All Readiness</option>
                 <option value="BILINGUAL_READY">Bilingual Ready</option>
@@ -1067,7 +1260,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     setParentNodeId(null);
                     setIsNodeModalOpen(true);
                   }}
-                  className="px-3 py-1.5 text-xs font-bold text-white bg-[#084B7A] hover:bg-[#063F69] rounded shadow-sm flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 text-xs font-bold text-white bg-[#084B7A] hover:bg-[#004475] rounded shadow-xs flex items-center gap-1.5"
                 >
                   <span>+</span> Add Root Node
                 </button>
@@ -1075,16 +1268,154 @@ export const ExamSyllabusPage: React.FC = () => {
             </div>
           </div>
 
-          {nodes.length === 0 ? (
-            <div className="p-8 text-center text-gray-500 text-sm">
-              No nodes present in this syllabus revision.
-              {!isReadOnly && canManageSyllabus && ' Click "+ Add Root Subject Node" to begin building.'}
+          {/* Tree Display Area */}
+          <div className="flex gap-6 relative">
+            <div className="flex-1 space-y-1">
+              {nodes.length === 0 ? (
+                <div className="p-8 text-center text-slate-500 text-sm">
+                  No nodes present in this syllabus revision.
+                  {!isReadOnly && canManageSyllabus && ' Click "+ Add Root Node" to begin building.'}
+                </div>
+              ) : rootNodes.length === 0 ? (
+                <div className="p-8 text-center text-slate-500 text-sm">
+                  No syllabus nodes match the active search/filters.
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setNodeTypeFilter('ALL');
+                      setScopeFilter('ALL');
+                      setReadinessFilter('ALL');
+                    }}
+                    className="block mx-auto mt-2 text-xs font-bold text-[#084B7A] underline"
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {rootNodes.map((rootNode) => renderNodeItem(rootNode))}
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="space-y-1">
-              {rootNodes.map((rootNode) => renderNodeItem(rootNode))}
-            </div>
-          )}
+
+            {/* Selected Node Details Right Drawer / Panel (Section 10) */}
+            {isDetailPanelOpen && selectedNode && (
+              <div className="w-80 bg-[#F7F9FC] border border-[#DCE6EE] rounded-lg p-4 space-y-4 h-fit sticky top-4 shadow-sm flex flex-col">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div className="flex items-center space-x-2">
+                    <span className="text-xs font-bold text-[#084B7A] bg-sky-100 px-2 py-0.5 rounded">
+                      Node Details
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setIsDetailPanelOpen(false)}
+                    className="text-slate-400 hover:text-slate-700 font-bold text-sm"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs text-slate-700">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      English Title
+                    </label>
+                    <span className="text-sm font-semibold text-slate-900 block mt-0.5">
+                      {selectedNode.nameEn}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Kannada Title
+                    </label>
+                    <span className="text-xs font-medium text-slate-700 block mt-0.5">
+                      {selectedNode.nameKn}
+                    </span>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200 space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-medium">Internal Code:</span>
+                      <span className="font-mono font-semibold text-slate-800">{selectedNode.code}</span>
+                    </div>
+
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-medium">Node Type:</span>
+                      <span className="font-semibold text-[#084B7A]">{getNodeTypeLabel(selectedNode.nodeType)}</span>
+                    </div>
+
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-medium">Scope:</span>
+                      <span className="font-semibold text-slate-800">{getScopeLabel(selectedNode.scopeType)}</span>
+                    </div>
+
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-medium">Depth Level:</span>
+                      <span className="font-semibold text-slate-800">Depth {selectedNode.depth}</span>
+                    </div>
+
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-medium">Display Order:</span>
+                      <span className="font-semibold text-slate-800">{selectedNode.displayOrder}</span>
+                    </div>
+
+                    <div className="flex justify-between">
+                      <span className="text-slate-500 font-medium">Readiness:</span>
+                      <span className="font-semibold text-emerald-700">
+                        {Boolean(selectedNode.nameEn?.trim() && selectedNode.nameKn?.trim())
+                          ? '✓ Bilingual Ready'
+                          : '⚠ Kannada Missing'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {(selectedNode.descriptionEn || selectedNode.descriptionKn) && (
+                    <div className="pt-2 border-t border-slate-200 space-y-1">
+                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Description
+                      </label>
+                      {selectedNode.descriptionEn && (
+                        <p className="text-xs text-slate-700 italic bg-white p-2 rounded border border-slate-200">
+                          {selectedNode.descriptionEn}
+                        </p>
+                      )}
+                      {selectedNode.descriptionKn && (
+                        <p className="text-xs text-slate-600 italic bg-white p-2 rounded border border-slate-200 mt-1">
+                          {selectedNode.descriptionKn}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {!isReadOnly && canManageSyllabus && (
+                    <div className="pt-3 border-t border-slate-200 flex flex-col gap-2">
+                      <button
+                        onClick={() => {
+                          setEditingNode(null);
+                          setParentNodeId(selectedNode.id);
+                          setIsNodeModalOpen(true);
+                        }}
+                        className="w-full py-1.5 text-xs font-bold text-[#084B7A] bg-sky-50 hover:bg-sky-100 rounded border border-sky-200 text-center"
+                      >
+                        + Add Child Node
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditingNode(selectedNode);
+                          setParentNodeId(selectedNode.parentId || null);
+                          setIsNodeModalOpen(true);
+                        }}
+                        className="w-full py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 rounded border border-slate-300 text-center"
+                      >
+                        Edit Node Details
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1110,8 +1441,8 @@ export const ExamSyllabusPage: React.FC = () => {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 max-w-md w-full space-y-4 shadow-xl">
             <h3 className="text-lg font-bold text-red-700">Confirm Subtree Deletion</h3>
-            <p className="text-sm text-gray-700">
-              You are about to delete node <strong>'{deleteSubtreeNode.code}'</strong> and ALL its recursive descendant nodes. This action cannot be undone.
+            <p className="text-sm text-slate-700">
+              You are about to delete node <strong>'{deleteSubtreeNode.nameEn}'</strong> and ALL its recursive descendant nodes. This action cannot be undone.
             </p>
             <div className="flex items-center space-x-2">
               <input
@@ -1121,7 +1452,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 onChange={(e) => setConfirmSubtreeCheck(e.target.checked)}
                 className="h-4 w-4 text-red-600 rounded"
               />
-              <label htmlFor="confirmSubtreeCheck" className="text-xs font-semibold text-gray-800">
+              <label htmlFor="confirmSubtreeCheck" className="text-xs font-semibold text-slate-800">
                 I understand this will delete all child nodes permanently
               </label>
             </div>
@@ -1131,7 +1462,7 @@ export const ExamSyllabusPage: React.FC = () => {
                   setDeleteSubtreeNode(null);
                   setConfirmSubtreeCheck(false);
                 }}
-                className="px-4 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded"
               >
                 Cancel
               </button>
@@ -1151,8 +1482,8 @@ export const ExamSyllabusPage: React.FC = () => {
       {moveTargetNode && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 max-w-md w-full space-y-4 shadow-xl">
-            <h3 className="text-lg font-bold text-gray-900">Move Node '{moveTargetNode.code}'</h3>
-            <p className="text-sm text-gray-600">
+            <h3 className="text-lg font-bold text-slate-900">Move Node '{moveTargetNode.nameEn}'</h3>
+            <p className="text-sm text-slate-600">
               Select a new parent node for <strong>'{moveTargetNode.nameEn}'</strong>:
             </p>
             <Combobox
@@ -1167,14 +1498,14 @@ export const ExamSyllabusPage: React.FC = () => {
                   setMoveTargetNode(null);
                   setSelectedParentIdForMove('');
                 }}
-                className="px-4 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmMoveNode}
                 disabled={actionLoading}
-                className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded disabled:opacity-50"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#084B7A] hover:bg-[#004475] rounded disabled:opacity-50"
               >
                 Move Node
               </button>
