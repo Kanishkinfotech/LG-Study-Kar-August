@@ -550,33 +550,6 @@ export async function seedDemoDatabase() {
     },
   });
 
-  const syllabusRev2 = await prisma.examSyllabus.upsert({
-    where: {
-      examCycleId_revisionNumber: {
-        examCycleId: cycle.id,
-        revisionNumber: 2,
-      },
-    },
-    update: {
-      status: 'DRAFT',
-      isCurrent: false,
-    },
-    create: {
-      examCycleId: cycle.id,
-      examPatternId: patternRev1.id,
-      sourceSyllabusId: syllabusRev1.id,
-      revisionNumber: 2,
-      titleEn: 'Demo KAS Syllabus 2026 (Draft Rev 2)',
-      titleKn: 'ಡೆಮೋ ಕೆಎಎಸ್ ಪಠ್ಯಕ್ರಮ ೨೦೨೬ (ಕರಡು ಆವೃತ್ತಿ ೨)',
-      descriptionEn: 'Draft syllabus revision for upcoming curriculum updates.',
-      descriptionKn: 'ಉದ್ದೇಶಿತ ಹೊಸ ಪಠ್ಯಕ್ರಮದ ಕರಡು ಆವೃತ್ತಿ.',
-      status: 'DRAFT',
-      isCurrent: false,
-      createdByAdminId: adminUserId,
-      updatedByAdminId: adminUserId,
-    },
-  });
-
   // Syllabus Nodes for Rev 1 (15-20 Nodes with GLOBAL, STAGE, and PAPER scopes)
   const nodeData = [
     // 1. History Branch
@@ -778,6 +751,70 @@ export async function seedDemoDatabase() {
   }
 
   await createNodesRecursively(nodeData);
+
+  // Clean up any old Revision 2 for DEMO_KAS_2026 before cloning
+  const oldRev2 = await prisma.examSyllabus.findFirst({
+    where: { examCycleId: cycle.id, revisionNumber: 2 },
+  });
+  if (oldRev2) {
+    await prisma.examSyllabusNode.deleteMany({ where: { examSyllabusId: oldRev2.id } });
+    await prisma.examSyllabus.delete({ where: { id: oldRev2.id } });
+  }
+
+  // Clone Revision 1 into Revision 2 using domain clone service pattern
+  const sourceNodes = await prisma.examSyllabusNode.findMany({
+    where: { examSyllabusId: syllabusRev1.id },
+    orderBy: [{ depth: 'asc' }, { displayOrder: 'asc' }],
+  });
+
+  const syllabusRev2 = await prisma.$transaction(async (tx) => {
+    const newSyllabus = await tx.examSyllabus.create({
+      data: {
+        examCycleId: cycle.id,
+        examPatternId: patternRev1.id,
+        revisionNumber: 2,
+        sourceSyllabusId: syllabusRev1.id,
+        titleEn: 'Demo KAS Syllabus 2026 (Draft Rev 2)',
+        titleKn: 'ಡೆಮೋ ಕೆಎಎಸ್ ಪಠ್ಯಕ್ರಮ ೨೦೨೬ (ಕರಡು ಆವೃತ್ತಿ ೨)',
+        descriptionEn: 'Draft syllabus revision for upcoming curriculum updates.',
+        descriptionKn: 'ಉದ್ದೇಶಿತ ಹೊಸ ಪಠ್ಯಕ್ರಮದ ಕರಡು ಆವೃತ್ತಿ.',
+        status: 'DRAFT',
+        isCurrent: false,
+        createdByAdminId: adminUserId,
+        updatedByAdminId: adminUserId,
+      },
+    });
+
+    const nodeIdMap = new Map<string, string>();
+    for (const oldNode of sourceNodes) {
+      const parentId = oldNode.parentId ? nodeIdMap.get(oldNode.parentId) || null : null;
+      const clonedNode = await tx.examSyllabusNode.create({
+        data: {
+          examSyllabusId: newSyllabus.id,
+          parentId,
+          code: oldNode.code,
+          nodeType: oldNode.nodeType,
+          scopeType: oldNode.scopeType,
+          examStageId: oldNode.examStageId,
+          examPaperId: oldNode.examPaperId,
+          nameEn: oldNode.nameEn,
+          nameKn: oldNode.nameKn,
+          shortNameEn: oldNode.shortNameEn,
+          shortNameKn: oldNode.shortNameKn,
+          descriptionEn: oldNode.descriptionEn,
+          descriptionKn: oldNode.descriptionKn,
+          officialTextEn: oldNode.officialTextEn,
+          officialTextKn: oldNode.officialTextKn,
+          sourceReference: oldNode.sourceReference,
+          displayOrder: oldNode.displayOrder,
+          depth: oldNode.depth,
+          isActive: oldNode.isActive,
+        },
+      });
+      nodeIdMap.set(oldNode.id, clonedNode.id);
+    }
+    return newSyllabus;
+  });
 
   // ---------------------------------------------------------------------------
   // 6. SHARED ACADEMIC TAXONOMY (DEMO)

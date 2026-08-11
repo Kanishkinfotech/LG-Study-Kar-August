@@ -427,7 +427,7 @@ describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Int
   describe('4. Syllabus Revision Cloning', () => {
     let clonedSyllabusId: string;
 
-    it('clones published syllabus into revision 2 in DRAFT status', async () => {
+    it('clones published syllabus into revision 2 in DRAFT status with full node hierarchy', async () => {
       const res = await request(app)
         .post(`/api/v1/admin/exams/${testExamCycleId}/syllabi/${testSyllabusId}/clone-revision`)
         .set('Authorization', `Bearer ${contentManagerToken}`);
@@ -437,6 +437,46 @@ describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Int
       expect(res.body.data.isCurrent).toBe(false);
       expect(res.body.data.sourceSyllabusId).toBe(testSyllabusId);
       clonedSyllabusId = res.body.data.id;
+
+      // Verify node cloning integrity
+      const sourceNodes = await prisma.examSyllabusNode.findMany({
+        where: { examSyllabusId: testSyllabusId },
+        orderBy: [{ depth: 'asc' }, { displayOrder: 'asc' }],
+      });
+      const clonedNodes = await prisma.examSyllabusNode.findMany({
+        where: { examSyllabusId: clonedSyllabusId },
+        orderBy: [{ depth: 'asc' }, { displayOrder: 'asc' }],
+      });
+
+      // 1. Same node count
+      expect(clonedNodes.length).toBe(sourceNodes.length);
+      expect(clonedNodes.length).toBeGreaterThan(0);
+
+      // 2. New nodes receive different IDs
+      for (let i = 0; i < sourceNodes.length; i++) {
+        expect(clonedNodes[i].id).not.toBe(sourceNodes[i].id);
+        expect(clonedNodes[i].code).toBe(sourceNodes[i].code);
+        expect(clonedNodes[i].scopeType).toBe(sourceNodes[i].scopeType);
+        expect(clonedNodes[i].examStageId).toBe(sourceNodes[i].examStageId);
+        expect(clonedNodes[i].examPaperId).toBe(sourceNodes[i].examPaperId);
+        expect(clonedNodes[i].nameEn).toBe(sourceNodes[i].nameEn);
+        expect(clonedNodes[i].nameKn).toBe(sourceNodes[i].nameKn);
+      }
+
+      // 3. Parent relationships rebuilt correctly & Root nodes remain roots
+      const sourceRoot = sourceNodes.find((n) => n.parentId === null);
+      const clonedRoot = clonedNodes.find((n) => n.parentId === null);
+      expect(sourceRoot).toBeDefined();
+      expect(clonedRoot).toBeDefined();
+      expect(clonedRoot?.code).toBe(sourceRoot?.code);
+
+      const sourceChild = sourceNodes.find((n) => n.parentId !== null);
+      if (sourceChild) {
+        const clonedChild = clonedNodes.find((n) => n.code === sourceChild.code);
+        expect(clonedChild).toBeDefined();
+        expect(clonedChild?.parentId).not.toBe(sourceChild.parentId);
+        expect(clonedChild?.parentId).toBe(clonedRoot?.id);
+      }
     });
 
     it('publishing revision 2 archives revision 1', async () => {

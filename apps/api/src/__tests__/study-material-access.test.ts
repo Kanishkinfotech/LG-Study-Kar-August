@@ -422,12 +422,16 @@ describe('Development Prompt 9 — Study Material Access Control Tests', () => {
       expect(res.body.data.englishLocale).toBeDefined();
 
       unmappedMaterialId = res.body.data.id;
-      unmappedEnRevId = res.body.data.englishRevision.id;
+      const localeRes = await request(app)
+        .get(`/api/v1/admin/study-materials/${unmappedMaterialId}`)
+        .set('Authorization', `Bearer ${superAdminToken}`);
+      const enLoc = localeRes.body.data.locales.find((l: any) => l.language === 'en');
+      unmappedEnRevId = enLoc.revisions[0].id;
     });
 
     it('Draft saves without taxonomy mappings', async () => {
       const res = await request(app)
-        .put(`/api/v1/admin/study-materials/${unmappedMaterialId}/locales/en/revisions/${unmappedEnRevId}`)
+        .patch(`/api/v1/admin/study-materials/${unmappedMaterialId}/locales/en/revisions/${unmappedEnRevId}`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
           title: 'Independent Study Material Title Updated',
@@ -469,7 +473,7 @@ describe('Development Prompt 9 — Study Material Access Control Tests', () => {
       // Verify unmapped content is publicly accessible
       const publicRes = await request(app).get(`/api/v1/content/study-materials/${unmappedSlug}?language=en`);
       expect(publicRes.status).toBe(200);
-      expect(publicRes.body.data.locale.title).toBe('Independent Study Material Title Updated');
+      expect(publicRes.body.data.revision.title).toBe('Independent Study Material Title Updated');
     });
 
     it('Taxonomy mapping may be added later', async () => {
@@ -495,7 +499,7 @@ describe('Development Prompt 9 — Study Material Access Control Tests', () => {
         });
 
       expect(res.status).toBe(201);
-      expect(res.body.data.categoryId).toBe(cat.id);
+      expect(res.body.data.primaryMapping?.categoryId || res.body.data.taxonomyMappings?.[0]?.categoryId).toBe(cat.id);
     });
 
     it('Taxonomy mapping may be removed later', async () => {

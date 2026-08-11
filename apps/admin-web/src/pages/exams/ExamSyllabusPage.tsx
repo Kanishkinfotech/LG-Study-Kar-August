@@ -387,7 +387,9 @@ export const ExamSyllabusPage: React.FC = () => {
   const cycleComboboxOptions = useMemo(() => {
     return allCycles.map((c) => ({
       value: c.id,
-      label: `${c.titleEn} (${c.cycleYear})`,
+      label: c.cycleCode.startsWith('DEMO_')
+        ? `${c.titleEn} (${c.cycleYear}) [DEMO]`
+        : `${c.titleEn} (${c.cycleYear})`,
       subtitle: c.programme?.code ? `${c.programme.code} • Code: ${c.cycleCode}` : `Code: ${c.cycleCode}`,
     }));
   }, [allCycles]);

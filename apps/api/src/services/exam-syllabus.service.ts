@@ -341,8 +341,61 @@ export async function cloneSyllabusRevision(
     // Map old Node ID -> new Node ID
     const nodeIdMap = new Map<string, string>();
 
+    // Map old Stage ID -> new Stage ID if target pattern is different
+    const stageIdMap = new Map<string, string>();
+    const paperIdMap = new Map<string, string>();
+
+    if (finalPatternId !== source.examPatternId) {
+      const [sourcePattern, targetPattern] = await Promise.all([
+        tx.examPattern.findUnique({
+          where: { id: source.examPatternId },
+          include: { stages: { include: { papers: true } } },
+        }),
+        tx.examPattern.findUnique({
+          where: { id: finalPatternId },
+          include: { stages: { include: { papers: true } } },
+        }),
+      ]);
+
+      if (sourcePattern && targetPattern) {
+        const targetStageByCode = new Map(targetPattern.stages.map((s) => [s.code, s.id]));
+        for (const sStage of sourcePattern.stages) {
+          const tStageId = targetStageByCode.get(sStage.code);
+          if (tStageId) {
+            stageIdMap.set(sStage.id, tStageId);
+          }
+          const targetPaperByCode = new Map(
+            targetPattern.stages.flatMap((st) => st.papers).map((p) => [p.code, p.id])
+          );
+          for (const sPaper of sStage.papers) {
+            const tPaperId = targetPaperByCode.get(sPaper.code);
+            if (tPaperId) {
+              paperIdMap.set(sPaper.id, tPaperId);
+            }
+          }
+        }
+      }
+    }
+
     for (const oldNode of source.nodes) {
-      const parentId = oldNode.parentId ? nodeIdMap.get(oldNode.parentId) || null : null;
+      let parentId: string | null = null;
+      if (oldNode.parentId) {
+        const mappedParentId = nodeIdMap.get(oldNode.parentId);
+        if (!mappedParentId) {
+          throw new Error(`Failed to map parent node ID ${oldNode.parentId} for node ${oldNode.code}`);
+        }
+        parentId = mappedParentId;
+      }
+
+      let examStageId = oldNode.examStageId;
+      if (examStageId && finalPatternId !== source.examPatternId) {
+        examStageId = stageIdMap.get(examStageId) || null;
+      }
+
+      let examPaperId = oldNode.examPaperId;
+      if (examPaperId && finalPatternId !== source.examPatternId) {
+        examPaperId = paperIdMap.get(examPaperId) || null;
+      }
 
       const clonedNode = await tx.examSyllabusNode.create({
         data: {
@@ -351,8 +404,8 @@ export async function cloneSyllabusRevision(
           code: oldNode.code,
           nodeType: oldNode.nodeType,
           scopeType: oldNode.scopeType,
-          examStageId: oldNode.examStageId,
-          examPaperId: oldNode.examPaperId,
+          examStageId,
+          examPaperId,
           nameEn: oldNode.nameEn,
           nameKn: oldNode.nameKn,
           shortNameEn: oldNode.shortNameEn,
