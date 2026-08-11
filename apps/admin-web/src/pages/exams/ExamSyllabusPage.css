@@ -1,0 +1,433 @@
+/**
+ * Study Karnataka — Exam Syllabus Page Stylesheet
+ * Uses official Study Karnataka Blue design tokens
+ */
+
+.syllabus-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 28px 32px 80px;
+  background-color: #F7F9FC;
+  font-family: 'Inter', system-ui, -apple-system, 'Noto Sans Kannada', sans-serif;
+  color: #334155;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  .syllabus-page {
+    padding: 20px 24px 60px;
+  }
+}
+
+@media (max-width: 640px) {
+  .syllabus-page {
+    padding: 16px 16px 40px;
+  }
+}
+
+.syllabus-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #DCE6EE;
+  margin-bottom: 20px;
+}
+
+@media (min-width: 768px) {
+  .syllabus-page-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.syllabus-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.syllabus-subtitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748B;
+  margin-top: 4px;
+}
+
+.syllabus-context-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DCE6EE;
+  border-radius: 16px;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+}
+
+.syllabus-context-flex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.syllabus-meta-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.syllabus-meta-pill {
+  background-color: #F7F9FC;
+  border: 1px solid #DCE6EE;
+  border-radius: 10px;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.syllabus-meta-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748B;
+  letter-spacing: 0.05em;
+}
+
+.syllabus-meta-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.revision-header-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DCE6EE;
+  border-radius: 16px;
+  padding: 18px 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .revision-header-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.revision-metrics-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-left: 1px solid #DCE6EE;
+  padding-left: 16px;
+}
+
+.metric-pill-neutral {
+  padding: 4px 12px;
+  background-color: #F1F5F9;
+  color: #334155;
+  border-radius: 9999px;
+  border: 1px solid #CBD5E1;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.metric-pill-blue {
+  padding: 4px 12px;
+  background-color: #EAF3F9;
+  color: #084B7A;
+  border-radius: 9999px;
+  border: 1px solid rgba(8, 75, 122, 0.2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.metric-pill-green {
+  padding: 4px 12px;
+  background-color: #ECFDF5;
+  color: #047857;
+  border-radius: 9999px;
+  border: 1px solid #A7F3D0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.metric-pill-amber {
+  padding: 4px 12px;
+  background-color: #FFFBEB;
+  color: #B45309;
+  border-radius: 9999px;
+  border: 1px solid #FDE68A;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tree-card-wrapper {
+  background-color: #FFFFFF;
+  border: 1px solid #DCE6EE;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.03);
+}
+
+.tree-toolbar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #DCE6EE;
+  margin-bottom: 20px;
+}
+
+@media (min-width: 1024px) {
+  .tree-toolbar-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.tree-toolbar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.tree-node-card-row {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1px solid #DCE6EE;
+  background-color: #FFFFFF;
+  transition: all 0.15s ease-in-out;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .tree-node-card-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.tree-node-card-row:hover {
+  background-color: #F4F8FB;
+  border-color: #084B7A;
+}
+
+.tree-node-card-row.selected {
+  background-color: #EAF3F9;
+  border-color: #084B7A;
+  border-left-width: 4px;
+  box-shadow: 0 1px 2px 0 rgba(8, 75, 122, 0.1);
+}
+
+.tree-node-chevron-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background-color: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.tree-node-chevron-btn:hover {
+  background-color: #E2E8F0;
+}
+
+.tree-node-english-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  line-height: 1.4;
+}
+
+.tree-node-kannada-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748B;
+  margin-top: 3px;
+  line-height: 1.4;
+  font-family: 'Noto Sans Kannada', sans-serif;
+}
+
+.tree-node-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.badge-type {
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #EAF3F9;
+  color: #084B7A;
+  border-radius: 9999px;
+  border: 1px solid rgba(8, 75, 122, 0.2);
+}
+
+.badge-scope {
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  background-color: #F1F5F9;
+  color: #334155;
+  border-radius: 9999px;
+  border: 1px solid #E2E8F0;
+}
+
+.badge-ready-green {
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #ECFDF5;
+  color: #047857;
+  border-radius: 9999px;
+  border: 1px solid #A7F3D0;
+}
+
+.badge-ready-amber {
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #FFFBEB;
+  color: #B45309;
+  border-radius: 9999px;
+  border: 1px solid #FDE68A;
+}
+
+.badge-children-count {
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  background-color: #F1F5F9;
+  color: #475569;
+  border-radius: 9999px;
+  border: 1px solid #CBD5E1;
+}
+
+.quick-add-child-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #084B7A;
+  background-color: #EAF3F9;
+  border: 1px solid rgba(8, 75, 122, 0.2);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quick-add-child-btn:hover {
+  background-color: #D6E8F5;
+}
+
+.tree-action-menu-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #DCE6EE;
+  background-color: #FFFFFF;
+  color: #475569;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tree-action-menu-btn:hover {
+  background-color: #F1F5F9;
+  color: #084B7A;
+}
+
+.tree-action-dropdown {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  width: 210px;
+  background-color: #FFFFFF;
+  border: 1px solid #DCE6EE;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+  z-index: 40;
+  padding: 6px;
+}
+
+.tree-action-dropdown-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.1s ease;
+}
+
+.tree-action-dropdown-item:hover {
+  background-color: #F8FAFC;
+}
+
+.tree-action-dropdown-item.danger {
+  color: #DC2626;
+}
+
+.tree-action-dropdown-item.danger:hover {
+  background-color: #FEF2F2;
+}
+
+.node-inspector-drawer {
+  width: 100%;
+  background-color: #F7F9FC;
+  border: 1px solid #DCE6EE;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.04);
+}
+
+@media (min-width: 1024px) {
+  .node-inspector-drawer {
+    width: 350px;
+    position: sticky;
+    top: 20px;
+  }
+}

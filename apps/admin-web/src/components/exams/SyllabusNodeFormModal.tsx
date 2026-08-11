@@ -17,6 +17,7 @@ import {
   Button,
   Badge,
 } from '@study-karnataka/ui';
+import '../../pages/exams/ExamSyllabusPage.css';
 
 interface SyllabusNodeFormModalProps {
   isOpen: boolean;
@@ -199,34 +200,68 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
 
   return (
     <Drawer isOpen={isOpen} onClose={onClose} title={drawerTitle}>
-      <div className="space-y-6 pb-12">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '48px' }}>
         {/* Parent Node Header Card */}
         {parentNode && (
-          <div className="p-3.5 bg-[#EAF3F9] border border-[#084B7A]/20 rounded-xl space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[#084B7A] uppercase tracking-wider">Parent Node</span>
+          <div
+            style={{
+              padding: '14px 16px',
+              backgroundColor: '#EAF3F9',
+              border: '1px solid rgba(8, 75, 122, 0.2)',
+              borderRadius: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: '#084B7A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Parent Node
+              </span>
               <Badge label={parentNode.nodeType} variant="info" />
             </div>
-            <p className="text-sm font-bold text-slate-900">{parentNode.nameEn}</p>
-            <p className="text-xs font-medium text-slate-600">{parentNode.nameKn}</p>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>{parentNode.nameEn}</div>
+            <div style={{ fontSize: '13px', fontWeight: 500, color: '#64748B', fontFamily: "'Noto Sans Kannada', sans-serif" }}>
+              {parentNode.nameKn}
+            </div>
           </div>
         )}
 
         {/* Global Error Notice */}
         {formError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium">
+          <div
+            style={{
+              padding: '12px 16px',
+              backgroundColor: '#FEF2F2',
+              border: '1px solid #FCA5A5',
+              borderRadius: '12px',
+              color: '#B91C1C',
+              fontSize: '13px',
+              fontWeight: 500,
+            }}
+          >
             {formError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* SECTION A: BASIC DETAILS */}
-          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
-            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              padding: '18px 20px',
+              borderRadius: '12px',
+              border: '1px solid #DCE6EE',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#084B7A', textTransform: 'uppercase', letterSpacing: '0.05em', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
               Section A: Basic Node Identifiers & Scope
-            </h3>
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <FormField
                 label="Node Code"
                 required
@@ -253,7 +288,7 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <FormField label="Scope Type" required>
                 <Select
                   options={scopeTypeOptions}
@@ -288,12 +323,22 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
           </div>
 
           {/* SECTION B: ENGLISH CONTENT */}
-          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
-            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              padding: '18px 20px',
+              borderRadius: '12px',
+              border: '1px solid #DCE6EE',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#084B7A', textTransform: 'uppercase', letterSpacing: '0.05em', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
               Section B: English Content
-            </h3>
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <FormField label="English Name" required error={nameEnError}>
                 <Input
                   type="text"
@@ -341,12 +386,22 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
           </div>
 
           {/* SECTION C: KANNADA CONTENT */}
-          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
-            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              padding: '18px 20px',
+              borderRadius: '12px',
+              border: '1px solid #DCE6EE',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#084B7A', textTransform: 'uppercase', letterSpacing: '0.05em', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
               Section C: Kannada Content (ಕನ್ನಡ ವಿಷಯ)
-            </h3>
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <FormField label="Kannada Name" required error={nameKnError}>
                 <Input
                   type="text"
@@ -394,12 +449,22 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
           </div>
 
           {/* SECTION D: SOURCE & ORDERING */}
-          <div className="bg-white p-4 rounded-xl border border-[#DCE6EE] space-y-4">
-            <h3 className="text-xs font-bold text-[#084B7A] uppercase tracking-wider pb-2 border-b border-slate-100">
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              padding: '18px 20px',
+              borderRadius: '12px',
+              border: '1px solid #DCE6EE',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#084B7A', textTransform: 'uppercase', letterSpacing: '0.05em', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
               Section D: Source Reference & Ordering
-            </h3>
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <FormField label="Source Reference (Optional)">
                 <Input
                   type="text"
@@ -422,20 +487,20 @@ export const SyllabusNodeFormModal: React.FC<SyllabusNodeFormModalProps> = ({
             </div>
 
             {/* Styled Switch for Active Status */}
-            <div className="pt-2 border-t border-slate-100">
+            <div style={{ paddingTop: '12px', borderTop: '1px solid #F1F5F9' }}>
               <Switch
                 checked={isActive}
                 onChange={(checked) => setIsActive(checked)}
                 label="Active Node"
               />
-              <p className="text-xs text-slate-500 mt-1 pl-12">
+              <div style={{ fontSize: '12px', color: '#64748B', marginTop: '6px', paddingLeft: '50px' }}>
                 Inactive nodes remain available to administrators but are excluded from public syllabus output.
-              </p>
+              </div>
             </div>
           </div>
 
           {/* Drawer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#DCE6EE]">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', paddingTop: '16px', borderTop: '1px solid #DCE6EE' }}>
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
