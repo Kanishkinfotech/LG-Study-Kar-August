@@ -100,10 +100,16 @@ export const ADMIN_MENU_ITEMS = ALL_ADMIN_MENU_ITEMS;
 export const AdminLayout: React.FC = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isExamsOpen, setIsExamsOpen] = useState(true);
-  const [isStudyMaterialsOpen, setIsStudyMaterialsOpen] = useState(true);
+  const [manualExamsOpen, setManualExamsOpen] = useState<boolean | null>(null);
+  const [manualStudyMaterialsOpen, setManualStudyMaterialsOpen] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+
+  const isExamsActive = location.pathname.startsWith('/exams');
+  const isStudyMaterialsActive = location.pathname.startsWith('/study-materials');
+
+  const isExamsOpen = manualExamsOpen !== null ? manualExamsOpen : isExamsActive || (!isStudyMaterialsActive && true);
+  const isStudyMaterialsOpen = manualStudyMaterialsOpen !== null ? manualStudyMaterialsOpen : isStudyMaterialsActive;
 
   // Load user from localStorage
   const storedUserRaw = localStorage.getItem('admin_user');
@@ -147,8 +153,16 @@ export const AdminLayout: React.FC = () => {
       >
         <div className="sidebar-header">
           <div className="brand-title">
-            <span className="brand-badge">SK</span>
-            <span className="brand-name">Study Karnataka</span>
+            <img
+              src="/branding/study-karnataka-logo.png"
+              alt="Study Karnataka"
+              className="brand-logo-expanded"
+            />
+            <img
+              src="/branding/study-karnataka-mark.png"
+              alt="Study Karnataka"
+              className="brand-logo-collapsed"
+            />
           </div>
           <button
             className="toggle-btn"
@@ -169,8 +183,8 @@ export const AdminLayout: React.FC = () => {
               const visibleSubItems = item.subItems?.filter((sub) => hasPermission(sub.permission)) || [];
               const isOpen = item.name === 'Exams' ? isExamsOpen : item.name === 'Study Materials' ? isStudyMaterialsOpen : true;
               const toggleOpen = () => {
-                if (item.name === 'Exams') setIsExamsOpen(!isExamsOpen);
-                else if (item.name === 'Study Materials') setIsStudyMaterialsOpen(!isStudyMaterialsOpen);
+                if (item.name === 'Exams') setManualExamsOpen(!isExamsOpen);
+                else if (item.name === 'Study Materials') setManualStudyMaterialsOpen(!isStudyMaterialsOpen);
               };
 
               return (

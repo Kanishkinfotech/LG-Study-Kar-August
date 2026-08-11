@@ -1,12 +1,12 @@
 :root {
   --sk-sidebar-bg: #ffffff;
   --sk-sidebar-text: #334155;
-  --sk-sidebar-active-bg: #fdecec;
-  --sk-sidebar-active-text: #ef2323;
-  --sk-sidebar-hover-bg: #f8fafc;
+  --sk-sidebar-active-bg: #eaf3f9;
+  --sk-sidebar-active-text: #084b7a;
+  --sk-sidebar-hover-bg: #f4f8fb;
   --sk-topbar-bg: #ffffff;
-  --sk-bg: #f7f8fc;
-  --sk-border: #e6eaf0;
+  --sk-bg: #f7f9fc;
+  --sk-border: #dce6ee;
   --sk-sidebar-width: 260px;
   --sk-sidebar-collapsed-width: 76px;
   --sk-topbar-height: 64px;
@@ -64,23 +64,19 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #111827;
   white-space: nowrap;
 }
 
-.brand-badge {
-  background-color: #ef2323;
-  color: #ffffff;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 14px;
+.brand-logo-expanded {
+  max-width: 175px;
+  height: auto;
+  object-fit: contain;
+}
+
+.brand-logo-collapsed {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
 }
 
 .toggle-btn {
@@ -97,8 +93,8 @@ body {
 }
 
 .toggle-btn:hover {
-  background-color: #f1f5f9;
-  color: #ef2323;
+  background-color: #f4f8fb;
+  color: #084b7a;
 }
 
 .sidebar-nav {
@@ -127,7 +123,7 @@ body {
 
 .nav-item:hover {
   background-color: var(--sk-sidebar-hover-bg);
-  color: #ef2323;
+  color: #084b7a;
 }
 
 .nav-item.active {
@@ -136,15 +132,26 @@ body {
   font-weight: 600;
 }
 
+.nav-item.sub-item.active {
+  background-color: #eaf3f9;
+  color: #084b7a;
+  border-left: 3px solid #084b7a;
+  border-radius: 0 8px 8px 0;
+}
+
 .nav-icon {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  color: #ef2323;
+  color: #084b7a;
 }
 
 .admin-sidebar.collapsed .nav-text,
-.admin-sidebar.collapsed .brand-name {
+.admin-sidebar.collapsed .brand-logo-expanded {
+  display: none;
+}
+
+.admin-sidebar:not(.collapsed) .brand-logo-collapsed {
   display: none;
 }
 
@@ -239,8 +246,8 @@ body {
 }
 
 .header-action-btn:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: #f4f8fb;
+  color: #084b7a;
 }
 
 .notification-badge {
@@ -249,7 +256,7 @@ body {
   right: 4px;
   width: 8px;
   height: 8px;
-  background-color: #ef2323;
+  background-color: #084b7a;
   border-radius: 50%;
 }
 
@@ -263,15 +270,15 @@ body {
 }
 
 .user-profile:hover {
-  background-color: #f8fafc;
+  background-color: #f4f8fb;
 }
 
 .user-avatar {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background-color: #fdecec;
-  color: #ef2323;
+  background-color: #eaf3f9;
+  color: #084b7a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -311,9 +318,8 @@ body {
     width: var(--sk-sidebar-width) !important;
   }
 
-  .admin-sidebar.mobile-open .nav-text,
-  .admin-sidebar.mobile-open .brand-name {
-    display: inline !important;
+  .admin-sidebar.mobile-open .brand-logo-expanded {
+    display: inline-block !important;
   }
 
   .admin-main,

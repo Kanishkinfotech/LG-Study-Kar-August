@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Plus, Filter, Eye, Edit3, Send, CheckCircle, Globe, Archive, Lock } from 'lucide-react';
+import { Plus, Filter, Eye, Edit3, Send, CheckCircle, Globe, Archive, Lock, ListTree } from 'lucide-react';
 import { Button, Input, Select, Badge, Card, EmptyState } from '@study-karnataka/ui';
 import { ExamCycle, ExamAuthority, ExamProgramme, PermissionKey } from '@study-karnataka/shared-types';
 import { fetchExams, fetchAuthorities, fetchProgrammes, triggerWorkflowAction } from '../../services/examApi';
@@ -253,6 +253,12 @@ export const ExamsList: React.FC = () => {
                       <Link to={`/exams/${c.id}`} title="View Preview">
                         <Button variant="ghost" style={{ padding: '6px' }}>
                           <Eye size={16} />
+                        </Button>
+                      </Link>
+
+                      <Link to={`/exams/syllabus?examId=${c.id}`} title="View Syllabus">
+                        <Button variant="ghost" style={{ padding: '6px' }}>
+                          <ListTree size={16} />
                         </Button>
                       </Link>
 

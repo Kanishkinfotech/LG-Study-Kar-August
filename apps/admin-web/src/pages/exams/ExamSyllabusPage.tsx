@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ExamSyllabus,
   ExamSyllabusNode,
@@ -11,14 +11,21 @@ import { examSyllabusApi, DetailedSyllabusResponse, CreateNodePayload } from '..
 import { fetchPatternById, fetchPatterns } from '../../services/examPatternApi';
 import { fetchExams } from '../../services/examApi';
 import { SyllabusNodeFormModal } from '../../components/exams/SyllabusNodeFormModal';
-import { Button, Card, EmptyState, Badge } from '@study-karnataka/ui';
+import { Button, Card, EmptyState, Badge, Combobox, LoadingSpinner, Skeleton, ErrorState } from '@study-karnataka/ui';
 
 export const ExamSyllabusPage: React.FC = () => {
-  const { examId } = useParams<{ examId: string }>();
+  const { examId: routeExamId } = useParams<{ examId: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+
+  const examId = routeExamId || searchParams.get('examId') || '';
 
   // All Exam Cycles for selector
   const [allCycles, setAllCycles] = useState<ExamCycle[]>([]);
+  const [cyclesLoading, setCyclesLoading] = useState<boolean>(true);
+
+  // Pattern context state
+  const [patternSummary, setPatternSummary] = useState<string>('Loading...');
 
   // Syllabus state
   const [syllabi, setSyllabi] = useState<ExamSyllabus[]>([]);
@@ -59,16 +66,76 @@ export const ExamSyllabusPage: React.FC = () => {
     userRoles.includes('Super Admin') ||
     userPermissions.includes('exams.syllabus.manage') ||
     userPermissions.includes('exams.create');
+  const canViewExams = userRoles.includes('Super Admin') || userPermissions.includes('exams.view');
 
   // Load Exam Cycles list
   const loadExamCycles = useCallback(async () => {
     try {
+      setCyclesLoading(true);
       const cycles = await fetchExams();
-      setAllCycles(cycles || []);
+      const loadedCycles = cycles || [];
+      setAllCycles(loadedCycles);
+      return loadedCycles;
     } catch (err) {
       console.error('Failed to load exam cycles list:', err);
+      setAllCycles([]);
+      return [];
+    } finally {
+      setCyclesLoading(false);
     }
   }, []);
+
+  // Handle direct-page behavior & session memory
+  useEffect(() => {
+    let isMounted = true;
+    loadExamCycles().then((cycles) => {
+      if (!isMounted) return;
+
+      if (examId) {
+        // Explicit URL parameter takes highest priority
+        if (cycles.some((c) => c.id === examId)) {
+          sessionStorage.setItem('last_selected_exam_id', examId);
+        }
+      } else {
+        // Check session memory fallback
+        const rememberedId = sessionStorage.getItem('last_selected_exam_id');
+        if (rememberedId && cycles.some((c) => c.id === rememberedId)) {
+          navigate(`/exams/syllabus?examId=${rememberedId}`, { replace: true });
+        } else if (cycles.length === 1) {
+          // Exactly 1 cycle -> auto-select
+          sessionStorage.setItem('last_selected_exam_id', cycles[0].id);
+          navigate(`/exams/syllabus?examId=${cycles[0].id}`, { replace: true });
+        }
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [examId, loadExamCycles, navigate]);
+
+  // Selected Exam object
+  const selectedExam = useMemo(() => {
+    return allCycles.find((c) => c.id === examId) || null;
+  }, [allCycles, examId]);
+
+  // Load pattern summary for selected exam
+  useEffect(() => {
+    if (!examId) {
+      setPatternSummary('None');
+      return;
+    }
+    fetchPatterns(examId)
+      .then((pats) => {
+        if (pats && pats.length > 0) {
+          const cur = pats.find((p: any) => p.isCurrent) || pats[0];
+          setPatternSummary(`Rev ${cur.revisionNumber} (${cur.status})`);
+        } else {
+          setPatternSummary('None');
+        }
+      })
+      .catch(() => setPatternSummary('None'));
+  }, [examId]);
 
   // Load Syllabus Revisions with Timeout Guard
   const loadSyllabusRevisions = useCallback(async () => {
@@ -110,10 +177,6 @@ export const ExamSyllabusPage: React.FC = () => {
       setLoading(false);
     }
   }, [examId]);
-
-  useEffect(() => {
-    loadExamCycles();
-  }, [loadExamCycles]);
 
   useEffect(() => {
     if (examId) {
@@ -320,6 +383,37 @@ export const ExamSyllabusPage: React.FC = () => {
     });
   };
 
+  // Combobox Options
+  const cycleComboboxOptions = useMemo(() => {
+    return allCycles.map((c) => ({
+      value: c.id,
+      label: `${c.titleEn} (${c.cycleYear})`,
+      subtitle: c.programme?.code ? `${c.programme.code} • Code: ${c.cycleCode}` : `Code: ${c.cycleCode}`,
+    }));
+  }, [allCycles]);
+
+  const syllabusComboboxOptions = useMemo(() => {
+    return syllabi.map((s) => ({
+      value: s.id,
+      label: `Rev ${s.revisionNumber} - ${s.status}${s.isCurrent ? ' (CURRENT)' : ''}`,
+      subtitle: s.titleEn,
+    }));
+  }, [syllabi]);
+
+  const moveParentOptions = useMemo(() => {
+    if (!moveTargetNode) return [];
+    return [
+      { value: '', label: '-- Set as Root Node (No Parent) --' },
+      ...nodes
+        .filter((n) => n.id !== moveTargetNode.id)
+        .map((n) => ({
+          value: n.id,
+          label: `[${n.code}] ${n.nameEn}`,
+          subtitle: `Depth ${n.depth} • ${n.nodeType}`,
+        })),
+    ];
+  }, [nodes, moveTargetNode]);
+
   const renderNodeItem = (node: ExamSyllabusNode) => {
     const children = nodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
@@ -441,8 +535,44 @@ export const ExamSyllabusPage: React.FC = () => {
     );
   };
 
-  // 1. NO EXAM CYCLE SELECTED (Route /exams/syllabus)
+  // 1. NO EXAM CYCLE SELECTED
   if (!examId) {
+    if (cyclesLoading) {
+      return (
+        <div className="p-6 max-w-7xl mx-auto space-y-6">
+          <Card style={{ padding: '40px', textAlign: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
+              <LoadingSpinner size="lg" />
+              <Skeleton width="240px" height="24px" />
+              <Skeleton width="360px" height="16px" />
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    if (allCycles.length === 0) {
+      return (
+        <div className="p-6 max-w-7xl mx-auto space-y-6">
+          <div className="border-b border-gray-200 pb-4">
+            <h1 className="text-2xl font-bold text-gray-900">Exam Syllabus Tree & Bilingual Management</h1>
+            <p className="text-xs text-gray-500">
+              Manage hierarchical syllabus trees, subjects, units, topics, and bilingual readiness
+            </p>
+          </div>
+
+          <Card style={{ padding: '40px', textAlign: 'center' }}>
+            <EmptyState
+              title="No Exam Cycles Available"
+              description="There are currently no accessible active Exam Cycles configured."
+              actionLabel={canViewExams ? "Go to All Exams" : undefined}
+              onAction={canViewExams ? () => navigate('/exams') : undefined}
+            />
+          </Card>
+        </div>
+      );
+    }
+
     return (
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4">
@@ -453,28 +583,23 @@ export const ExamSyllabusPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center space-x-3">
-            <select
+          <div className="w-full md:w-80">
+            <Combobox
+              options={cycleComboboxOptions}
               value=""
-              onChange={(e) => {
-                if (e.target.value) navigate(`/exams/${e.target.value}/syllabus`);
+              onChange={(val) => {
+                if (val) navigate(`/exams/syllabus?examId=${val}`);
               }}
-              className="px-3 py-2 border border-gray-300 rounded-md text-sm font-semibold bg-white shadow-sm focus:ring-amber-500"
-            >
-              <option value="">-- Select Exam Cycle --</option>
-              {allCycles.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.titleEn} ({c.cycleYear})
-                </option>
-              ))}
-            </select>
+              placeholder="Select Exam Cycle..."
+              ariaLabel="Select Exam Cycle"
+            />
           </div>
         </div>
 
         <Card style={{ padding: '40px', textAlign: 'center' }}>
           <EmptyState
-            title="No Exam Cycle Selected"
-            description="Please select an Exam Cycle from the dropdown above or navigate from an Exam details page to view or manage its Syllabus structure."
+            title="Select an Exam Cycle"
+            description="Please select an Exam Cycle from the dropdown above to view or manage its bilingual Syllabus tree."
           />
         </Card>
       </div>
@@ -484,9 +609,14 @@ export const ExamSyllabusPage: React.FC = () => {
   // 2. LOADING STATE
   if (loading) {
     return (
-      <div className="p-8 text-center text-gray-500 font-medium space-y-2">
-        <div className="animate-spin inline-block w-6 h-6 border-2 border-amber-600 border-t-transparent rounded-full mb-2"></div>
-        <div>Loading exam syllabus details...</div>
+      <div className="p-6 max-w-7xl mx-auto space-y-6">
+        <Card style={{ padding: '48px', textAlign: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
+            <LoadingSpinner size="lg" />
+            <Skeleton width="280px" height="24px" />
+            <Skeleton width="400px" height="16px" />
+          </div>
+        </Card>
       </div>
     );
   }
@@ -498,38 +628,32 @@ export const ExamSyllabusPage: React.FC = () => {
         <div className="flex items-center justify-between border-b border-gray-200 pb-4">
           <button
             onClick={() => navigate('/exams')}
-            className="text-xs font-semibold text-amber-600 hover:text-amber-700 mb-1 inline-block"
+            className="text-xs font-semibold text-amber-600 hover:text-amber-700 inline-block"
           >
             &larr; Back to Exams List
           </button>
-          <select
-            value={examId || ''}
-            onChange={(e) => {
-              if (e.target.value) navigate(`/exams/${e.target.value}/syllabus`);
-            }}
-            className="px-3 py-2 border border-gray-300 rounded-md text-sm font-semibold bg-white shadow-sm"
-          >
-            <option value="">-- Switch Exam Cycle --</option>
-            {allCycles.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.titleEn} ({c.cycleYear})
-              </option>
-            ))}
-          </select>
+          <div className="w-72">
+            <Combobox
+              options={cycleComboboxOptions}
+              value={examId}
+              onChange={(val) => {
+                if (val) navigate(`/exams/syllabus?examId=${val}`);
+              }}
+              placeholder="Switch Exam Cycle..."
+            />
+          </div>
         </div>
 
-        <Card style={{ padding: '32px', textAlign: 'center' }}>
-          <div className="text-red-600 font-semibold text-lg mb-2">Failed to Load Exam Syllabus</div>
-          <div className="text-gray-600 text-sm mb-6">{errorMessage}</div>
-          <Button variant="primary" onClick={loadSyllabusRevisions}>
-            Retry Request
-          </Button>
-        </Card>
+        <ErrorState
+          title="Failed to Load Exam Syllabus"
+          message={errorMessage}
+          onRetry={loadSyllabusRevisions}
+        />
       </div>
     );
   }
 
-  // 4. NO SYLLABUS FOUND STATE
+  // 4. NO SYLLABUS CREATED YET STATE
   if (!loading && syllabi.length === 0) {
     return (
       <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -537,36 +661,69 @@ export const ExamSyllabusPage: React.FC = () => {
           <div>
             <button
               onClick={() => navigate(`/exams/${examId}`)}
-              className="text-xs font-semibold text-amber-600 hover:text-amber-700 mb-1 inline-block"
+              className="text-xs font-semibold text-[#084B7A] hover:text-[#063F69] mb-1 inline-block"
             >
               &larr; Back to Exam Details
             </button>
             <h1 className="text-2xl font-bold text-gray-900">Exam Syllabus Tree</h1>
           </div>
 
-          <div className="flex items-center space-x-3">
-            <select
-              value={examId || ''}
-              onChange={(e) => {
-                if (e.target.value) navigate(`/exams/${e.target.value}/syllabus`);
+          <div className="w-full md:w-80">
+            <Combobox
+              options={cycleComboboxOptions}
+              value={examId}
+              onChange={(val) => {
+                if (val) navigate(`/exams/syllabus?examId=${val}`);
               }}
-              className="px-3 py-2 border border-gray-300 rounded-md text-sm font-semibold bg-white shadow-sm"
-            >
-              <option value="">-- Switch Exam Cycle --</option>
-              {allCycles.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.titleEn} ({c.cycleYear})
-                </option>
-              ))}
-            </select>
+              placeholder="Switch Exam Cycle..."
+            />
           </div>
         </div>
 
+        {/* Compact Header Context Area */}
+        {selectedExam && (
+          <Card style={{ padding: '16px 20px', backgroundColor: '#F8FAFC' }}>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-gray-900">{selectedExam.titleEn}</h2>
+                  <Badge
+                    label={selectedExam.status === 'PUBLISHED' ? 'Current Cycle' : 'Historical Cycle'}
+                    variant={selectedExam.status === 'PUBLISHED' ? 'success' : 'neutral'}
+                  />
+                </div>
+                <p className="text-xs text-gray-500 font-medium">{selectedExam.titleKn}</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 text-xs text-gray-600">
+                <div>
+                  <span className="text-gray-400 block font-medium">Programme</span>
+                  <span className="font-semibold text-gray-800">
+                    {selectedExam.programme?.authority?.code || '—'} / {selectedExam.programme?.code || '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block font-medium">Cycle Year</span>
+                  <span className="font-semibold text-gray-800">{selectedExam.cycleYear}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block font-medium">Pattern Revision</span>
+                  <span className="font-semibold text-gray-800">{patternSummary}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block font-medium">Syllabus Revision</span>
+                  <span className="font-semibold text-amber-700">None</span>
+                </div>
+              </div>
+            </div>
+          </Card>
+        )}
+
         <Card style={{ padding: '40px', textAlign: 'center' }}>
           <EmptyState
-            title="No Syllabus Found"
-            description="No Syllabus structure or revision has been created for this Exam Cycle yet."
-            actionLabel={canManageSyllabus ? "+ Create Initial Syllabus" : undefined}
+            title="No Syllabus Created Yet"
+            description="Create the first bilingual syllabus revision for this Exam Cycle."
+            actionLabel={canManageSyllabus ? "Create Initial Syllabus" : undefined}
             onAction={canManageSyllabus ? handleCreateRevision : undefined}
           />
         </Card>
@@ -583,7 +740,7 @@ export const ExamSyllabusPage: React.FC = () => {
         <div>
           <button
             onClick={() => navigate(`/exams/${examId}`)}
-            className="text-xs font-semibold text-amber-600 hover:text-amber-700 mb-1 inline-block"
+            className="text-xs font-semibold text-[#084B7A] hover:text-[#063F69] mb-1 inline-block"
           >
             &larr; Back to Exam Details
           </button>
@@ -593,46 +750,95 @@ export const ExamSyllabusPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <select
-            value={examId || ''}
-            onChange={(e) => {
-              if (e.target.value) navigate(`/exams/${e.target.value}/syllabus`);
-            }}
-            className="px-3 py-2 border border-gray-300 rounded-md text-sm font-semibold bg-white shadow-sm"
-          >
-            {allCycles.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.titleEn} ({c.cycleYear})
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-64">
+            <Combobox
+              options={cycleComboboxOptions}
+              value={examId}
+              onChange={(val) => {
+                if (val) navigate(`/exams/syllabus?examId=${val}`);
+              }}
+              placeholder="Select Exam Cycle..."
+            />
+          </div>
 
           {syllabi.length > 0 && (
-            <select
-              value={selectedSyllabusId}
-              onChange={(e) => handleSyllabusSelect(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-md text-sm font-semibold bg-white shadow-sm focus:ring-amber-500"
-            >
-              {syllabi.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Rev {s.revisionNumber} - {s.status} {s.isCurrent ? '(CURRENT)' : ''} ({s.titleEn})
-                </option>
-              ))}
-            </select>
+            <div className="w-64">
+              <Combobox
+                options={syllabusComboboxOptions}
+                value={selectedSyllabusId}
+                onChange={(val) => handleSyllabusSelect(val)}
+                placeholder="Select Revision..."
+                searchable={false}
+              />
+            </div>
           )}
 
           {canManageSyllabus && (
-            <button
+            <Button
               onClick={handleCreateRevision}
               disabled={actionLoading}
-              className="px-4 py-2 text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-md shadow-sm disabled:opacity-50"
+              isLoading={actionLoading}
             >
               + Create New Revision
-            </button>
+            </Button>
           )}
         </div>
       </div>
+
+      {/* Compact Header Context Area */}
+      {selectedExam && (
+        <Card style={{ padding: '16px 20px', backgroundColor: '#F8FAFC' }}>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold text-gray-900">{selectedExam.titleEn}</h2>
+                <Badge
+                  label={selectedExam.status === 'PUBLISHED' ? 'Current Cycle' : 'Historical Cycle'}
+                  variant={selectedExam.status === 'PUBLISHED' ? 'success' : 'neutral'}
+                />
+              </div>
+              <p className="text-xs text-gray-500 font-medium">{selectedExam.titleKn}</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 text-xs text-gray-600">
+              <div>
+                <span className="text-gray-400 block font-medium">Programme</span>
+                <span className="font-semibold text-gray-800">
+                  {selectedExam.programme?.authority?.code || '—'} / {selectedExam.programme?.code || '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-400 block font-medium">Cycle Year</span>
+                <span className="font-semibold text-gray-800">{selectedExam.cycleYear}</span>
+              </div>
+              <div>
+                <span className="text-gray-400 block font-medium">Pattern Revision</span>
+                <span className="font-semibold text-gray-800">{patternSummary}</span>
+              </div>
+              <div>
+                <span className="text-gray-400 block font-medium">Current Syllabus</span>
+                <span className="font-semibold text-gray-800">
+                  Rev {currentSyllabus?.revisionNumber || '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-400 block font-medium">Workflow Status</span>
+                <Badge
+                  label={currentSyllabus?.status || 'UNKNOWN'}
+                  variant={
+                    currentSyllabus?.status === 'PUBLISHED'
+                      ? 'success'
+                      : currentSyllabus?.status === 'APPROVED'
+                      ? 'info'
+                      : 'warning'
+                  }
+                />
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Messages */}
       {errorMessage && (
@@ -739,7 +945,7 @@ export const ExamSyllabusPage: React.FC = () => {
                   setParentNodeId(null);
                   setIsNodeModalOpen(true);
                 }}
-                className="px-3 py-1.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded shadow-sm"
+                className="px-3 py-1.5 text-xs font-bold text-white bg-[#084B7A] hover:bg-[#063F69] rounded shadow-sm"
               >
                 + Add Root Subject Node
               </button>
@@ -826,20 +1032,12 @@ export const ExamSyllabusPage: React.FC = () => {
             <p className="text-sm text-gray-600">
               Select a new parent node for <strong>'{moveTargetNode.nameEn}'</strong>:
             </p>
-            <select
+            <Combobox
+              options={moveParentOptions}
               value={selectedParentIdForMove}
-              onChange={(e) => setSelectedParentIdForMove(e.target.value)}
-              className="w-full p-2 border border-gray-300 rounded text-sm bg-white"
-            >
-              <option value="">-- Set as Root Node (No Parent) --</option>
-              {nodes
-                .filter((n) => n.id !== moveTargetNode.id)
-                .map((n) => (
-                  <option key={n.id} value={n.id}>
-                    [{n.code}] {n.nameEn} (Depth {n.depth})
-                  </option>
-                ))}
-            </select>
+              onChange={(val) => setSelectedParentIdForMove(val)}
+              placeholder="Select Parent Node..."
+            />
             <div className="flex justify-end space-x-3 pt-2">
               <button
                 onClick={() => {

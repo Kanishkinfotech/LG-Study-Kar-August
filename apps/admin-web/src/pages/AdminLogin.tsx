@@ -67,23 +67,16 @@ export const AdminLogin: React.FC = () => {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div
+          <img
+            src="/branding/study-karnataka-logo.png"
+            alt="Study Karnataka"
             style={{
-              width: '48px',
-              height: '48px',
-              backgroundColor: '#EF2323',
-              color: '#FFFFFF',
-              borderRadius: '12px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: '22px',
-              marginBottom: '12px',
+              maxWidth: '220px',
+              height: 'auto',
+              marginBottom: '16px',
+              objectFit: 'contain',
             }}
-          >
-            SK
-          </div>
+          />
           <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#111827', margin: '4px 0' }}>
             Admin Portal Login
           </h1>

@@ -203,7 +203,7 @@ export const PaperFormModal: React.FC<PaperFormModalProps> = ({
             </div>
             <div>
               <label style={labelStyle}>Total Marks *</label>
-              <input type="number" required step="0.01" placeholder="200" value={formData.totalMarks} onChange={(e) => setFormData({ ...formData, totalMarks: e.target.value })} style={{ ...inputStyle, fontWeight: 700, color: '#ef2323' }} />
+              <input type="number" required step="0.01" placeholder="200" value={formData.totalMarks} onChange={(e) => setFormData({ ...formData, totalMarks: e.target.value })} style={{ ...inputStyle, fontWeight: 700, color: '#084B7A' }} />
             </div>
           </div>
 
@@ -211,7 +211,7 @@ export const PaperFormModal: React.FC<PaperFormModalProps> = ({
             <button type="button" onClick={onClose} style={{ padding: '9px 18px', background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
               Cancel
             </button>
-            <button type="submit" disabled={saving} style={{ padding: '9px 20px', background: '#ef2323', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+            <button type="submit" disabled={saving} style={{ padding: '9px 20px', background: '#084B7A', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
               {saving ? 'Saving...' : paper ? 'Update Paper' : 'Create Paper'}
             </button>
           </div>

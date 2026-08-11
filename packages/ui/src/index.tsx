@@ -40,9 +40,9 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const variantStyles: Record<string, React.CSSProperties> = {
-    primary: { backgroundColor: colors.primaryRed, color: '#FFFFFF', borderColor: colors.primaryRed },
-    secondary: { backgroundColor: colors.softOrange, color: colors.warmOrange, borderColor: colors.softOrange },
-    outline: { backgroundColor: 'transparent', color: colors.darkHeading, borderColor: colors.border },
+    primary: { backgroundColor: colors.primaryBlue, color: '#FFFFFF', borderColor: colors.primaryBlue },
+    secondary: { backgroundColor: '#FFFFFF', color: colors.bodyText, borderColor: colors.border },
+    outline: { backgroundColor: 'transparent', color: colors.bodyText, borderColor: colors.border },
     ghost: { backgroundColor: 'transparent', color: colors.bodyText },
     danger: { backgroundColor: colors.softRed, color: colors.error, borderColor: colors.softRed },
   };
@@ -85,7 +85,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
   const variantStyles: Record<string, React.CSSProperties> = {
     ghost: { backgroundColor: 'transparent', color: colors.bodyText, border: 'none' },
     outline: { backgroundColor: '#FFFFFF', color: colors.darkHeading, border: `1px solid ${colors.border}` },
-    filled: { backgroundColor: colors.softRed, color: colors.primaryRed, border: 'none' },
+    filled: { backgroundColor: colors.softBlue, color: colors.primaryBlue, border: 'none' },
   };
 
   return (
@@ -185,6 +185,237 @@ export const Select: React.FC<SelectProps> = ({ options, style, ...props }) => (
   </select>
 );
 
+export interface ComboboxOption {
+  value: string;
+  label: string;
+  subtitle?: string;
+}
+
+export interface ComboboxProps {
+  options: ComboboxOption[];
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  isLoading?: boolean;
+  searchable?: boolean;
+  style?: React.CSSProperties;
+  className?: string;
+  id?: string;
+  ariaLabel?: string;
+}
+
+export const Combobox: React.FC<ComboboxProps> = ({
+  options,
+  value,
+  onChange,
+  placeholder = 'Select option...',
+  disabled = false,
+  isLoading = false,
+  searchable = true,
+  style,
+  className,
+  id,
+  ariaLabel,
+}) => {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [search, setSearch] = React.useState('');
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find((opt) => opt.value === value);
+
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const filteredOptions = React.useMemo(() => {
+    if (!search.trim()) return options;
+    const term = search.toLowerCase();
+    return options.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(term) ||
+        (opt.subtitle && opt.subtitle.toLowerCase().includes(term))
+    );
+  }, [options, search]);
+
+  const handleSelect = (optValue: string) => {
+    if (disabled || isLoading) return;
+    onChange(optValue);
+    setIsOpen(false);
+    setSearch('');
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      id={id}
+      className={className}
+      style={{
+        position: 'relative',
+        width: '100%',
+        fontFamily: typography.fontFamily,
+        boxSizing: 'border-box',
+        ...style,
+      }}
+    >
+      <div
+        role="combobox"
+        aria-expanded={isOpen}
+        aria-label={ariaLabel || placeholder}
+        tabIndex={disabled ? -1 : 0}
+        onClick={() => {
+          if (!disabled && !isLoading) setIsOpen(!isOpen);
+        }}
+        onKeyDown={(e) => {
+          if (disabled || isLoading) return;
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            setIsOpen(true);
+          } else if (e.key === 'Escape') {
+            setIsOpen(false);
+          }
+        }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '10px 14px',
+          minHeight: '42px',
+          borderRadius: radius.control,
+          border: `1px solid ${isOpen ? colors.primaryBlue : colors.border}`,
+          boxShadow: isOpen ? '0 0 0 3px rgba(8, 75, 122, 0.15)' : shadows.sm,
+          backgroundColor: disabled ? '#F8FAFC' : '#FFFFFF',
+          color: selectedOption ? colors.darkHeading : colors.secondaryText,
+          fontSize: '14px',
+          fontWeight: selectedOption ? 500 : 400,
+          cursor: disabled || isLoading ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.6 : 1,
+          transition: 'all 0.15s ease-in-out',
+          outline: 'none',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: '8px' }}>
+          {selectedOption ? selectedOption.label : placeholder}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {isLoading ? (
+            <LoadingSpinner size="sm" />
+          ) : (
+            <span
+              style={{
+                fontSize: '10px',
+                color: colors.secondaryText,
+                transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 0.15s ease',
+              }}
+            >
+              ▼
+            </span>
+          )}
+        </div>
+      </div>
+
+      {isOpen && !disabled && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            zIndex: 120,
+            backgroundColor: colors.cardBackground,
+            borderRadius: radius.control,
+            border: `1px solid ${colors.border}`,
+            boxShadow: shadows.lg,
+            maxHeight: '260px',
+            overflowY: 'auto',
+            padding: '6px',
+            boxSizing: 'border-box',
+          }}
+        >
+          {searchable && options.length > 5 && (
+            <div style={{ padding: '4px', marginBottom: '6px', borderBottom: `1px solid ${colors.border}` }}>
+              <input
+                type="text"
+                value={search}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
+                placeholder="Search..."
+                autoFocus
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: '100%',
+                  padding: '6px 10px',
+                  fontSize: '13px',
+                  borderRadius: '6px',
+                  border: `1px solid ${colors.border}`,
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                  fontFamily: typography.fontFamily,
+                }}
+              />
+            </div>
+          )}
+          {filteredOptions.length === 0 ? (
+            <div style={{ padding: '12px 14px', fontSize: '13px', color: colors.secondaryText, textAlign: 'center' }}>
+              No options found
+            </div>
+          ) : (
+            filteredOptions.map((opt) => {
+              const isSelected = opt.value === value;
+              return (
+                <div
+                  key={opt.value}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelect(opt.value);
+                  }}
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    backgroundColor: isSelected ? colors.selectedBg : 'transparent',
+                    color: isSelected ? colors.selectedText : colors.darkHeading,
+                    fontWeight: isSelected ? 600 : 400,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                    transition: 'background-color 0.1s ease',
+                  }}
+                  onMouseEnter={(e: React.MouseEvent<HTMLDivElement>) => {
+                    if (!isSelected) (e.currentTarget as HTMLDivElement).style.backgroundColor = colors.pageBackground;
+                  }}
+                  onMouseLeave={(e: React.MouseEvent<HTMLDivElement>) => {
+                    if (!isSelected) (e.currentTarget as HTMLDivElement).style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>{opt.label}</span>
+                    {isSelected && <span style={{ fontSize: '12px' }}>✓</span>}
+                  </div>
+                  {opt.subtitle && (
+                    <span style={{ fontSize: '11px', color: colors.secondaryText, fontWeight: 400 }}>
+                      {opt.subtitle}
+                    </span>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+
 export interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
 }
@@ -206,7 +437,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({ label, id, style, ...props }
       <input
         type="checkbox"
         id={inputId}
-        style={{ accentColor: colors.primaryRed, width: '16px', height: '16px', ...style }}
+        style={{ accentColor: colors.primaryBlue, width: '16px', height: '16px', ...style }}
         {...props}
       />
       {label}
@@ -241,7 +472,7 @@ export const RadioGroup: React.FC<RadioGroupProps> = ({ name, options, selectedV
           value={opt.value}
           checked={selectedValue === opt.value}
           onChange={() => onChange(opt.value)}
-          style={{ accentColor: colors.primaryRed }}
+          style={{ accentColor: colors.primaryBlue }}
         />
         {opt.label}
       </label>
@@ -639,9 +870,9 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onTabChange }) => (
           style={{
             padding: '10px 4px',
             border: 'none',
-            borderBottom: isActive ? `2px solid ${colors.primaryRed}` : '2px solid transparent',
+            borderBottom: isActive ? `2px solid ${colors.primaryBlue}` : '2px solid transparent',
             backgroundColor: 'transparent',
-            color: isActive ? colors.primaryRed : colors.secondaryText,
+            color: isActive ? colors.primaryBlue : colors.secondaryText,
             fontWeight: isActive ? 600 : 500,
             fontSize: '14px',
             cursor: 'pointer',
@@ -689,7 +920,7 @@ export const LoadingSpinner: React.FC<{ size?: 'sm' | 'md' | 'lg' }> = ({ size =
         width: dims[size],
         height: dims[size],
         border: `2px solid ${colors.border}`,
-        borderTopColor: colors.primaryRed,
+        borderTopColor: colors.primaryBlue,
         borderRadius: '50%',
         animation: 'spin 0.8s linear infinite',
         display: 'inline-block',

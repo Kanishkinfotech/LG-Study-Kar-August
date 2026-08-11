@@ -13,6 +13,8 @@ import {
   createTaxonomyMappingSchema,
 } from '@study-karnataka/validation';
 
+import { StudyMaterialWorkflowService } from './study-material-workflow.service';
+
 export class StudyMaterialError extends Error {
   public code: string;
   public statusCode: number;

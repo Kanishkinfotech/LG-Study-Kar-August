@@ -1268,9 +1268,9 @@ export const StudyMaterialFormPage: React.FC = () => {
           {accessType === 'FREEMIUM' && (
             <div style={{ display: 'grid', gridTemplateColumns: isDesktop ? '1fr 1fr' : '1fr', gap: '20px', marginBottom: '20px' }}>
               {/* ENGLISH PREVIEW BOUNDARY PANEL */}
-              <div style={{ border: '1px solid #3B82F6', borderRadius: '10px', padding: '16px', backgroundColor: '#EFF6FF' }}>
-                <div style={{ fontWeight: 700, fontSize: '14px', color: '#1E40AF', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>🇬🇧</span> English Free Preview Boundary
+              <div style={{ border: '1px solid #DCE6EE', borderRadius: '10px', padding: '16px', backgroundColor: '#F8FAFC' }}>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#084B7A', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '11px', background: '#EAF3F9', color: '#084B7A', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>EN</span> English Free Preview Boundary
                 </div>
 
                 <FormField label="Free Preview Ends After Section">
@@ -1291,7 +1291,7 @@ export const StudyMaterialFormPage: React.FC = () => {
                 </FormField>
 
                 {/* WORD STATISTICS */}
-                <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #DBEAFE', display: 'flex', justifyContent: 'space-around', textAlign: 'center' }}>
+                <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #DCE6EE', display: 'flex', justifyContent: 'space-around', textAlign: 'center' }}>
                   <div>
                     <div style={{ fontSize: '16px', fontWeight: 700, color: '#10B981' }}>{enStats.freeWordCount}</div>
                     <div style={{ fontSize: '11px', color: '#64748B' }}>Free Words</div>
@@ -1303,16 +1303,16 @@ export const StudyMaterialFormPage: React.FC = () => {
                   </div>
                   <div style={{ borderLeft: '1px solid #E2E8F0' }} />
                   <div>
-                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#3B82F6' }}>{enStats.freePercentage}%</div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#084B7A' }}>{enStats.freePercentage}%</div>
                     <div style={{ fontSize: '11px', color: '#64748B' }}>Free Ratio</div>
                   </div>
                 </div>
               </div>
 
               {/* KANNADA PREVIEW BOUNDARY PANEL */}
-              <div style={{ border: '1px solid #059669', borderRadius: '10px', padding: '16px', backgroundColor: '#ECFDF5' }}>
-                <div style={{ fontWeight: 700, fontSize: '14px', color: '#065F46', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>🇮🇳</span> ಕನ್ನಡ ಉಚಿತ ಮುನ್ನೋಟದ ಗಡಿ
+              <div style={{ border: '1px solid #DCE6EE', borderRadius: '10px', padding: '16px', backgroundColor: '#F8FAFC' }}>
+                <div style={{ fontWeight: 700, fontSize: '14px', color: '#084B7A', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '11px', background: '#EAF3F9', color: '#084B7A', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>KN</span> ಕನ್ನಡ ಉಚಿತ ಮುನ್ನೋಟದ ಗಡಿ
                 </div>
 
                 <FormField label="ಉಚಿತ ಮುನ್ನೋಟ ಕೊನೆಗೊಳ್ಳುವ ವಿಭಾಗ">
@@ -1333,7 +1333,7 @@ export const StudyMaterialFormPage: React.FC = () => {
                 </FormField>
 
                 {/* WORD STATISTICS */}
-                <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #A7F3D0', display: 'flex', justifyContent: 'space-around', textAlign: 'center' }}>
+                <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #DCE6EE', display: 'flex', justifyContent: 'space-around', textAlign: 'center' }}>
                   <div>
                     <div style={{ fontSize: '16px', fontWeight: 700, color: '#10B981' }}>{knStats.freeWordCount}</div>
                     <div style={{ fontSize: '11px', color: '#64748B' }}>Free Words</div>

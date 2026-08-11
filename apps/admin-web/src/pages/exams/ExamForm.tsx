@@ -327,9 +327,9 @@ export const ExamForm: React.FC = () => {
             style={{
               padding: '12px 18px',
               border: 'none',
-              borderBottom: activeTab === tab.key ? '2px solid #ef2323' : '2px solid transparent',
+              borderBottom: activeTab === tab.key ? '2px solid #084B7A' : '2px solid transparent',
               background: 'none',
-              color: activeTab === tab.key ? '#ef2323' : '#64748b',
+              color: activeTab === tab.key ? '#084B7A' : '#64748b',
               fontWeight: activeTab === tab.key ? 600 : 500,
               cursor: 'pointer',
               whiteSpace: 'nowrap',

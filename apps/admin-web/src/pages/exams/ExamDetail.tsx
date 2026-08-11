@@ -200,7 +200,7 @@ export const ExamDetail: React.FC = () => {
                 to={`/exams/${exam.id}/pattern`}
                 style={{
                   padding: '8px 16px',
-                  background: '#ef2323',
+                  background: '#084B7A',
                   color: '#ffffff',
                   borderRadius: '8px',
                   fontWeight: 600,
@@ -224,7 +224,7 @@ export const ExamDetail: React.FC = () => {
                 </div>
                 <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
                   <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 600 }}>TOTAL MARKS</div>
-                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#ef2323' }}>{(exam as any).patterns[0].totals?.totalMarks || 0}</div>
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#084B7A' }}>{(exam as any).patterns[0].totals?.totalMarks || 0}</div>
                 </div>
                 <div style={{ background: '#ffffff', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
                   <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 600 }}>STATUS</div>
@@ -304,12 +304,12 @@ export const ExamDetail: React.FC = () => {
             <h4 style={{ margin: '0 0 12px 0', fontSize: '16px' }}>Official Links</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {exam.officialNotificationUrl && (
-                <a href={exam.officialNotificationUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#ef2323', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                <a href={exam.officialNotificationUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#084B7A', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
                   <ExternalLink size={14} /> Official Notification PDF
                 </a>
               )}
               {exam.applicationUrl && (
-                <a href={exam.applicationUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#ef2323', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                <a href={exam.applicationUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#084B7A', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
                   <ExternalLink size={14} /> Application Portal
                 </a>
               )}

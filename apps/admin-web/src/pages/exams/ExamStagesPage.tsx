@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { fetchExams } from '../../services/examApi';
 import { fetchPatterns, reorderStages, deleteDraftStage, createStage, updateStage, createPattern } from '../../services/examPatternApi';
 import { ExamCycle, ExamPattern, ExamStage } from '@study-karnataka/shared-types';
 import { StageFormModal } from './components/StageFormModal';
 
 export const ExamStagesPage: React.FC = () => {
+  const navigate = useNavigate();
   const [exams, setExams] = useState<ExamCycle[]>([]);
   const [selectedExamId, setSelectedExamId] = useState<string>('');
   const [patterns, setPatterns] = useState<ExamPattern[]>([]);
@@ -144,26 +146,46 @@ export const ExamStagesPage: React.FC = () => {
           <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>Configure academic stages (Prelims, Mains, Interview) for exam patterns</p>
         </div>
 
-        {selectedPattern && !isPublished && (
-          <button
-            onClick={() => {
-              setEditingStage(null);
-              setIsModalOpen(true);
-            }}
-            style={{
-              padding: '10px 18px',
-              background: '#ef2323',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '13px',
-              cursor: 'pointer',
-            }}
-          >
-            + Add Stage
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          {selectedExamId && (
+            <button
+              onClick={() => navigate(`/exams/syllabus?examId=${selectedExamId}`)}
+              style={{
+                padding: '10px 16px',
+                background: '#ffffff',
+                color: '#334155',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                fontWeight: 600,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              View Exam Syllabus
+            </button>
+          )}
+
+          {selectedPattern && !isPublished && (
+            <button
+              onClick={() => {
+                setEditingStage(null);
+                setIsModalOpen(true);
+              }}
+              style={{
+                padding: '10px 18px',
+                background: '#084B7A',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '8px',
+                fontWeight: 600,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              + Add Stage
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Selectors Card */}
@@ -269,7 +291,7 @@ export const ExamStagesPage: React.FC = () => {
             disabled={actionLoading}
             style={{
               padding: '10px 20px',
-              background: '#ef2323',
+              background: '#084B7A',
               color: '#ffffff',
               border: 'none',
               borderRadius: '8px',

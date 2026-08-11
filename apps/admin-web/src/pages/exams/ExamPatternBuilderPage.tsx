@@ -275,68 +275,88 @@ export const ExamPatternBuilderPage: React.FC = () => {
         </div>
 
         {/* Workflow Actions */}
-        {patternDetail && (
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            {patternDetail.status === 'DRAFT' || patternDetail.status === 'CHANGES_REQUESTED' ? (
-              <button
-                disabled={actionLoading || !validation?.isValid}
-                onClick={() => handleWorkflowAction('submit-review')}
-                style={{
-                  padding: '10px 18px',
-                  background: '#d97706',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                  opacity: actionLoading || !validation?.isValid ? 0.6 : 1,
-                }}
-              >
-                Submit for Review
-              </button>
-            ) : null}
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          {selectedExamId && (
+            <button
+              onClick={() => navigate(`/exams/syllabus?examId=${selectedExamId}`)}
+              style={{
+                padding: '10px 16px',
+                background: '#ffffff',
+                color: '#334155',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                fontWeight: 600,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              View Exam Syllabus
+            </button>
+          )}
 
-            {patternDetail.status === 'REVIEW_PENDING' && (
-              <>
+          {patternDetail && (
+            <>
+              {patternDetail.status === 'DRAFT' || patternDetail.status === 'CHANGES_REQUESTED' ? (
+                <button
+                  disabled={actionLoading || !validation?.isValid}
+                  onClick={() => handleWorkflowAction('submit-review')}
+                  style={{
+                    padding: '10px 18px',
+                    background: '#d97706',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    opacity: actionLoading || !validation?.isValid ? 0.6 : 1,
+                  }}
+                >
+                  Submit for Review
+                </button>
+              ) : null}
+
+              {patternDetail.status === 'REVIEW_PENDING' && (
+                <>
+                  <button
+                    disabled={actionLoading}
+                    onClick={() => handleWorkflowAction('request-changes')}
+                    style={{ padding: '10px 16px', background: '#fef3c7', color: '#78350f', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
+                  >
+                    Request Changes
+                  </button>
+                  <button
+                    disabled={actionLoading}
+                    onClick={() => handleWorkflowAction('approve')}
+                    style={{ padding: '10px 18px', background: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
+                  >
+                    Approve Pattern
+                  </button>
+                </>
+              )}
+
+              {patternDetail.status === 'APPROVED' && (
                 <button
                   disabled={actionLoading}
-                  onClick={() => handleWorkflowAction('request-changes')}
-                  style={{ padding: '10px 16px', background: '#fef3c7', color: '#78350f', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
+                  onClick={() => handleWorkflowAction('publish')}
+                  style={{ padding: '10px 18px', background: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
                 >
-                  Request Changes
+                  Publish Pattern
                 </button>
+              )}
+
+              {isPublished && (
                 <button
                   disabled={actionLoading}
-                  onClick={() => handleWorkflowAction('approve')}
-                  style={{ padding: '10px 18px', background: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
+                  onClick={handleCloneRevision}
+                  style={{ padding: '10px 18px', background: '#9333ea', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
                 >
-                  Approve Pattern
+                  + Create New Revision
                 </button>
-              </>
-            )}
-
-            {patternDetail.status === 'APPROVED' && (
-              <button
-                disabled={actionLoading}
-                onClick={() => handleWorkflowAction('publish')}
-                style={{ padding: '10px 18px', background: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
-              >
-                Publish Pattern
-              </button>
-            )}
-
-            {isPublished && (
-              <button
-                disabled={actionLoading}
-                onClick={handleCloneRevision}
-                style={{ padding: '10px 18px', background: '#9333ea', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
-              >
-                + Create New Revision
-              </button>
-            )}
-          </div>
-        )}
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -466,7 +486,7 @@ export const ExamPatternBuilderPage: React.FC = () => {
             disabled={actionLoading}
             style={{
               padding: '10px 20px',
-              background: '#ef2323',
+              background: '#084B7A',
               color: '#ffffff',
               border: 'none',
               borderRadius: '8px',
@@ -496,7 +516,7 @@ export const ExamPatternBuilderPage: React.FC = () => {
             </div>
             <div style={{ background: '#fef2f2', padding: '12px', borderRadius: '10px', border: '1px solid #fecaca' }}>
               <div style={{ fontSize: '11px', color: '#991b1b', fontWeight: 700 }}>TOTAL MARKS</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#ef2323' }}>{totals?.totalMarks || 0}</div>
+              <div style={{ fontSize: '18px', fontWeight: 800, color: '#084B7A' }}>{totals?.totalMarks || 0}</div>
             </div>
             <div style={{ background: '#f0fdf4', padding: '12px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
               <div style={{ fontSize: '11px', color: '#166534', fontWeight: 700 }}>MERIT MARKS</div>
@@ -540,7 +560,7 @@ export const ExamPatternBuilderPage: React.FC = () => {
                     setEditingStage(null);
                     setIsStageModalOpen(true);
                   }}
-                  style={{ padding: '8px 14px', background: '#ef2323', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
+                  style={{ padding: '8px 14px', background: '#084B7A', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
                 >
                   + Add Stage
                 </button>
@@ -630,7 +650,7 @@ export const ExamPatternBuilderPage: React.FC = () => {
                                   </span>
                                   <span style={{ fontWeight: 600, fontSize: '13px', color: '#0f172a' }}>{paper.nameEn}</span>
                                   <span style={{ fontSize: '12px', color: '#64748b' }}>({paper.nameKn})</span>
-                                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#ef2323', marginLeft: '6px' }}>[{paper.totalMarks} Marks]</span>
+                                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#084B7A', marginLeft: '6px' }}>[{paper.totalMarks} Marks]</span>
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

@@ -221,7 +221,7 @@ export const StageFormModal: React.FC<StageFormModalProps> = ({
             <button
               type="submit"
               disabled={saving}
-              style={{ padding: '9px 20px', background: '#ef2323', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}
+              style={{ padding: '9px 20px', background: '#084B7A', color: '#ffffff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}
             >
               {saving ? 'Saving...' : stage ? 'Update Stage' : 'Create Stage'}
             </button>

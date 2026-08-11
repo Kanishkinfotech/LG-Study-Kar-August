@@ -1,18 +1,28 @@
 /**
- * Study Karnataka — Frozen Design System Tokens
+ * Study Karnataka — Official Design System Tokens
  */
 
 export const colors = {
-  // Primary Palette
-  primaryRed: '#EF2323',
-  darkRed: '#D91E24',
+  // Primary Brand Palette
+  primaryBlue: '#084B7A',
+  deepBlue: '#004475',
+  mediumBlue: '#075488',
+  hoverBlue: '#063F69',
+  softBlue: '#EAF3F9',
+  veryLightBlue: '#F4F8FB',
+
+  // Legacy mappings pointing to Primary Brand Blue
+  primaryRed: '#084B7A',
+  darkRed: '#004475',
   warmOrange: '#F59E0B',
+
+  // Neutrals
   darkHeading: '#111827',
   bodyText: '#334155',
   secondaryText: '#64748B',
-  pageBackground: '#F7F8FC',
+  pageBackground: '#F7F9FC',
   cardBackground: '#FFFFFF',
-  border: '#E6EAF0',
+  border: '#DCE6EE',
 
   // Supporting Soft Colors
   softRed: '#FDECEC',
@@ -20,18 +30,17 @@ export const colors = {
   softGreen: '#ECFDF5',
   softViolet: '#F5EEFF',
   softYellow: '#FFF9E8',
-  softBlue: '#EFF6FF',
 
   // Semantic Colors
   success: '#10B981',
   warning: '#F59E0B',
   error: '#EF2323',
-  info: '#3B82F6',
+  info: '#084B7A',
   disabled: '#94A3B8',
-  focus: '#EF2323',
-  hover: '#D91E24',
-  selectedBg: '#FDECEC',
-  selectedText: '#EF2323',
+  focus: '#084B7A',
+  hover: '#063F69',
+  selectedBg: '#EAF3F9',
+  selectedText: '#084B7A',
 } as const;
 
 export const typography = {
