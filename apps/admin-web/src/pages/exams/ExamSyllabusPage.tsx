@@ -33,6 +33,7 @@ import {
   Info,
   Edit,
   ExternalLink,
+  X,
 } from 'lucide-react';
 import './ExamSyllabusPage.css';
 
@@ -60,6 +61,9 @@ export const ExamSyllabusPage: React.FC = () => {
 
   // 3-Dots Active Menu State
   const [activeMenuNodeId, setActiveMenuNodeId] = useState<string | null>(null);
+
+  // Inline Editing State inside Tree Structure
+  const [inlineEditingNodeId, setInlineEditingNodeId] = useState<string | null>(null);
 
   // Selected Node State for Right-Side Inspector Form Panel
   const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
@@ -207,10 +211,11 @@ export const ExamSyllabusPage: React.FC = () => {
     setSelectedSyllabusId(syllabusId);
     setSelectedNode(null);
     setIsCreatingNewNode(false);
+    setInlineEditingNodeId(null);
     await loadSyllabusDetails(syllabusId);
   };
 
-  // Populate Right-Side Inspector Form when a node is selected for editing
+  // Populate Inspector & Form State
   const populateInspectorForm = (node: ExamSyllabusNode) => {
     setSelectedNode(node);
     setIsCreatingNewNode(false);
@@ -227,10 +232,22 @@ export const ExamSyllabusPage: React.FC = () => {
     setFormIsActive(node.isActive);
   };
 
-  // Reset Right-Side Inspector Form to create a new Root or Child node
+  // Open Inline Edit Mode inside Tree Structure
+  const handleOpenInlineEdit = (node: ExamSyllabusNode) => {
+    populateInspectorForm(node);
+    setInlineEditingNodeId(node.id);
+    setActiveMenuNodeId(null);
+  };
+
+  const handleCloseInlineEdit = () => {
+    setInlineEditingNodeId(null);
+  };
+
+  // Reset Inspector Form to create a new Root or Child node
   const resetInspectorForm = (parentId: string | null = null) => {
     setIsCreatingNewNode(true);
     setActiveMenuNodeId(null);
+    setInlineEditingNodeId(null);
 
     // Auto-expand parent node if creating a child node under it
     if (parentId) {
@@ -397,6 +414,7 @@ export const ExamSyllabusPage: React.FC = () => {
         });
       }
 
+      setInlineEditingNodeId(null);
       await loadSyllabusDetails(selectedSyllabusId, savedNode?.id);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to save syllabus node');
@@ -417,6 +435,7 @@ export const ExamSyllabusPage: React.FC = () => {
       setSuccessMessage(`Deleted node '${targetNode.nameEn}'`);
       setSelectedNode(null);
       setIsCreatingNewNode(false);
+      setInlineEditingNodeId(null);
       await loadSyllabusDetails(selectedSyllabusId);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to delete node');
@@ -563,12 +582,135 @@ export const ExamSyllabusPage: React.FC = () => {
     });
   }, [nodes, searchQuery]);
 
-  // Render Waterfall Tree Row Item with 70% Spacious Width & Links Display
+  // Render Inline Tree Node Editor Form inside the 70% Hierarchy Structure Tree
+  const renderInlineNodeEditor = (targetNode?: ExamSyllabusNode) => {
+    return (
+      <div className="inline-node-editor-card" onClick={(e) => e.stopPropagation()}>
+        <div className="inline-editor-header">
+          <div className="inline-editor-title">
+            <Edit size={14} color="#084B7A" />
+            <span>
+              {isCreatingNewNode
+                ? formParentId
+                  ? `Add Child Node under: ${parentNodeForForm ? parentNodeForForm.nameEn : ''}`
+                  : 'Add Root Node'
+                : `Edit Node: ${targetNode?.nameEn || ''}`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleCloseInlineEdit}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B' }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveInspectorNode} className="inline-editor-form-grid">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <FormField label="Title (English) *" required>
+              <Input
+                value={formNameEn}
+                onChange={(e) => setFormNameEn(e.target.value)}
+                placeholder="e.g. Fundamental Rights"
+                required
+                style={{ height: '34px', fontSize: '12px' }}
+              />
+            </FormField>
+
+            <FormField label="English Title Link / URL">
+              <Input
+                type="url"
+                value={formLinkUrlEn}
+                onChange={(e) => setFormLinkUrlEn(e.target.value)}
+                placeholder="https://..."
+                style={{ height: '34px', fontSize: '12px' }}
+              />
+            </FormField>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <FormField label="Title (Kannada) *" required>
+              <Input
+                value={formNameKn}
+                onChange={(e) => setFormNameKn(e.target.value)}
+                placeholder="ಉದಾ. ಮೂಲಭೂತ ಹಕ್ಕುಗಳು"
+                required
+                style={{ height: '34px', fontSize: '12px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+              />
+            </FormField>
+
+            <FormField label="Kannada Title Link / URL">
+              <Input
+                type="url"
+                value={formLinkUrlKn}
+                onChange={(e) => setFormLinkUrlKn(e.target.value)}
+                placeholder="https://..."
+                style={{ height: '34px', fontSize: '12px' }}
+              />
+            </FormField>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <FormField label="Description (English)">
+              <Input
+                value={formDescriptionEn}
+                onChange={(e) => setFormDescriptionEn(e.target.value)}
+                placeholder="English description..."
+                style={{ height: '34px', fontSize: '12px' }}
+              />
+            </FormField>
+
+            <FormField label="Description (Kannada)">
+              <Input
+                value={formDescriptionKn}
+                onChange={(e) => setFormDescriptionKn(e.target.value)}
+                placeholder="ಕನ್ನಡ ವಿವರಣೆ..."
+                style={{ height: '34px', fontSize: '12px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+              />
+            </FormField>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '4px' }}>
+            <Switch
+              checked={formIsActive}
+              onChange={(val) => setFormIsActive(val)}
+              label="Active Status"
+            />
+
+            <div className="inline-editor-actions">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleCloseInlineEdit}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={actionLoading}
+                disabled={actionLoading}
+                leftIcon={<Save size={12} />}
+              >
+                Save
+              </Button>
+            </div>
+          </div>
+        </form>
+      </div>
+    );
+  };
+
+  // Render Waterfall Tree Row Item with 70% Spacious Width, Direct Inline Editing & Links Display
   const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
     const isCollapsed = collapsedNodeIds.has(node.id);
     const isSelected = selectedNode?.id === node.id && !isCreatingNewNode;
+    const isInlineEditing = inlineEditingNodeId === node.id;
     const isMenuOpen = activeMenuNodeId === node.id;
     const autoNumber = nodeNumberMap.get(node.id) || `${node.displayOrder}`;
 
@@ -643,6 +785,20 @@ export const ExamSyllabusPage: React.FC = () => {
           </div>
 
           <div className="waterfall-node-right">
+            {/* Direct Quick Inline Edit Button inside Tree Row */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenInlineEdit(node);
+              }}
+              style={{ padding: '3px 7px', fontSize: '11px', fontWeight: 600, color: '#084B7A', backgroundColor: '#EAF3F9', border: '1px solid rgba(8,75,122,0.2)', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
+              title="Edit node inline inside hierarchy"
+            >
+              <Edit size={11} />
+              <span>Edit</span>
+            </button>
+
             {hasChildren && (
               <span className="waterfall-child-count-badge">
                 {children.length}
@@ -669,12 +825,12 @@ export const ExamSyllabusPage: React.FC = () => {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      populateInspectorForm(node);
+                      handleOpenInlineEdit(node);
                     }}
                     className="tree-action-dropdown-item"
                   >
                     <Edit size={12} color="#084B7A" />
-                    <span>Edit Details</span>
+                    <span>Edit Details (Inline)</span>
                   </button>
 
                   <button
@@ -729,6 +885,13 @@ export const ExamSyllabusPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Inline Tree Node Editor Form directly under selected node */}
+        {isInlineEditing && (
+          <div style={{ marginLeft: `${indentPx + 24}px` }}>
+            {renderInlineNodeEditor(node)}
+          </div>
+        )}
 
         {!isCollapsed && hasChildren && (
           <div style={{ marginTop: '2px', borderLeft: '1.5px dashed #CBD5E1', marginLeft: `${indentPx + 18}px`, paddingLeft: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -924,7 +1087,7 @@ export const ExamSyllabusPage: React.FC = () => {
       {currentSyllabus && (
         <div className="syllabus-waterfall-split-grid">
 
-          {/* LEFT COLUMN: Syllabus Structure Waterfall Panel (70% Split) */}
+          {/* LEFT COLUMN: Syllabus Structure Waterfall Panel (70% Split with Direct Inline Tree Editing) */}
           <div className="waterfall-tree-panel">
             <div className="waterfall-panel-header">
               <div className="waterfall-panel-title">
