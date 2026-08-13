@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   StudyMaterialContentType,
@@ -105,9 +105,10 @@ export const StudyMaterialFormPage: React.FC = () => {
   const [showEnSeo, setShowEnSeo] = useState(false);
   const [showKnSeo, setShowKnSeo] = useState(false);
 
-  // Taxonomy Selection State (Optional)
+  // Taxonomy Selection State (Merged Category & Subcategory)
   const [categories, setCategories] = useState<AcademicCategory[]>([]);
-  const [subcategories, setSubcategories] = useState<AcademicSubcategory[]>([]);
+  const [allSubcategoriesMap, setAllSubcategoriesMap] = useState<Record<string, AcademicSubcategory[]>>({});
+  const [_subcategories, setSubcategories] = useState<AcademicSubcategory[]>([]);
   const [topics, setTopics] = useState<AcademicTopic[]>([]);
   const [knowledgeAreas, setKnowledgeAreas] = useState<AcademicKnowledgeArea[]>([]);
 
@@ -116,6 +117,13 @@ export const StudyMaterialFormPage: React.FC = () => {
   const [topicId, setTopicId] = useState<string>('');
   const [knowledgeAreaId, setKnowledgeAreaId] = useState<string>('');
   const [isTaxonomyExpanded, setIsTaxonomyExpanded] = useState<boolean>(false);
+
+  useEffect(() => {
+    loadTaxonomyCategories();
+    if (isEditing && studyMaterialId) {
+      loadStudyMaterial(studyMaterialId);
+    }
+  }, [studyMaterialId]);
 
   // Access Control & Monetization State
   const [accessType, setAccessType] = useState<'FREE' | 'PAID' | 'FREEMIUM'>('FREE');
@@ -140,21 +148,52 @@ export const StudyMaterialFormPage: React.FC = () => {
   // Section Accordion Collapsibles
   const [isAccessExpanded, setIsAccessExpanded] = useState<boolean>(true);
 
-  useEffect(() => {
-    loadTaxonomyCategories();
-    if (isEditing && studyMaterialId) {
-      loadStudyMaterial(studyMaterialId);
-    }
-  }, [studyMaterialId]);
-
+  // Preload taxonomy categories and subcategories to merge Category & Subcategory in 1 field
   const loadTaxonomyCategories = async () => {
     try {
       const data = await AcademicTaxonomyApi.getCategories();
       setCategories(data);
+
+      const subMap: Record<string, AcademicSubcategory[]> = {};
+      await Promise.all(
+        data.map(async (cat) => {
+          try {
+            const subs = await AcademicTaxonomyApi.getSubcategories(cat.id);
+            subMap[cat.id] = subs || [];
+          } catch {
+            subMap[cat.id] = [];
+          }
+        })
+      );
+      setAllSubcategoriesMap(subMap);
     } catch (err) {
       console.error('Failed to load academic taxonomy categories:', err);
     }
   };
+
+  // Compute Merged Category & Subcategory Options
+  const mergedCategorySubcategoryOptions = useMemo(() => {
+    const options: { value: string; label: string }[] = [
+      { value: '', label: 'Select Category & Subcategory...' },
+    ];
+
+    categories.forEach((cat) => {
+      options.push({
+        value: `cat:${cat.id}`,
+        label: `📁 ${cat.nameEn} (${cat.nameKn})`,
+      });
+
+      const subList = allSubcategoriesMap[cat.id] || [];
+      subList.forEach((sub) => {
+        options.push({
+          value: `sub:${sub.id}:${cat.id}`,
+          label: `   └─ ${sub.nameEn} (${sub.nameKn})`,
+        });
+      });
+    });
+
+    return options;
+  }, [categories, allSubcategoriesMap]);
 
   useEffect(() => {
     if (categoryId) {
@@ -953,33 +992,28 @@ export const StudyMaterialFormPage: React.FC = () => {
           {isTaxonomyExpanded && (
             <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #F1F5F9' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-                <FormField label="Category">
+                <FormField label="Category & Subcategory">
                   <Select
-                    value={categoryId}
+                    value={subcategoryId && categoryId ? `sub:${subcategoryId}:${categoryId}` : categoryId ? `cat:${categoryId}` : ''}
                     onChange={(e) => {
-                      setCategoryId(e.target.value);
+                      const val = e.target.value;
+                      if (!val) {
+                        setCategoryId('');
+                        setSubcategoryId('');
+                      } else if (val.startsWith('sub:')) {
+                        const parts = val.split(':');
+                        const sId = parts[1];
+                        const cId = parts[2];
+                        setCategoryId(cId);
+                        setSubcategoryId(sId);
+                      } else if (val.startsWith('cat:')) {
+                        const cId = val.replace('cat:', '');
+                        setCategoryId(cId);
+                        setSubcategoryId('');
+                      }
                       markUnsaved();
                     }}
-                    options={[
-                      { value: '', label: 'Select Category...' },
-                      ...categories.map((c) => ({ value: c.id, label: `${c.nameEn} (${c.nameKn})` })),
-                    ]}
-                    style={{ height: '38px' }}
-                  />
-                </FormField>
-
-                <FormField label="Subcategory">
-                  <Select
-                    value={subcategoryId}
-                    disabled={!categoryId}
-                    onChange={(e) => {
-                      setSubcategoryId(e.target.value);
-                      markUnsaved();
-                    }}
-                    options={[
-                      { value: '', label: 'Select Subcategory...' },
-                      ...subcategories.map((s) => ({ value: s.id, label: `${s.nameEn} (${s.nameKn})` })),
-                    ]}
+                    options={mergedCategorySubcategoryOptions}
                     style={{ height: '38px' }}
                   />
                 </FormField>

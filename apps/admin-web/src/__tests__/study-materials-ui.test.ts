@@ -3,19 +3,18 @@ import { STUDY_MATERIALS_SUBMENU } from '../components/AdminLayout';
 import { StudyMaterialApi } from '../api/study-materials.api';
 
 describe('Study Materials UI & Submenu Unit Tests', () => {
-  it('should define the exact 8 Study Materials submenu items in correct order', () => {
+  it('should define the exact 7 Study Materials submenu items in correct order', () => {
     const expectedSubmenuNames = [
       'All Content',
       'Add Content',
-      'Categories',
-      'Subcategories',
+      'Categories & Subcategories',
       'Bulk Import',
       'Review Queue',
       'Content Dashboard',
       'Content Reports',
     ];
 
-    expect(STUDY_MATERIALS_SUBMENU).toHaveLength(8);
+    expect(STUDY_MATERIALS_SUBMENU).toHaveLength(7);
     STUDY_MATERIALS_SUBMENU.forEach((item, index) => {
       expect(item.name).toBe(expectedSubmenuNames[index]);
     });
@@ -25,11 +24,10 @@ describe('Study Materials UI & Submenu Unit Tests', () => {
     expect(STUDY_MATERIALS_SUBMENU[0].path).toBe('/study-materials');
     expect(STUDY_MATERIALS_SUBMENU[1].path).toBe('/study-materials/new');
     expect(STUDY_MATERIALS_SUBMENU[2].path).toBe('/study-materials/categories');
-    expect(STUDY_MATERIALS_SUBMENU[3].path).toBe('/study-materials/subcategories');
-    expect(STUDY_MATERIALS_SUBMENU[4].path).toBe('/study-materials/bulk-import');
-    expect(STUDY_MATERIALS_SUBMENU[5].path).toBe('/study-materials/review-queue');
-    expect(STUDY_MATERIALS_SUBMENU[6].path).toBe('/study-materials/content-dashboard');
-    expect(STUDY_MATERIALS_SUBMENU[7].path).toBe('/study-materials/content-reports');
+    expect(STUDY_MATERIALS_SUBMENU[3].path).toBe('/study-materials/bulk-import');
+    expect(STUDY_MATERIALS_SUBMENU[4].path).toBe('/study-materials/review-queue');
+    expect(STUDY_MATERIALS_SUBMENU[5].path).toBe('/study-materials/content-dashboard');
+    expect(STUDY_MATERIALS_SUBMENU[6].path).toBe('/study-materials/content-reports');
   });
 
   it('should export StudyMaterialApi client methods', () => {

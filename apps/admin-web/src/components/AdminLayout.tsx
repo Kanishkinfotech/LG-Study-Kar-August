@@ -24,7 +24,6 @@ import {
   Layers,
   FileText,
   ListTree,
-  Network,
   FolderTree,
   CheckSquare,
   History,
@@ -55,8 +54,7 @@ export const EXAM_SUBMENU = [
 export const STUDY_MATERIALS_SUBMENU = [
   { name: 'All Content', path: '/study-materials', icon: BookOpen, permission: 'study_materials.view' as PermissionKey },
   { name: 'Add Content', path: '/study-materials/new', icon: PlusCircle, permission: 'study_materials.create' as PermissionKey },
-  { name: 'Categories', path: '/study-materials/categories', icon: FolderTree, permission: 'academic_taxonomy.manage' as PermissionKey },
-  { name: 'Subcategories', path: '/study-materials/subcategories', icon: Network, permission: 'academic_taxonomy.manage' as PermissionKey },
+  { name: 'Categories & Subcategories', path: '/study-materials/categories', icon: FolderTree, permission: 'academic_taxonomy.manage' as PermissionKey },
   { name: 'Bulk Import', path: '/study-materials/bulk-import', icon: FileText, permission: 'study_materials.view' as PermissionKey },
   { name: 'Review Queue', path: '/study-materials/review-queue', icon: CheckSquare, permission: 'study_materials.view' as PermissionKey },
   { name: 'Content Dashboard', path: '/study-materials/content-dashboard', icon: Layers, permission: 'study_materials.view' as PermissionKey },
