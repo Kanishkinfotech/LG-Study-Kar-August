@@ -177,7 +177,7 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   }, [examId, loadSyllabusRevisions]);
 
-  const loadSyllabusDetails = async (syllabusId: string) => {
+  const loadSyllabusDetails = async (syllabusId: string, keepSelectedId?: string) => {
     if (!examId || !syllabusId) return;
     try {
       const data = await examSyllabusApi.getSyllabusById(examId, syllabusId);
@@ -187,7 +187,15 @@ export const ExamSyllabusPage: React.FC = () => {
       const sortedNodes = (nodeList || []).sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
       setNodes(sortedNodes);
 
-      if (sortedNodes.length > 0 && !selectedNode) {
+      if (keepSelectedId) {
+        const target = sortedNodes.find((n) => n.id === keepSelectedId);
+        if (target) {
+          populateInspectorForm(target);
+          return;
+        }
+      }
+
+      if (sortedNodes.length > 0 && !selectedNode && !isCreatingNewNode) {
         populateInspectorForm(sortedNodes[0]);
       }
     } catch (err: any) {
@@ -198,10 +206,11 @@ export const ExamSyllabusPage: React.FC = () => {
   const handleSyllabusSelect = async (syllabusId: string) => {
     setSelectedSyllabusId(syllabusId);
     setSelectedNode(null);
+    setIsCreatingNewNode(false);
     await loadSyllabusDetails(syllabusId);
   };
 
-  // Populate Right-Side Inspector Form when a node is selected
+  // Populate Right-Side Inspector Form when a node is selected for editing
   const populateInspectorForm = (node: ExamSyllabusNode) => {
     setSelectedNode(node);
     setIsCreatingNewNode(false);
@@ -220,9 +229,17 @@ export const ExamSyllabusPage: React.FC = () => {
 
   // Reset Right-Side Inspector Form to create a new Root or Child node
   const resetInspectorForm = (parentId: string | null = null) => {
-    setSelectedNode(null);
     setIsCreatingNewNode(true);
     setActiveMenuNodeId(null);
+
+    // Auto-expand parent node if creating a child node under it
+    if (parentId) {
+      setCollapsedNodeIds((prev) => {
+        const next = new Set(prev);
+        next.delete(parentId);
+        return next;
+      });
+    }
 
     const siblings = nodes.filter((n) => n.parentId === parentId);
 
@@ -371,10 +388,16 @@ export const ExamSyllabusPage: React.FC = () => {
         setSuccessMessage(`Successfully created node '${payload.nameEn}'`);
       }
 
-      await loadSyllabusDetails(selectedSyllabusId);
-      if (savedNode) {
-        populateInspectorForm(savedNode);
+      // Uncollapse parent if created child
+      if (formParentId) {
+        setCollapsedNodeIds((prev) => {
+          const next = new Set(prev);
+          next.delete(formParentId);
+          return next;
+        });
       }
+
+      await loadSyllabusDetails(selectedSyllabusId, savedNode?.id);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to save syllabus node');
     } finally {
@@ -393,6 +416,7 @@ export const ExamSyllabusPage: React.FC = () => {
       await examSyllabusApi.deleteNode(selectedSyllabusId, targetNode.id);
       setSuccessMessage(`Deleted node '${targetNode.nameEn}'`);
       setSelectedNode(null);
+      setIsCreatingNewNode(false);
       await loadSyllabusDetails(selectedSyllabusId);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to delete node');
@@ -419,7 +443,7 @@ export const ExamSyllabusPage: React.FC = () => {
       setActionLoading(true);
       await examSyllabusApi.updateNode(selectedSyllabusId, targetNode.id, { displayOrder: siblingToSwap.displayOrder });
       await examSyllabusApi.updateNode(selectedSyllabusId, siblingToSwap.id, { displayOrder: targetNode.displayOrder });
-      await loadSyllabusDetails(selectedSyllabusId);
+      await loadSyllabusDetails(selectedSyllabusId, targetNode.id);
     } catch (err: any) {
       setErrorMessage('Failed to reorder node');
     } finally {
@@ -555,6 +579,7 @@ export const ExamSyllabusPage: React.FC = () => {
           <div className="waterfall-tree-node-left">
             {hasChildren ? (
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleToggleExpand(node.id);
@@ -620,7 +645,10 @@ export const ExamSyllabusPage: React.FC = () => {
             <div className="node-action-menu-container" onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
-                onClick={() => setActiveMenuNodeId(isMenuOpen ? null : node.id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveMenuNodeId(isMenuOpen ? null : node.id);
+                }}
                 className="waterfall-node-menu-btn"
                 title="Node Action Menu"
               >
@@ -628,10 +656,13 @@ export const ExamSyllabusPage: React.FC = () => {
               </button>
 
               {isMenuOpen && (
-                <div className="tree-action-dropdown">
+                <div className="tree-action-dropdown" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
-                    onClick={() => populateInspectorForm(node)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      populateInspectorForm(node);
+                    }}
                     className="tree-action-dropdown-item"
                   >
                     <Edit size={12} color="#084B7A" />
@@ -640,7 +671,10 @@ export const ExamSyllabusPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => resetInspectorForm(node.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resetInspectorForm(node.id);
+                    }}
                     className="tree-action-dropdown-item"
                   >
                     <Plus size={12} color="#059669" />
@@ -649,7 +683,10 @@ export const ExamSyllabusPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => handleMoveNodeById(node, 'up')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMoveNodeById(node, 'up');
+                    }}
                     className="tree-action-dropdown-item"
                   >
                     <ArrowUp size={12} />
@@ -658,7 +695,10 @@ export const ExamSyllabusPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => handleMoveNodeById(node, 'down')}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMoveNodeById(node, 'down');
+                    }}
                     className="tree-action-dropdown-item"
                   >
                     <ArrowDown size={12} />
@@ -667,7 +707,10 @@ export const ExamSyllabusPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => handleDeleteNodeById(node)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteNodeById(node);
+                    }}
                     className="tree-action-dropdown-item danger"
                   >
                     <Trash2 size={12} />
@@ -1017,13 +1060,26 @@ export const ExamSyllabusPage: React.FC = () => {
                   label={formIsActive ? 'Active' : 'Inactive'}
                   variant={formIsActive ? 'success' : 'neutral'}
                 />
-                {isCreatingNewNode && (
-                  <Button variant="ghost" size="sm" onClick={() => selectedNode && populateInspectorForm(selectedNode)}>
-                    Cancel New
-                  </Button>
-                )}
               </div>
             </div>
+
+            {/* Clear Mode Banner */}
+            {isCreatingNewNode && (
+              <div style={{ padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, backgroundColor: formParentId ? '#ECFDF5' : '#EAF3F9', color: formParentId ? '#047857' : '#084B7A', border: '1px solid', borderColor: formParentId ? '#A7F3D0' : 'rgba(8,75,122,0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>
+                  {formParentId
+                    ? `➕ Adding Child under: ${parentNodeForForm ? parentNodeForForm.nameEn : 'Selected Node'}`
+                    : '➕ Adding New Root Node'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => selectedNode && populateInspectorForm(selectedNode)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '11px', color: '#64748B', fontWeight: 700 }}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleSaveInspectorNode} className="inspector-form-grid">
               {/* Parent Node & Display Order */}
@@ -1153,7 +1209,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     disabled={actionLoading}
                     leftIcon={<Save size={13} />}
                   >
-                    {isCreatingNewNode ? '+ Create' : 'Save'}
+                    {isCreatingNewNode ? (formParentId ? '+ Create Child' : '+ Create Root') : 'Save Changes'}
                   </Button>
                 </div>
               </div>
