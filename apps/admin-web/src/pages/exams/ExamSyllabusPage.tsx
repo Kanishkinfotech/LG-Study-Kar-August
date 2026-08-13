@@ -20,7 +20,6 @@ import {
   Skeleton,
   FormField,
   Input,
-  Textarea,
   Switch,
   PageHeader,
 } from '@study-karnataka/ui';
@@ -65,7 +64,7 @@ export const ExamSyllabusPage: React.FC = () => {
   // Inline Editing State inside Tree Structure
   const [inlineEditingNodeId, setInlineEditingNodeId] = useState<string | null>(null);
 
-  // Selected Node State for Right-Side Inspector Form Panel
+  // Selected Node State
   const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
   const [isCreatingNewNode, setIsCreatingNewNode] = useState<boolean>(false);
 
@@ -194,13 +193,13 @@ export const ExamSyllabusPage: React.FC = () => {
       if (keepSelectedId) {
         const target = sortedNodes.find((n) => n.id === keepSelectedId);
         if (target) {
-          populateInspectorForm(target);
+          populateFormState(target);
           return;
         }
       }
 
       if (sortedNodes.length > 0 && !selectedNode && !isCreatingNewNode) {
-        populateInspectorForm(sortedNodes[0]);
+        populateFormState(sortedNodes[0]);
       }
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to load syllabus details');
@@ -215,8 +214,8 @@ export const ExamSyllabusPage: React.FC = () => {
     await loadSyllabusDetails(syllabusId);
   };
 
-  // Populate Inspector & Form State
-  const populateInspectorForm = (node: ExamSyllabusNode) => {
+  // Populate Form State
+  const populateFormState = (node: ExamSyllabusNode) => {
     setSelectedNode(node);
     setIsCreatingNewNode(false);
     setActiveMenuNodeId(null);
@@ -234,7 +233,7 @@ export const ExamSyllabusPage: React.FC = () => {
 
   // Open Inline Edit Mode inside Tree Structure
   const handleOpenInlineEdit = (node: ExamSyllabusNode) => {
-    populateInspectorForm(node);
+    populateFormState(node);
     setInlineEditingNodeId(node.id);
     setActiveMenuNodeId(null);
   };
@@ -243,11 +242,10 @@ export const ExamSyllabusPage: React.FC = () => {
     setInlineEditingNodeId(null);
   };
 
-  // Reset Inspector Form to create a new Root or Child node
-  const resetInspectorForm = (parentId: string | null = null) => {
+  // Reset Form State to create a new Root or Child node inline
+  const resetFormStateForNewNode = (parentId: string | null = null) => {
     setIsCreatingNewNode(true);
     setActiveMenuNodeId(null);
-    setInlineEditingNodeId(null);
 
     // Auto-expand parent node if creating a child node under it
     if (parentId) {
@@ -256,6 +254,9 @@ export const ExamSyllabusPage: React.FC = () => {
         next.delete(parentId);
         return next;
       });
+      setInlineEditingNodeId(`new_child_${parentId}`);
+    } else {
+      setInlineEditingNodeId('new_root');
     }
 
     const siblings = nodes.filter((n) => n.parentId === parentId);
@@ -335,7 +336,7 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
-  const handleSaveInspectorNode = async (e: React.FormEvent) => {
+  const handleSaveNode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSyllabusId) {
       setErrorMessage('No active syllabus revision selected.');
@@ -582,7 +583,7 @@ export const ExamSyllabusPage: React.FC = () => {
     });
   }, [nodes, searchQuery]);
 
-  // Render Inline Tree Node Editor Form inside the 70% Hierarchy Structure Tree
+  // Render Inline Tree Node Editor Form directly inside the Hierarchy Structure Tree
   const renderInlineNodeEditor = (targetNode?: ExamSyllabusNode) => {
     return (
       <div className="inline-node-editor-card" onClick={(e) => e.stopPropagation()}>
@@ -593,7 +594,7 @@ export const ExamSyllabusPage: React.FC = () => {
               {isCreatingNewNode
                 ? formParentId
                   ? `Add Child Node under: ${parentNodeForForm ? parentNodeForForm.nameEn : ''}`
-                  : 'Add Root Node'
+                  : 'Add New Root Node'
                 : `Edit Node: ${targetNode?.nameEn || ''}`}
             </span>
           </div>
@@ -606,7 +607,7 @@ export const ExamSyllabusPage: React.FC = () => {
           </button>
         </div>
 
-        <form onSubmit={handleSaveInspectorNode} className="inline-editor-form-grid">
+        <form onSubmit={handleSaveNode} className="inline-editor-form-grid">
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <FormField label="Title (English) *" required>
               <Input
@@ -704,13 +705,14 @@ export const ExamSyllabusPage: React.FC = () => {
     );
   };
 
-  // Render Waterfall Tree Row Item with 70% Spacious Width, Direct Inline Editing & Links Display
+  // Render Waterfall Tree Row Item with Spacious 100% Width, Direct Inline Editing & Links Display
   const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
     const isCollapsed = collapsedNodeIds.has(node.id);
     const isSelected = selectedNode?.id === node.id && !isCreatingNewNode;
     const isInlineEditing = inlineEditingNodeId === node.id;
+    const isAddingChildInline = inlineEditingNodeId === `new_child_${node.id}`;
     const isMenuOpen = activeMenuNodeId === node.id;
     const autoNumber = nodeNumberMap.get(node.id) || `${node.displayOrder}`;
 
@@ -722,7 +724,7 @@ export const ExamSyllabusPage: React.FC = () => {
     return (
       <div key={node.id} style={{ width: '100%' }}>
         <div
-          onClick={() => populateInspectorForm(node)}
+          onClick={() => populateFormState(node)}
           style={{ paddingLeft: `${indentPx + 10}px` }}
           className={`waterfall-tree-node-row ${isSelected ? 'selected' : ''}`}
         >
@@ -837,7 +839,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      resetInspectorForm(node.id);
+                      resetFormStateForNewNode(node.id);
                     }}
                     className="tree-action-dropdown-item"
                   >
@@ -890,6 +892,13 @@ export const ExamSyllabusPage: React.FC = () => {
         {isInlineEditing && (
           <div style={{ marginLeft: `${indentPx + 24}px` }}>
             {renderInlineNodeEditor(node)}
+          </div>
+        )}
+
+        {/* Inline Add Child Form under selected parent */}
+        {isAddingChildInline && (
+          <div style={{ marginLeft: `${indentPx + 24}px` }}>
+            {renderInlineNodeEditor()}
           </div>
         )}
 
@@ -981,11 +990,6 @@ export const ExamSyllabusPage: React.FC = () => {
             <Button variant="outline" size="sm" onClick={() => navigate('/exams')}>
               ← Back to List
             </Button>
-            {canManageSyllabus && (
-              <Button variant="primary" size="sm" onClick={handleSaveInspectorNode} disabled={actionLoading}>
-                Save Syllabus
-              </Button>
-            )}
           </div>
         }
       />
@@ -1083,11 +1087,9 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
       )}
 
-      {/* 70% / 30% Split Workspace Grid */}
+      {/* 100% Full Width Syllabus Structure Workspace */}
       {currentSyllabus && (
         <div className="syllabus-waterfall-split-grid">
-
-          {/* LEFT COLUMN: Syllabus Structure Waterfall Panel (70% Split with Direct Inline Tree Editing) */}
           <div className="waterfall-tree-panel">
             <div className="waterfall-panel-header">
               <div className="waterfall-panel-title">
@@ -1101,7 +1103,7 @@ export const ExamSyllabusPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => resetInspectorForm(null)}
+                onClick={() => resetFormStateForNewNode(null)}
                 leftIcon={<Plus size={13} color="#084B7A" />}
               >
                 + Add Root Node
@@ -1110,7 +1112,7 @@ export const ExamSyllabusPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => resetInspectorForm(selectedNode?.id || null)}
+                onClick={() => resetFormStateForNewNode(selectedNode?.id || null)}
                 disabled={!selectedNode}
                 leftIcon={<Plus size={13} color="#084B7A" />}
               >
@@ -1161,17 +1163,23 @@ export const ExamSyllabusPage: React.FC = () => {
 
             {/* Waterfall Tree Nodes List Container */}
             <div className="waterfall-tree-container">
-              {nodes.length === 0 ? (
+              {inlineEditingNodeId === 'new_root' && (
+                <div style={{ padding: '4px 0' }}>
+                  {renderInlineNodeEditor()}
+                </div>
+              )}
+
+              {nodes.length === 0 && inlineEditingNodeId !== 'new_root' ? (
                 <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
                   No nodes present in this syllabus revision.
                   <button
-                    onClick={() => resetInspectorForm(null)}
+                    onClick={() => resetFormStateForNewNode(null)}
                     style={{ display: 'block', margin: '6px auto 0', fontSize: '11.5px', fontWeight: 700, color: '#084B7A', background: 'none', border: 'none', cursor: 'pointer' }}
                   >
                     + Add First Root Node
                   </button>
                 </div>
-              ) : rootNodes.length === 0 ? (
+              ) : rootNodes.length === 0 && inlineEditingNodeId !== 'new_root' ? (
                 <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
                   No nodes match search filters.
                 </div>
@@ -1214,179 +1222,6 @@ export const ExamSyllabusPage: React.FC = () => {
               </div>
             </div>
           </div>
-
-          {/* RIGHT COLUMN: Node Details Inspector & Form Panel (30% Split - Essential Fields + Links) */}
-          <div className="node-details-inspector-panel">
-            <div className="inspector-header">
-              <div className="inspector-title-group">
-                <h3 className="inspector-title">Node Details</h3>
-                <Badge
-                  label={`Level ${isCreatingNewNode ? (parentNodeForForm ? parentNodeForForm.depth + 2 : 1) : (selectedNode ? selectedNode.depth + 1 : 1)}`}
-                  variant="info"
-                />
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Badge
-                  label={formIsActive ? 'Active' : 'Inactive'}
-                  variant={formIsActive ? 'success' : 'neutral'}
-                />
-              </div>
-            </div>
-
-            {/* Clear Mode Banner */}
-            {isCreatingNewNode && (
-              <div style={{ padding: '8px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 600, backgroundColor: formParentId ? '#ECFDF5' : '#EAF3F9', color: formParentId ? '#047857' : '#084B7A', border: '1px solid', borderColor: formParentId ? '#A7F3D0' : 'rgba(8,75,122,0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>
-                  {formParentId
-                    ? `➕ Adding Child under: ${parentNodeForForm ? parentNodeForForm.nameEn : 'Selected Node'}`
-                    : '➕ Adding New Root Node'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => selectedNode && populateInspectorForm(selectedNode)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '11px', color: '#64748B', fontWeight: 700 }}
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-
-            <form onSubmit={handleSaveInspectorNode} className="inspector-form-grid">
-              {/* Parent Node & Display Order */}
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
-                <FormField label="Parent Node">
-                  <Input
-                    value={parentNodeForForm ? `${nodeNumberMap.get(parentNodeForForm.id) || ''}. ${parentNodeForForm.nameEn}` : 'None (Top Level Root)'}
-                    disabled
-                    style={{ height: '36px', backgroundColor: '#F8FAFC', fontSize: '12px' }}
-                  />
-                </FormField>
-
-                <FormField label="Display Order">
-                  <Input
-                    type="number"
-                    min={1}
-                    value={formDisplayOrder}
-                    onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
-                    style={{ height: '36px', fontSize: '12px' }}
-                  />
-                </FormField>
-              </div>
-
-              {/* Custom Title (English) */}
-              <FormField label="Custom Title (English) *" required>
-                <Input
-                  value={formNameEn}
-                  onChange={(e) => setFormNameEn(e.target.value)}
-                  placeholder="e.g. Fundamental Rights"
-                  required
-                  style={{ height: '36px' }}
-                />
-              </FormField>
-
-              {/* English Title Link / URL */}
-              <FormField label="English Title Link / URL">
-                <Input
-                  type="url"
-                  value={formLinkUrlEn}
-                  onChange={(e) => setFormLinkUrlEn(e.target.value)}
-                  placeholder="https://studykarnataka.com/notes/fundamental-rights-en"
-                  style={{ height: '36px', fontSize: '12px' }}
-                />
-              </FormField>
-
-              {/* Title (Kannada) */}
-              <FormField label="Title (Kannada) *" required>
-                <Input
-                  value={formNameKn}
-                  onChange={(e) => setFormNameKn(e.target.value)}
-                  placeholder="ಉದಾ. ಮೂಲಭೂತ ಹಕ್ಕುಗಳು"
-                  required
-                  style={{ height: '36px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
-                />
-              </FormField>
-
-              {/* Kannada Title Link / URL */}
-              <FormField label="Kannada Title Link / URL">
-                <Input
-                  type="url"
-                  value={formLinkUrlKn}
-                  onChange={(e) => setFormLinkUrlKn(e.target.value)}
-                  placeholder="https://studykarnataka.com/kn/notes/fundamental-rights-kn"
-                  style={{ height: '36px', fontSize: '12px' }}
-                />
-              </FormField>
-
-              {/* Description (English) */}
-              <FormField label="Description (English)">
-                <Textarea
-                  value={formDescriptionEn}
-                  onChange={(e) => setFormDescriptionEn(e.target.value)}
-                  rows={2}
-                  placeholder="Fundamental Rights guaranteed by the Constitution..."
-                  style={{ minHeight: '55px', fontSize: '12px' }}
-                />
-              </FormField>
-
-              {/* Description (Kannada) */}
-              <FormField label="Description (Kannada)">
-                <Textarea
-                  value={formDescriptionKn}
-                  onChange={(e) => setFormDescriptionKn(e.target.value)}
-                  rows={2}
-                  placeholder="ಸಂವಿಧಾನವು ಪ್ರಜೆಗಳಿಗೆ ಒದಗಿಸಿರುವ ಮೂಲಭೂತ ಹಕ್ಕುಗಳು..."
-                  style={{ minHeight: '55px', fontSize: '12px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
-                />
-              </FormField>
-
-              {/* Active Switch */}
-              <div style={{ paddingTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Switch
-                  checked={formIsActive}
-                  onChange={(val) => setFormIsActive(val)}
-                  label="Active Status"
-                />
-              </div>
-
-              {/* Bottom Action Buttons */}
-              <div className="inspector-footer-actions">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => resetInspectorForm(null)}
-                >
-                  ✕ Clear
-                </Button>
-
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  {selectedNode && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => resetInspectorForm(selectedNode.id)}
-                    >
-                      + Child
-                    </Button>
-                  )}
-
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    isLoading={actionLoading}
-                    disabled={actionLoading}
-                    leftIcon={<Save size={13} />}
-                  >
-                    {isCreatingNewNode ? (formParentId ? '+ Create Child' : '+ Create Root') : 'Save Changes'}
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </div>
-
         </div>
       )}
     </div>

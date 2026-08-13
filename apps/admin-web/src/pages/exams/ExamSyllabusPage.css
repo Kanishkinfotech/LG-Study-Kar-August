@@ -176,19 +176,12 @@
   font-weight: 600;
 }
 
-/* 70% / 30% Waterfall Split Workspace Grid */
+/* Full Width Syllabus Structure Workspace */
 .syllabus-waterfall-split-grid {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  align-items: start;
-}
-
-@media (min-width: 1024px) {
-  .syllabus-waterfall-split-grid {
-    grid-template-columns: 68% 30%;
-    gap: 16px;
-  }
+  width: 100%;
 }
 
 /* Left Panel: Syllabus Structure Waterfall Card (70% Split) */
