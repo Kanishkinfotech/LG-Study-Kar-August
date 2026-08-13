@@ -130,11 +130,6 @@ export const DashboardPage: React.FC = () => {
               <div style={{ fontSize: '22px', fontWeight: 800, color: '#1E293B' }}>{overview.syllabusReadinessCounts.missingSyllabus || 0}</div>
             </div>
           </div>
-          <div style={{ marginTop: '16px', textAlign: 'right' }}>
-            <a href="/exams/analytics" style={{ color: '#D97706', textDecoration: 'none', fontWeight: 600, fontSize: '14px' }}>
-              Open Exam Analytics Dashboard &rarr;
-            </a>
-          </div>
         </Card>
       )}
 

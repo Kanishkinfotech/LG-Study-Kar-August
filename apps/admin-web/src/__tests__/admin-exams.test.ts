@@ -9,14 +9,8 @@ describe('Admin Web Exam Navigation & Submenu Shell', () => {
     expect(examsItem?.permission).toBe('exams.view');
   });
 
-  it('defines required frozen submenus under Exams module', () => {
+  it('defines required submenus under Exams module', () => {
     const names = EXAM_SUBMENU.map((s) => s.name);
-    expect(names).toContain('All Exams');
-    expect(names).toContain('Add Exam');
-    expect(names).toContain('Exam Stages');
-    expect(names).toContain('Exam Pattern');
-    expect(names).toContain('Exam Syllabus');
-    expect(names).toContain('Syllabus Mapping');
-    expect(names).toContain('Exam Analytics');
+    expect(names).toEqual(['All Exams', 'Add Exam', 'Exam Syllabus']);
   });
 });

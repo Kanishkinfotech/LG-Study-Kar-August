@@ -25,7 +25,6 @@ import {
   FileText,
   ListTree,
   Network,
-  BarChart3,
   FolderTree,
   CheckSquare,
   History,
@@ -50,11 +49,7 @@ export interface MenuItem {
 export const EXAM_SUBMENU = [
   { name: 'All Exams', path: '/exams', icon: GraduationCap, permission: 'exams.view' as PermissionKey },
   { name: 'Add Exam', path: '/exams/new', icon: PlusCircle, permission: 'exams.create' as PermissionKey },
-  { name: 'Exam Stages', path: '/exams/stages', icon: Layers, permission: 'exams.view' as PermissionKey },
-  { name: 'Exam Pattern', path: '/exams/pattern', icon: FileText, permission: 'exams.view' as PermissionKey },
   { name: 'Exam Syllabus', path: '/exams/syllabus', icon: ListTree, permission: 'exams.view' as PermissionKey },
-  { name: 'Syllabus Mapping', path: '/exams/syllabus-mapping', icon: Network, permission: 'exams.view' as PermissionKey },
-  { name: 'Exam Analytics', path: '/exams/analytics', icon: BarChart3, permission: 'exams.analytics.view' as PermissionKey },
 ];
 
 export const STUDY_MATERIALS_SUBMENU = [

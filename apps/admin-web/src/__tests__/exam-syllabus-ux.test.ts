@@ -14,18 +14,14 @@ describe('Exam Syllabus UX Polish & Admin Shell Expansion', () => {
     expect(syllabusItem?.path).toBe('/exams/syllabus');
   });
 
-  it('verifies that Exams menu contains frozen submenus in correct order', () => {
+  it('verifies that Exams menu contains submenus in correct order', () => {
     const examsMenu = ALL_ADMIN_MENU_ITEMS.find((i) => i.name === 'Exams');
     const subNames = examsMenu?.subItems?.map((s) => s.name);
 
     expect(subNames).toEqual([
       'All Exams',
       'Add Exam',
-      'Exam Stages',
-      'Exam Pattern',
       'Exam Syllabus',
-      'Syllabus Mapping',
-      'Exam Analytics',
     ]);
   });
 });
