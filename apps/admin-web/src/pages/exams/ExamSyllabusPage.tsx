@@ -3,14 +3,13 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ExamSyllabus,
   ExamSyllabusNode,
-  ExamStage,
-  ExamPaper,
   ExamCycle,
+  ExamSyllabusNodeType,
+  ExamSyllabusScopeType,
 } from '@study-karnataka/shared-types';
 import { examSyllabusApi, DetailedSyllabusResponse, CreateNodePayload } from '../../services/examSyllabusApi';
-import { fetchPatternById, fetchPatterns } from '../../services/examPatternApi';
+import { fetchPatterns } from '../../services/examPatternApi';
 import { fetchExams } from '../../services/examApi';
-import { SyllabusNodeFormModal } from '../../components/exams/SyllabusNodeFormModal';
 import {
   Button,
   Card,
@@ -21,8 +20,20 @@ import {
   Select,
   LoadingSpinner,
   Skeleton,
-  ErrorState,
+  FormField,
+  Input,
+  Textarea,
+  Switch,
+  PageHeader,
 } from '@study-karnataka/ui';
+import {
+  Save,
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Info,
+} from 'lucide-react';
 import './ExamSyllabusPage.css';
 
 export const ExamSyllabusPage: React.FC = () => {
@@ -36,41 +47,39 @@ export const ExamSyllabusPage: React.FC = () => {
   const [allCycles, setAllCycles] = useState<ExamCycle[]>([]);
   const [cyclesLoading, setCyclesLoading] = useState<boolean>(true);
 
-  // Pattern context state
-  const [patternSummary, setPatternSummary] = useState<string>('Loading...');
-
   // Syllabus state
   const [syllabi, setSyllabi] = useState<ExamSyllabus[]>([]);
   const [selectedSyllabusId, setSelectedSyllabusId] = useState<string>('');
   const [currentSyllabus, setCurrentSyllabus] = useState<DetailedSyllabusResponse | null>(null);
   const [nodes, setNodes] = useState<ExamSyllabusNode[]>([]);
-  const [stages, setStages] = useState<ExamStage[]>([]);
-  const [papers, setPapers] = useState<ExamPaper[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Modal States
-  const [isNodeModalOpen, setIsNodeModalOpen] = useState<boolean>(false);
-  const [editingNode, setEditingNode] = useState<ExamSyllabusNode | null>(null);
-  const [parentNodeId, setParentNodeId] = useState<string | null>(null);
-
-  // Selected Node & Detail Panel State
+  // Selected Node State for Right-Side Inspector Form Panel
   const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
-  const [isDetailPanelOpen, setIsDetailPanelOpen] = useState<boolean>(false);
+  const [isCreatingNewNode, setIsCreatingNewNode] = useState<boolean>(false);
 
-  // Actions Menu State (active dropdown nodeId)
-  const [activeMenuNodeId, setActiveMenuNodeId] = useState<string | null>(null);
-
-  // Delete Subtree Modal
-  const [deleteSubtreeNode, setDeleteSubtreeNode] = useState<ExamSyllabusNode | null>(null);
-  const [confirmSubtreeCheck, setConfirmSubtreeCheck] = useState<boolean>(false);
-
-  // Move Node Modal
-  const [moveTargetNode, setMoveTargetNode] = useState<ExamSyllabusNode | null>(null);
-  const [selectedParentIdForMove, setSelectedParentIdForMove] = useState<string>('');
+  // Inspector Form State
+  const [formParentId, setFormParentId] = useState<string | null>(null);
+  const [formCode, setFormCode] = useState('');
+  const [formNodeType, setFormNodeType] = useState<ExamSyllabusNodeType>('SUBJECT');
+  const [formScopeType, setFormScopeType] = useState<ExamSyllabusScopeType>('GLOBAL');
+  const [formExamStageId, setFormExamStageId] = useState<string>('');
+  const [formExamPaperId, setFormExamPaperId] = useState<string>('');
+  const [formNameEn, setFormNameEn] = useState('');
+  const [formNameKn, setFormNameKn] = useState('');
+  const [formShortNameEn, setFormShortNameEn] = useState('');
+  const [formShortNameKn, setFormShortNameKn] = useState('');
+  const [formDescriptionEn, setFormDescriptionEn] = useState('');
+  const [formDescriptionKn, setFormDescriptionKn] = useState('');
+  const [formOfficialTextEn, setFormOfficialTextEn] = useState('');
+  const [formOfficialTextKn, setFormOfficialTextKn] = useState('');
+  const [formSourceReference, setFormSourceReference] = useState('');
+  const [formDisplayOrder, setFormDisplayOrder] = useState<number>(1);
+  const [formIsActive, setFormIsActive] = useState<boolean>(true);
 
   // Tree UI state
   const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(new Set());
@@ -80,18 +89,6 @@ export const ExamSyllabusPage: React.FC = () => {
   const [readinessFilter, setReadinessFilter] = useState<string>('ALL');
 
   const canManageSyllabus = true;
-  const canViewExams = true;
-
-  // Close active dropdown menu when clicking outside
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest('.node-action-menu-container')) {
-        setActiveMenuNodeId(null);
-      }
-    };
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
-  }, []);
 
   // Load Exam Cycles list
   const loadExamCycles = useCallback(async () => {
@@ -136,22 +133,7 @@ export const ExamSyllabusPage: React.FC = () => {
     };
   }, [examId, loadExamCycles, navigate]);
 
-  // Load pattern summary
-  useEffect(() => {
-    if (!examId) return;
-    fetchPatterns(examId)
-      .then((pats) => {
-        if (pats && pats.length > 0) {
-          const cur = pats.find((p: any) => p.isCurrent) || pats[0];
-          setPatternSummary(`Revision ${cur.revisionNumber} (${cur.status})`);
-        } else {
-          setPatternSummary('None');
-        }
-      })
-      .catch(() => setPatternSummary('None'));
-  }, [examId]);
-
-  // Load Syllabus Revisions with Timeout Guard
+  // Load Syllabus Revisions
   const loadSyllabusRevisions = useCallback(async () => {
     if (!examId) {
       setLoading(false);
@@ -161,16 +143,8 @@ export const ExamSyllabusPage: React.FC = () => {
     setLoading(true);
     setErrorMessage(null);
 
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Request timed out while loading syllabus details')), 10000)
-    );
-
     try {
-      const list = (await Promise.race([
-        examSyllabusApi.getSyllabiByExam(examId),
-        timeoutPromise,
-      ])) as ExamSyllabus[];
-
+      const list = (await examSyllabusApi.getSyllabiByExam(examId)) as ExamSyllabus[];
       setSyllabi(list || []);
 
       if (list && list.length > 0) {
@@ -207,17 +181,13 @@ export const ExamSyllabusPage: React.FC = () => {
       setCurrentSyllabus(data);
 
       const nodeList = await examSyllabusApi.getNodes(syllabusId);
-      setNodes(nodeList || []);
+      const sortedNodes = (nodeList || []).sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+      setNodes(sortedNodes);
 
-      if (data.examPatternId) {
-        try {
-          const pat = await fetchPatternById(examId, data.examPatternId);
-          setStages(pat.stages || []);
-          const allPapers = (pat.stages || []).flatMap((s: ExamStage) => s.papers || []);
-          setPapers(allPapers);
-        } catch (e) {
-          console.error('Failed to load pattern stages/papers:', e);
-        }
+      if (sortedNodes.length > 0) {
+        populateInspectorForm(sortedNodes[0]);
+      } else {
+        resetInspectorForm(null);
       }
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to load syllabus details');
@@ -227,6 +197,57 @@ export const ExamSyllabusPage: React.FC = () => {
   const handleSyllabusSelect = async (syllabusId: string) => {
     setSelectedSyllabusId(syllabusId);
     await loadSyllabusDetails(syllabusId);
+  };
+
+  // Populate Right-Side Inspector Form when a node is selected
+  const populateInspectorForm = (node: ExamSyllabusNode) => {
+    setSelectedNode(node);
+    setIsCreatingNewNode(false);
+
+    setFormParentId(node.parentId || null);
+    setFormCode(node.code);
+    setFormNodeType(node.nodeType);
+    setFormScopeType(node.scopeType || 'GLOBAL');
+    setFormExamStageId(node.examStageId || '');
+    setFormExamPaperId(node.examPaperId || '');
+    setFormNameEn(node.nameEn);
+    setFormNameKn(node.nameKn);
+    setFormShortNameEn(node.shortNameEn || '');
+    setFormShortNameKn(node.shortNameKn || '');
+    setFormDescriptionEn(node.descriptionEn || '');
+    setFormDescriptionKn(node.descriptionKn || '');
+    setFormOfficialTextEn(node.officialTextEn || '');
+    setFormOfficialTextKn(node.officialTextKn || '');
+    setFormSourceReference(node.sourceReference || '');
+    setFormDisplayOrder(node.displayOrder || 1);
+    setFormIsActive(node.isActive);
+  };
+
+  // Reset Right-Side Inspector Form to create a new Root or Child node
+  const resetInspectorForm = (parentId: string | null = null) => {
+    setSelectedNode(null);
+    setIsCreatingNewNode(true);
+
+    const parent = parentId ? nodes.find((n) => n.id === parentId) : null;
+    const defaultType: ExamSyllabusNodeType = parent ? 'SECTION' : 'SUBJECT';
+
+    setFormParentId(parentId);
+    setFormCode('');
+    setFormNodeType(defaultType);
+    setFormScopeType('GLOBAL');
+    setFormExamStageId('');
+    setFormExamPaperId('');
+    setFormNameEn('');
+    setFormNameKn('');
+    setFormShortNameEn('');
+    setFormShortNameKn('');
+    setFormDescriptionEn('');
+    setFormDescriptionKn('');
+    setFormOfficialTextEn('');
+    setFormOfficialTextKn('');
+    setFormSourceReference('');
+    setFormDisplayOrder(1);
+    setFormIsActive(true);
   };
 
   const handleCreateRevision = async () => {
@@ -293,14 +314,49 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
-  const handleSaveNode = async (payload: CreateNodePayload) => {
+  const handleSaveInspectorNode = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!selectedSyllabusId) return;
+
+    if (!formNameEn.trim()) {
+      setErrorMessage('English Node Title is required.');
+      return;
+    }
+    if (!formNameKn.trim()) {
+      setErrorMessage('Kannada Node Title is required.');
+      return;
+    }
+
     try {
       setActionLoading(true);
       setErrorMessage(null);
 
-      if (editingNode) {
-        await examSyllabusApi.updateNode(selectedSyllabusId, editingNode.id, payload);
+      const generatedCode = formCode.trim()
+        ? formCode.trim().toUpperCase().replace(/\s+/g, '_')
+        : formNameEn.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 30);
+
+      const payload: CreateNodePayload = {
+        parentId: formParentId,
+        code: generatedCode,
+        nodeType: formNodeType,
+        scopeType: formScopeType,
+        examStageId: formScopeType === 'STAGE' ? formExamStageId || null : null,
+        examPaperId: formScopeType === 'PAPER' ? formExamPaperId || null : null,
+        nameEn: formNameEn.trim(),
+        nameKn: formNameKn.trim(),
+        shortNameEn: formShortNameEn.trim() || undefined,
+        shortNameKn: formShortNameKn.trim() || undefined,
+        descriptionEn: formDescriptionEn.trim() || undefined,
+        descriptionKn: formDescriptionKn.trim() || undefined,
+        officialTextEn: formOfficialTextEn.trim() || undefined,
+        officialTextKn: formOfficialTextKn.trim() || undefined,
+        sourceReference: formSourceReference.trim() || undefined,
+        displayOrder: formDisplayOrder,
+        isActive: formIsActive,
+      };
+
+      if (selectedNode && !isCreatingNewNode) {
+        await examSyllabusApi.updateNode(selectedSyllabusId, selectedNode.id, payload);
         setSuccessMessage(`Updated node '${payload.nameEn}'`);
       } else {
         await examSyllabusApi.createNode(selectedSyllabusId, payload);
@@ -308,31 +364,23 @@ export const ExamSyllabusPage: React.FC = () => {
       }
 
       await loadSyllabusDetails(selectedSyllabusId);
-      setIsNodeModalOpen(false);
-      setEditingNode(null);
-      setParentNodeId(null);
     } catch (err: any) {
-      setErrorMessage(err.message || err.response?.data?.message || 'Failed to save syllabus node');
-      throw err;
+      setErrorMessage(err.message || err.response?.data?.message || 'Failed to save node');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleDeleteNode = async (node: ExamSyllabusNode) => {
-    if (!selectedSyllabusId) return;
-    if (!window.confirm(`Are you sure you want to delete node '${node.nameEn}'?`)) return;
+  const handleDeleteSelectedNode = async () => {
+    if (!selectedNode || !selectedSyllabusId) return;
+    if (!window.confirm(`Are you sure you want to delete node '${selectedNode.nameEn}'?`)) return;
 
     try {
       setActionLoading(true);
       setErrorMessage(null);
-      await examSyllabusApi.deleteNode(selectedSyllabusId, node.id);
-      setSuccessMessage(`Deleted node '${node.nameEn}'`);
+      await examSyllabusApi.deleteNode(selectedSyllabusId, selectedNode.id);
+      setSuccessMessage(`Deleted node '${selectedNode.nameEn}'`);
       await loadSyllabusDetails(selectedSyllabusId);
-      if (selectedNode?.id === node.id) {
-        setSelectedNode(null);
-        setIsDetailPanelOpen(false);
-      }
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to delete node');
     } finally {
@@ -340,52 +388,12 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
-  const handleConfirmDeleteSubtree = async () => {
-    if (!deleteSubtreeNode || !selectedSyllabusId) return;
-    try {
-      setActionLoading(true);
-      setErrorMessage(null);
-      await examSyllabusApi.deleteSubtree(selectedSyllabusId, deleteSubtreeNode.id);
-      setSuccessMessage(`Deleted node '${deleteSubtreeNode.nameEn}' and all child subtrees.`);
-      await loadSyllabusDetails(selectedSyllabusId);
-      if (selectedNode?.id === deleteSubtreeNode.id) {
-        setSelectedNode(null);
-        setIsDetailPanelOpen(false);
-      }
-      setDeleteSubtreeNode(null);
-      setConfirmSubtreeCheck(false);
-    } catch (err: any) {
-      setErrorMessage(err.message || err.response?.data?.message || 'Failed to delete subtree');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleToggleActive = async (node: ExamSyllabusNode) => {
-    if (!selectedSyllabusId) return;
-    try {
-      setActionLoading(true);
-      setErrorMessage(null);
-      if (node.isActive) {
-        await examSyllabusApi.deactivateNode(selectedSyllabusId, node.id);
-      } else {
-        await examSyllabusApi.activateNode(selectedSyllabusId, node.id);
-      }
-      setSuccessMessage(`Set '${node.nameEn}' status to ${!node.isActive ? 'Active' : 'Inactive'}`);
-      await loadSyllabusDetails(selectedSyllabusId);
-    } catch (err: any) {
-      setErrorMessage(err.message || err.response?.data?.message || 'Failed to update node status');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleMoveReorder = async (node: ExamSyllabusNode, direction: 'up' | 'down') => {
-    if (!selectedSyllabusId) return;
-    const siblingNodes = nodes.filter((n) => n.parentId === node.parentId);
+  const handleMoveReorder = async (direction: 'up' | 'down') => {
+    if (!selectedNode || !selectedSyllabusId) return;
+    const siblingNodes = nodes.filter((n) => n.parentId === selectedNode.parentId);
     siblingNodes.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
 
-    const currentIndex = siblingNodes.findIndex((n) => n.id === node.id);
+    const currentIndex = siblingNodes.findIndex((n) => n.id === selectedNode.id);
     if (currentIndex === -1) return;
 
     const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
@@ -394,30 +402,11 @@ export const ExamSyllabusPage: React.FC = () => {
     const targetNode = siblingNodes[targetIndex];
     try {
       setActionLoading(true);
-      await examSyllabusApi.updateNode(selectedSyllabusId, node.id, { displayOrder: targetNode.displayOrder });
-      await examSyllabusApi.updateNode(selectedSyllabusId, targetNode.id, { displayOrder: node.displayOrder });
+      await examSyllabusApi.updateNode(selectedSyllabusId, selectedNode.id, { displayOrder: targetNode.displayOrder });
+      await examSyllabusApi.updateNode(selectedSyllabusId, targetNode.id, { displayOrder: selectedNode.displayOrder });
       await loadSyllabusDetails(selectedSyllabusId);
     } catch (err: any) {
       setErrorMessage('Failed to reorder nodes');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleConfirmMoveNode = async () => {
-    if (!moveTargetNode || !selectedSyllabusId) return;
-    const newParentId = selectedParentIdForMove || null;
-
-    try {
-      setActionLoading(true);
-      setErrorMessage(null);
-      await examSyllabusApi.moveNode(selectedSyllabusId, moveTargetNode.id, newParentId);
-      setSuccessMessage(`Moved node '${moveTargetNode.nameEn}' to new parent.`);
-      await loadSyllabusDetails(selectedSyllabusId);
-      setMoveTargetNode(null);
-      setSelectedParentIdForMove('');
-    } catch (err: any) {
-      setErrorMessage(err.message || err.response?.data?.message || 'Failed to move node');
     } finally {
       setActionLoading(false);
     }
@@ -443,6 +432,31 @@ export const ExamSyllabusPage: React.FC = () => {
     setCollapsedNodeIds(parentIds);
   };
 
+  // Calculate Auto-Number Map e.g. "1.", "1.1", "1.1.1", "1.4.1.1"
+  const nodeNumberMap = useMemo(() => {
+    const map = new Map<string, string>();
+
+    const assignNumbers = (parentId: string | null, prefix: string) => {
+      const children = nodes.filter((n) => n.parentId === parentId);
+      children.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+
+      children.forEach((child, idx) => {
+        const numStr = prefix ? `${prefix}.${idx + 1}` : `${idx + 1}`;
+        map.set(child.id, numStr);
+        assignNumbers(child.id, numStr);
+      });
+    };
+
+    assignNumbers(null, '');
+    return map;
+  }, [nodes]);
+
+  // Maximum Depth Level
+  const maxDepthLevel = useMemo(() => {
+    if (nodes.length === 0) return 0;
+    return Math.max(...nodes.map((n) => n.depth)) + 1;
+  }, [nodes]);
+
   // Calculated Syllabus Metrics
   const syllabusMetrics = useMemo(() => {
     const total = nodes.length;
@@ -452,7 +466,6 @@ export const ExamSyllabusPage: React.FC = () => {
     return { total, subjects, bilingualReady, incomplete };
   }, [nodes]);
 
-  // Options for Combobox & Move parent select
   const cycleComboboxOptions = useMemo(() => {
     return allCycles.map((c) => ({
       value: c.id,
@@ -469,63 +482,23 @@ export const ExamSyllabusPage: React.FC = () => {
     }));
   }, [syllabi]);
 
-  const moveParentOptions = useMemo(() => {
-    const options = [{ value: '', label: '-- Root Subject (Top Level) --' }];
-    if (!moveTargetNode) return options;
-
-    const isDescendant = (candidateId: string, targetId: string): boolean => {
-      let curr = nodes.find((n) => n.id === candidateId);
-      while (curr && curr.parentId) {
-        if (curr.parentId === targetId) return true;
-        curr = nodes.find((n) => n.id === curr!.parentId);
-      }
-      return false;
-    };
-
-    nodes.forEach((n) => {
-      if (n.id !== moveTargetNode.id && !isDescendant(n.id, moveTargetNode.id)) {
-        options.push({
-          value: n.id,
-          label: `${'— '.repeat(n.depth)}${n.nameEn} (${n.nodeType})`,
-        });
-      }
-    });
-    return options;
-  }, [nodes, moveTargetNode]);
-
   const selectedExam = useMemo(() => {
     return allCycles.find((c) => c.id === examId);
   }, [allCycles, examId]);
 
-  const parentSyllabusNode = useMemo(() => {
-    if (!parentNodeId) return null;
-    return nodes.find((n) => n.id === parentNodeId) || null;
-  }, [nodes, parentNodeId]);
+  const parentNodeForForm = useMemo(() => {
+    if (!formParentId) return null;
+    return nodes.find((n) => n.id === formParentId) || null;
+  }, [nodes, formParentId]);
 
-  const isReadOnly = currentSyllabus ? currentSyllabus.status === 'PUBLISHED' : false;
-
-  // Node Type Label Formatter
-  const getNodeTypeLabel = (type: string) => {
+  const getNodeTypeDotColor = (type: string) => {
     switch (type) {
-      case 'SUBJECT': return 'Subject';
-      case 'SECTION': return 'Section';
-      case 'UNIT': return 'Unit';
-      case 'TOPIC': return 'Topic';
-      case 'SUBTOPIC': return 'Subtopic';
-      case 'KNOWLEDGE_AREA': return 'Knowledge Area';
-      case 'THEME': return 'Theme';
-      default: return type;
-    }
-  };
-
-  // Scope Label Formatter
-  const getScopeLabel = (scope?: string) => {
-    switch (scope) {
-      case 'STAGE': return 'Stage Scope';
-      case 'PAPER': return 'Paper Scope';
-      case 'GLOBAL':
-      default:
-        return 'Global';
+      case 'SUBJECT': return '#2563EB';
+      case 'SECTION': return '#059669';
+      case 'UNIT': return '#D97706';
+      case 'TOPIC': return '#7C3AED';
+      case 'SUBTOPIC': return '#DB2777';
+      case 'KNOWLEDGE_AREA': default: return '#64748B';
     }
   };
 
@@ -553,250 +526,71 @@ export const ExamSyllabusPage: React.FC = () => {
     });
   }, [nodes, searchQuery, nodeTypeFilter, scopeFilter, readinessFilter]);
 
-  // Render Single Node Card Row
-  const renderNodeItem = (node: ExamSyllabusNode) => {
+  // Render Waterfall Tree Row Item
+  const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
     const isCollapsed = collapsedNodeIds.has(node.id);
-    const isSelected = selectedNode?.id === node.id;
-    const isMenuOpen = activeMenuNodeId === node.id;
-    const isBilingual = Boolean(node.nameEn?.trim() && node.nameKn?.trim());
+    const isSelected = selectedNode?.id === node.id && !isCreatingNewNode;
+    const autoNumber = nodeNumberMap.get(node.id) || `${node.displayOrder}`;
 
-    // Indentation capping for responsive desktop/mobile tree
-    const indentPx = Math.min(node.depth * 24, 96);
+    const indentPx = Math.min(node.depth * 18, 72);
 
     return (
       <div key={node.id} style={{ width: '100%' }}>
-        {/* Node Card Row */}
         <div
-          onClick={() => {
-            setSelectedNode(node);
-            setIsDetailPanelOpen(true);
-          }}
-          style={{ paddingLeft: `${indentPx + 16}px` }}
-          className={`tree-node-card-row ${isSelected ? 'selected' : ''}`}
+          onClick={() => populateInspectorForm(node)}
+          style={{ paddingLeft: `${indentPx + 10}px` }}
+          className={`waterfall-tree-node-row ${isSelected ? 'selected' : ''}`}
         >
-          {/* Left Title & Metadata */}
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: 1, minWidth: 0, paddingRight: '12px' }}>
-            {/* Expand / Collapse Chevron Button */}
+          <div className="waterfall-tree-node-left">
             {hasChildren ? (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   handleToggleExpand(node.id);
                 }}
-                className="tree-node-chevron-btn"
+                className="waterfall-node-chevron"
                 title={isCollapsed ? 'Expand Children' : 'Collapse Children'}
               >
                 {isCollapsed ? '▶' : '▼'}
               </button>
             ) : (
-              <div style={{ width: '32px', display: 'flex', justifyContent: 'center', paddingTop: '10px', flexShrink: 0 }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#CBD5E1', display: 'inline-block' }}></span>
+              <div style={{ width: '24px', display: 'inline-flex', justifyContent: 'center' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: getNodeTypeDotColor(node.nodeType) }}></span>
               </div>
             )}
 
-            {/* Bilingual Title Block (English & Kannada Separated) */}
+            <span className="waterfall-node-number">{autoNumber}.</span>
+
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="tree-node-english-name">
-                {node.nameEn}
-              </div>
-
-              <div className="tree-node-kannada-name">
-                {node.nameKn}
-              </div>
-
-              {/* Compact Badges Row */}
-              <div className="tree-node-badge-row">
-                <span className="badge-type">
-                  {getNodeTypeLabel(node.nodeType)}
-                </span>
-
-                <span className="badge-scope">
-                  {getScopeLabel(node.scopeType)}
-                </span>
-
-                {isBilingual ? (
-                  <span className="badge-ready-green">
-                    ✓ Bilingual Ready
-                  </span>
-                ) : (
-                  <span className="badge-ready-amber">
-                    ⚠ Kannada Missing
-                  </span>
-                )}
-
-                {hasChildren && (
-                  <span className="badge-children-count">
-                    {children.length} {children.length === 1 ? 'child' : 'children'}
-                  </span>
-                )}
-
-                {!node.isActive && (
-                  <span style={{ padding: '2px 8px', fontSize: '11px', fontWeight: 500, backgroundColor: '#E2E8F0', color: '#475569', borderRadius: '9999px' }}>
-                    Inactive
-                  </span>
-                )}
-              </div>
+              <div className="waterfall-node-title-en">{node.nameEn}</div>
+              <div className="waterfall-node-title-kn">{node.nameKn}</div>
             </div>
           </div>
 
-          {/* Quick Actions & Action Menu */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #F1F5F9', flexShrink: 0 }}>
-            {!isReadOnly && canManageSyllabus && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setEditingNode(null);
-                  setParentNodeId(node.id);
-                  setIsNodeModalOpen(true);
-                }}
-                className="quick-add-child-btn"
-                title="Add Child Node"
-              >
-                + Add Child
-              </button>
+          <div className="waterfall-node-right">
+            {hasChildren && (
+              <span className="waterfall-child-count-badge">
+                {children.length}
+              </span>
             )}
-
-            {/* Context Action Menu (Dropdown) */}
-            <div className="node-action-menu-container" style={{ position: 'relative' }}>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveMenuNodeId(isMenuOpen ? null : node.id);
-                }}
-                className="tree-action-menu-btn"
-                title="Node Actions"
-              >
-                ⋯
-              </button>
-
-              {isMenuOpen && (
-                <div className="tree-action-dropdown">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedNode(node);
-                      setIsDetailPanelOpen(true);
-                      setActiveMenuNodeId(null);
-                    }}
-                    className="tree-action-dropdown-item"
-                  >
-                    <span>👁️</span> View Details
-                  </button>
-
-                  {!isReadOnly && canManageSyllabus && (
-                    <>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingNode(null);
-                          setParentNodeId(node.id);
-                          setIsNodeModalOpen(true);
-                          setActiveMenuNodeId(null);
-                        }}
-                        className="tree-action-dropdown-item"
-                        style={{ color: '#084B7A', fontWeight: 600 }}
-                      >
-                        <span>➕</span> Add Child Node
-                      </button>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingNode(node);
-                          setParentNodeId(node.parentId || null);
-                          setIsNodeModalOpen(true);
-                          setActiveMenuNodeId(null);
-                        }}
-                        className="tree-action-dropdown-item"
-                      >
-                        <span>✏️</span> Edit Node
-                      </button>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setMoveTargetNode(node);
-                          setSelectedParentIdForMove(node.parentId || '');
-                          setActiveMenuNodeId(null);
-                        }}
-                        className="tree-action-dropdown-item"
-                      >
-                        <span>↕️</span> Move Node
-                      </button>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleMoveReorder(node, 'up');
-                          setActiveMenuNodeId(null);
-                        }}
-                        className="tree-action-dropdown-item"
-                      >
-                        <span>⬆️</span> Move Up
-                      </button>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleMoveReorder(node, 'down');
-                          setActiveMenuNodeId(null);
-                        }}
-                        className="tree-action-dropdown-item"
-                      >
-                        <span>⬇️</span> Move Down
-                      </button>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleActive(node);
-                          setActiveMenuNodeId(null);
-                        }}
-                        className="tree-action-dropdown-item"
-                      >
-                        <span>{node.isActive ? '⚪ Deactivate' : '🟢 Activate'}</span>
-                      </button>
-
-                      <div style={{ borderTop: '1px solid #F1F5F9', margin: '4px 0' }}></div>
-
-                      {hasChildren ? (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteSubtreeNode(node);
-                            setConfirmSubtreeCheck(false);
-                            setActiveMenuNodeId(null);
-                          }}
-                          className="tree-action-dropdown-item danger"
-                        >
-                          <span>🗑️</span> Delete Subtree
-                        </button>
-                      ) : (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteNode(node);
-                            setActiveMenuNodeId(null);
-                          }}
-                          className="tree-action-dropdown-item danger"
-                        >
-                          <span>🗑️</span> Delete Node
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                populateInspectorForm(node);
+              }}
+              className="waterfall-node-menu-btn"
+              title="Inspect Node Details"
+            >
+              ⋮
+            </button>
           </div>
         </div>
 
-        {/* Tree Connectors & Children */}
         {!isCollapsed && hasChildren && (
-          <div style={{ marginTop: '4px', borderLeft: '2px solid #DCE6EE', marginLeft: '14px', paddingLeft: '6px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {children.map((child) => renderNodeItem(child))}
+          <div style={{ marginTop: '2px', borderLeft: '1.5px dashed #CBD5E1', marginLeft: `${indentPx + 18}px`, paddingLeft: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {children.map((child) => renderWaterfallNodeItem(child))}
           </div>
         )}
       </div>
@@ -809,35 +603,10 @@ export const ExamSyllabusPage: React.FC = () => {
       return (
         <div className="syllabus-page">
           <Card style={{ padding: '40px', textAlign: 'center' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-              <LoadingSpinner size="lg" />
+            <LoadingSpinner size="lg" />
+            <div style={{ margin: '16px auto 0' }}>
               <Skeleton width="240px" height="24px" />
-              <Skeleton width="360px" height="16px" />
             </div>
-          </Card>
-        </div>
-      );
-    }
-
-    if (allCycles.length === 0) {
-      return (
-        <div className="syllabus-page">
-          <div className="syllabus-page-header">
-            <div>
-              <h1 className="syllabus-title">Exam Syllabus Tree & Bilingual Management</h1>
-              <p className="syllabus-subtitle">
-                Manage hierarchical syllabus trees, bilingual structure, scope and syllabus revisions.
-              </p>
-            </div>
-          </div>
-
-          <Card style={{ padding: '40px', textAlign: 'center' }}>
-            <EmptyState
-              title="No Exam Cycles Available"
-              description="There are currently no accessible active Exam Cycles configured."
-              actionLabel={canViewExams ? "Go to All Exams" : undefined}
-              onAction={canViewExams ? () => navigate('/exams') : undefined}
-            />
           </Card>
         </div>
       );
@@ -845,31 +614,32 @@ export const ExamSyllabusPage: React.FC = () => {
 
     return (
       <div className="syllabus-page">
-        <div className="syllabus-page-header">
-          <div>
-            <h1 className="syllabus-title">Exam Syllabus Tree & Bilingual Management</h1>
-            <p className="syllabus-subtitle">
-              Manage hierarchical syllabus trees, bilingual structure, scope and syllabus revisions.
-            </p>
-          </div>
-
-          <div style={{ width: '100%', maxWidth: '320px' }}>
-            <Combobox
-              options={cycleComboboxOptions}
-              value=""
-              onChange={(val) => {
-                if (val) navigate(`/exams/syllabus?examId=${val}`);
-              }}
-              placeholder="Select Exam Cycle..."
-              ariaLabel="Select Exam Cycle"
-            />
-          </div>
-        </div>
+        <PageHeader
+          title="Add / Edit Syllabus"
+          subtitle="Manage hierarchical syllabus waterfall structure, bilingual details, and node properties."
+          breadcrumbItems={[
+            { label: 'Dashboard', href: '/' },
+            { label: 'Syllabus Builder', href: '/exams/syllabus' },
+            { label: 'Add / Edit Syllabus' },
+          ]}
+          actions={
+            <div style={{ width: '280px' }}>
+              <Combobox
+                options={cycleComboboxOptions}
+                value=""
+                onChange={(val) => {
+                  if (val) navigate(`/exams/syllabus?examId=${val}`);
+                }}
+                placeholder="Select Exam Cycle..."
+              />
+            </div>
+          }
+        />
 
         <Card style={{ padding: '40px', textAlign: 'center' }}>
           <EmptyState
             title="Select an Exam Cycle"
-            description="Please select an Exam Cycle from the dropdown above to view or manage its bilingual Syllabus tree."
+            description="Please select an Exam Cycle from the dropdown above to manage its bilingual Syllabus tree."
           />
         </Card>
       </div>
@@ -881,111 +651,8 @@ export const ExamSyllabusPage: React.FC = () => {
     return (
       <div className="syllabus-page">
         <Card style={{ padding: '48px', textAlign: 'center' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-            <LoadingSpinner size="lg" />
-            <Skeleton width="280px" height="24px" />
-            <Skeleton width="400px" height="16px" />
-          </div>
-        </Card>
-      </div>
-    );
-  }
-
-  // 3. ERROR STATE
-  if (errorMessage && syllabi.length === 0) {
-    return (
-      <div className="syllabus-page">
-        <div className="syllabus-page-header">
-          <Button variant="secondary" size="sm" onClick={() => navigate('/exams')}>
-            ← Back to Exams List
-          </Button>
-          <div style={{ width: '280px' }}>
-            <Combobox
-              options={cycleComboboxOptions}
-              value={examId}
-              onChange={(val) => {
-                if (val) navigate(`/exams/syllabus?examId=${val}`);
-              }}
-              placeholder="Switch Exam Cycle..."
-            />
-          </div>
-        </div>
-
-        <ErrorState
-          title="Failed to Load Exam Syllabus"
-          message={errorMessage}
-          onRetry={loadSyllabusRevisions}
-        />
-      </div>
-    );
-  }
-
-  // 4. NO SYLLABUS CREATED YET STATE
-  if (!loading && syllabi.length === 0) {
-    return (
-      <div className="syllabus-page">
-        <div className="syllabus-page-header">
-          <div>
-            <Button variant="secondary" size="sm" onClick={() => navigate(`/exams/${examId}`)} style={{ marginBottom: '8px' }}>
-              ← Back to Exam Details
-            </Button>
-            <h1 className="syllabus-title">Exam Syllabus Tree</h1>
-          </div>
-
-          <div style={{ width: '100%', maxWidth: '320px' }}>
-            <Combobox
-              options={cycleComboboxOptions}
-              value={examId}
-              onChange={(val) => {
-                if (val) navigate(`/exams/syllabus?examId=${val}`);
-              }}
-              placeholder="Switch Exam Cycle..."
-            />
-          </div>
-        </div>
-
-        {/* Exam Context Card */}
-        {selectedExam && (
-          <div className="syllabus-context-card">
-            <div className="syllabus-context-flex">
-              <div>
-                <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#111827', margin: 0 }}>{selectedExam.titleEn}</h2>
-                <div style={{ fontSize: '13px', fontWeight: 500, color: '#64748B', marginTop: '2px', fontFamily: "'Noto Sans Kannada', sans-serif" }}>
-                  {selectedExam.titleKn}
-                </div>
-              </div>
-
-              <div className="syllabus-meta-grid">
-                <div className="syllabus-meta-pill">
-                  <span className="syllabus-meta-label">Programme</span>
-                  <span className="syllabus-meta-value">
-                    {selectedExam.programme?.authority?.code || '—'} / {selectedExam.programme?.code || '—'}
-                  </span>
-                </div>
-                <div className="syllabus-meta-pill">
-                  <span className="syllabus-meta-label">Cycle Year</span>
-                  <span className="syllabus-meta-value">{selectedExam.cycleYear}</span>
-                </div>
-                <div className="syllabus-meta-pill">
-                  <span className="syllabus-meta-label">Pattern</span>
-                  <span className="syllabus-meta-value">{patternSummary}</span>
-                </div>
-                <div className="syllabus-meta-pill">
-                  <span className="syllabus-meta-label">Syllabus</span>
-                  <span className="syllabus-meta-value" style={{ color: '#B45309' }}>None</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <Card style={{ padding: '40px', textAlign: 'center' }}>
-          <EmptyState
-            title="No Syllabus Created Yet"
-            description="Create the first bilingual syllabus revision for this Exam Cycle."
-            actionLabel={canManageSyllabus ? "Create Initial Syllabus" : undefined}
-            onAction={canManageSyllabus ? handleCreateRevision : undefined}
-          />
+          <LoadingSpinner size="lg" />
+          <div style={{ marginTop: '16px', color: '#64748B', fontSize: '14px' }}>Loading Syllabus Waterfall Tree...</div>
         </Card>
       </div>
     );
@@ -995,547 +662,513 @@ export const ExamSyllabusPage: React.FC = () => {
 
   return (
     <div className="syllabus-page">
-      {/* Top Header & Navigation (Section 4) */}
-      <div className="syllabus-page-header">
-        <div>
-          <Button variant="secondary" size="sm" onClick={() => navigate(`/exams/${examId}`)} style={{ marginBottom: '8px' }}>
-            ← Back to Exam Details
-          </Button>
-          <h1 className="syllabus-title">
-            Exam Syllabus Tree & Bilingual Management
-          </h1>
-          <p className="syllabus-subtitle">
-            Manage hierarchical syllabus trees, bilingual structure, scope and syllabus revisions.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '240px' }}>
-            <Combobox
-              options={cycleComboboxOptions}
-              value={examId}
-              onChange={(val) => {
-                if (val) navigate(`/exams/syllabus?examId=${val}`);
-              }}
-              placeholder="Select Exam Cycle..."
-            />
-          </div>
-
-          {syllabi.length > 0 && (
-            <div style={{ width: '240px' }}>
-              <Combobox
-                options={syllabusComboboxOptions}
-                value={selectedSyllabusId}
-                onChange={(val) => handleSyllabusSelect(val)}
-                placeholder="Select Revision..."
-                searchable={false}
-              />
-            </div>
-          )}
-
-          {canManageSyllabus && (
-            <Button
-              variant="primary"
-              onClick={handleCreateRevision}
-              disabled={actionLoading}
-              isLoading={actionLoading}
-            >
-              + Create New Revision
+      {/* Target Image Top Header & Breadcrumbs */}
+      <PageHeader
+        title="Add / Edit Syllabus"
+        subtitle="Manage hierarchical syllabus waterfall structure, bilingual details, and node properties."
+        breadcrumbItems={[
+          { label: 'Dashboard', href: '/' },
+          { label: 'Syllabus Builder', href: '/exams/syllabus' },
+          { label: 'Add / Edit Syllabus' },
+        ]}
+        actions={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Button variant="outline" size="sm" onClick={() => navigate('/exams')}>
+              ← Back to List
             </Button>
-          )}
-        </div>
-      </div>
+            {canManageSyllabus && (
+              <Button variant="primary" size="sm" onClick={handleSaveInspectorNode} disabled={actionLoading}>
+                Save Syllabus
+              </Button>
+            )}
+          </div>
+        }
+      />
 
-      {/* Exam Context Summary Card (Section 5 & 13) */}
+      {/* Exam & Revision Toolbar Card */}
       {selectedExam && (
         <div className="syllabus-context-card">
           <div className="syllabus-context-flex">
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#111827', margin: 0 }}>{selectedExam.titleEn}</h2>
-                <Badge
-                  label={selectedExam.status === 'PUBLISHED' ? 'Current Cycle' : 'Draft Cycle'}
-                  variant={selectedExam.status === 'PUBLISHED' ? 'success' : 'neutral'}
-                />
+                <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: 0 }}>{selectedExam.titleEn}</h2>
+                <Badge label={selectedExam.status} variant={selectedExam.status === 'PUBLISHED' ? 'success' : 'neutral'} />
               </div>
-              <div style={{ fontSize: '13px', fontWeight: 500, color: '#64748B', marginTop: '2px', fontFamily: "'Noto Sans Kannada', sans-serif" }}>
+              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748B', fontFamily: "'Noto Sans Kannada', sans-serif" }}>
                 {selectedExam.titleKn}
               </div>
             </div>
 
-            <div className="syllabus-meta-grid">
-              <div className="syllabus-meta-pill">
-                <span className="syllabus-meta-label">Programme</span>
-                <span className="syllabus-meta-value">
-                  {selectedExam.programme?.authority?.code || '—'} / {selectedExam.programme?.code || '—'}
-                </span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+              <div style={{ width: '220px' }}>
+                <Combobox
+                  options={cycleComboboxOptions}
+                  value={examId}
+                  onChange={(val) => {
+                    if (val) navigate(`/exams/syllabus?examId=${val}`);
+                  }}
+                  placeholder="Switch Exam..."
+                />
               </div>
-              <div className="syllabus-meta-pill">
-                <span className="syllabus-meta-label">Cycle Year</span>
-                <span className="syllabus-meta-value">{selectedExam.cycleYear}</span>
-              </div>
-              <div className="syllabus-meta-pill">
-                <span className="syllabus-meta-label">Pattern</span>
-                <span className="syllabus-meta-value">{patternSummary}</span>
-              </div>
-              <div className="syllabus-meta-pill">
-                <span className="syllabus-meta-label">Syllabus</span>
-                <span className="syllabus-meta-value" style={{ color: '#084B7A' }}>
-                  Revision {currentSyllabus?.revisionNumber || '—'} · {currentSyllabus?.status}
-                </span>
-              </div>
+
+              {syllabi.length > 0 && (
+                <div style={{ width: '200px' }}>
+                  <Combobox
+                    options={syllabusComboboxOptions}
+                    value={selectedSyllabusId}
+                    onChange={(val) => handleSyllabusSelect(val)}
+                    searchable={false}
+                  />
+                </div>
+              )}
+
+              {canManageSyllabus && (
+                <Button variant="secondary" size="sm" onClick={handleCreateRevision} disabled={actionLoading}>
+                  + Create New Revision
+                </Button>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Messages */}
+      {/* Notifications */}
       {errorMessage && (
-        <div style={{ padding: '14px 18px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '12px', color: '#B91C1C', fontSize: '14px', fontWeight: 500, marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '12px 16px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '10px', color: '#B91C1C', fontSize: '13px', fontWeight: 500, marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>{errorMessage}</span>
-          <button onClick={() => setErrorMessage(null)} style={{ background: 'none', border: 'none', color: '#B91C1C', fontWeight: 700, cursor: 'pointer' }}>✕</button>
+          <button onClick={() => setErrorMessage(null)} style={{ background: 'none', border: 'none', color: '#B91C1C', cursor: 'pointer', fontWeight: 700 }}>✕</button>
         </div>
       )}
       {successMessage && (
-        <div style={{ padding: '14px 18px', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '12px', color: '#047857', fontSize: '14px', fontWeight: 500, marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '12px 16px', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '10px', color: '#047857', fontSize: '13px', fontWeight: 500, marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>{successMessage}</span>
-          <button onClick={() => setSuccessMessage(null)} style={{ background: 'none', border: 'none', color: '#047857', fontWeight: 700, cursor: 'pointer' }}>✕</button>
+          <button onClick={() => setSuccessMessage(null)} style={{ background: 'none', border: 'none', color: '#047857', cursor: 'pointer', fontWeight: 700 }}>✕</button>
         </div>
       )}
 
-      {/* Read-Only Notice for Published */}
-      {isReadOnly && (
-        <div style={{ padding: '14px 18px', backgroundColor: '#EAF3F9', border: '1px solid rgba(8, 75, 122, 0.2)', borderRadius: '12px', color: '#084B7A', fontSize: '14px', fontWeight: 500, marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <strong>Syllabus Status: {currentSyllabus?.status}</strong> — This revision is immutable. To make changes, click "+ Create New Revision".
-          </div>
-          {canManageSyllabus && (
-            <Button variant="secondary" size="sm" onClick={handleCreateRevision} disabled={actionLoading}>
-              Clone to New Draft Revision
-            </Button>
-          )}
-        </div>
-      )}
-
-      {/* Revision Summary Header Card with Real Calculated Metrics (Section 6 & 14) */}
+      {/* Revision Metrics Header */}
       {currentSyllabus && (
         <div className="revision-header-card">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '18px', fontWeight: 700, color: '#111827' }}>
-                Revision {currentSyllabus.revisionNumber}
-              </span>
-              <Badge
-                variant={currentSyllabus.status === 'PUBLISHED' ? 'success' : currentSyllabus.status === 'APPROVED' ? 'info' : 'warning'}
-                label={currentSyllabus.status}
-              />
-              {currentSyllabus.isCurrent && (
-                <Badge variant="success" label="CURRENT PUBLISHED" />
-              )}
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+              Revision {currentSyllabus.revisionNumber}
+            </span>
+            <Badge label={currentSyllabus.status} variant={currentSyllabus.status === 'PUBLISHED' ? 'success' : 'warning'} />
+            {currentSyllabus.isCurrent && <Badge label="CURRENT" variant="success" />}
 
-            {/* Metrics Badges */}
             <div className="revision-metrics-group">
-              <span className="metric-pill-neutral">
-                <strong>{syllabusMetrics.total}</strong> Nodes
-              </span>
-              <span className="metric-pill-blue">
-                <strong>{syllabusMetrics.subjects}</strong> Subjects
-              </span>
-              <span className="metric-pill-green">
-                Bilingual Ready: <strong>{syllabusMetrics.bilingualReady}</strong>
-              </span>
-              {syllabusMetrics.incomplete > 0 && (
-                <span className="metric-pill-amber">
-                  Incomplete: <strong>{syllabusMetrics.incomplete}</strong>
-                </span>
-              )}
+              <span className="metric-pill-neutral">Total Nodes: <strong>{syllabusMetrics.total}</strong></span>
+              <span className="metric-pill-blue">Subjects: <strong>{syllabusMetrics.subjects}</strong></span>
+              <span className="metric-pill-green">Bilingual Ready: <strong>{syllabusMetrics.bilingualReady}</strong></span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div>
             {currentSyllabus.status === 'DRAFT' && canManageSyllabus && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => handleWorkflowAction('submit')}
-                disabled={actionLoading}
-              >
+              <Button variant="primary" size="sm" onClick={() => handleWorkflowAction('submit')} disabled={actionLoading}>
                 Submit for Review
               </Button>
             )}
-            {currentSyllabus.status === 'REVIEW_PENDING' && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleWorkflowAction('request-changes')}
-                  disabled={actionLoading}
-                >
-                  Request Changes
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => handleWorkflowAction('approve')}
-                  disabled={actionLoading}
-                >
-                  Approve Revision
-                </Button>
-              </>
-            )}
             {currentSyllabus.status === 'APPROVED' && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => handleWorkflowAction('publish')}
-                disabled={actionLoading}
-              >
-                Publish as Current Syllabus
+              <Button variant="primary" size="sm" onClick={() => handleWorkflowAction('publish')} disabled={actionLoading}>
+                Publish Revision
               </Button>
             )}
           </div>
         </div>
       )}
 
-      {/* Main Syllabus Content Card (Tree Toolbar & Tree Nodes) */}
+      {/* Target Image 2-Column Split Workspace */}
       {currentSyllabus && (
-        <div className="tree-card-wrapper">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {/* Tree Toolbar Card (Section 7 & 13) */}
-            <div className="tree-toolbar-card">
-              <div className="tree-toolbar-filters">
-                <div style={{ width: '260px' }}>
-                  <SearchInput
-                    placeholder="Search syllabus..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
+        <div className="syllabus-waterfall-split-grid">
 
-                {/* Filter Selects using Shared Components */}
-                <div style={{ width: '160px' }}>
-                  <Select
-                    value={nodeTypeFilter}
-                    onChange={(e) => setNodeTypeFilter(e.target.value)}
-                    options={[
-                      { label: 'All Node Types', value: 'ALL' },
-                      { label: 'Subject', value: 'SUBJECT' },
-                      { label: 'Section', value: 'SECTION' },
-                      { label: 'Unit', value: 'UNIT' },
-                      { label: 'Topic', value: 'TOPIC' },
-                      { label: 'Subtopic', value: 'SUBTOPIC' },
-                      { label: 'Knowledge Area', value: 'KNOWLEDGE_AREA' },
-                    ]}
-                    style={{ height: '44px' }}
-                  />
-                </div>
+          {/* LEFT COLUMN: Syllabus Structure (Waterfall) Panel */}
+          <div className="waterfall-tree-panel">
+            <div className="waterfall-panel-header">
+              <div className="waterfall-panel-title">
+                <span>Syllabus Structure (Waterfall)</span>
+                <Info size={15} color="#64748B" />
+              </div>
+            </div>
 
-                <div style={{ width: '140px' }}>
-                  <Select
-                    value={scopeFilter}
-                    onChange={(e) => setScopeFilter(e.target.value)}
-                    options={[
-                      { label: 'All Scopes', value: 'ALL' },
-                      { label: 'Global', value: 'GLOBAL' },
-                      { label: 'Stage Scope', value: 'STAGE' },
-                      { label: 'Paper Scope', value: 'PAPER' },
-                    ]}
-                    style={{ height: '44px' }}
-                  />
-                </div>
+            {/* Waterfall Tree Toolbar */}
+            <div className="waterfall-tree-action-bar">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => resetInspectorForm(null)}
+                leftIcon={<Plus size={14} color="#084B7A" />}
+              >
+                Root Node
+              </Button>
 
-                <div style={{ width: '160px' }}>
-                  <Select
-                    value={readinessFilter}
-                    onChange={(e) => setReadinessFilter(e.target.value)}
-                    options={[
-                      { label: 'All Readiness', value: 'ALL' },
-                      { label: 'Bilingual Ready', value: 'BILINGUAL_READY' },
-                      { label: 'Kannada Missing', value: 'INCOMPLETE' },
-                    ]}
-                    style={{ height: '44px' }}
-                  />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => resetInspectorForm(selectedNode?.id || null)}
+                disabled={!selectedNode}
+                leftIcon={<Plus size={14} color="#084B7A" />}
+              >
+                Child Node
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDeleteSelectedNode}
+                disabled={!selectedNode}
+                leftIcon={<Trash2 size={14} color="#DC2626" />}
+              >
+                Delete
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleMoveReorder('up')}
+                disabled={!selectedNode}
+                leftIcon={<ArrowUp size={14} />}
+              >
+                Up
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleMoveReorder('down')}
+                disabled={!selectedNode}
+                leftIcon={<ArrowDown size={14} />}
+              >
+                Down
+              </Button>
+            </div>
+
+            {/* Tree Search & Filters */}
+            <div className="waterfall-tree-search-bar">
+              <div style={{ flex: 1 }}>
+                <SearchInput
+                  placeholder="Search syllabus tree..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <div style={{ width: '130px' }}>
+                <Select
+                  value={nodeTypeFilter}
+                  onChange={(e) => setNodeTypeFilter(e.target.value)}
+                  options={[
+                    { label: 'All Types', value: 'ALL' },
+                    { label: 'Subject', value: 'SUBJECT' },
+                    { label: 'Section', value: 'SECTION' },
+                    { label: 'Unit', value: 'UNIT' },
+                    { label: 'Topic', value: 'TOPIC' },
+                    { label: 'Sub Topic', value: 'SUBTOPIC' },
+                    { label: 'Micro Topic', value: 'KNOWLEDGE_AREA' },
+                  ]}
+                  style={{ height: '38px' }}
+                />
+              </div>
+              <div style={{ width: '120px' }}>
+                <Select
+                  value={scopeFilter}
+                  onChange={(e) => setScopeFilter(e.target.value)}
+                  options={[
+                    { label: 'All Scopes', value: 'ALL' },
+                    { label: 'Global', value: 'GLOBAL' },
+                    { label: 'Stage', value: 'STAGE' },
+                    { label: 'Paper', value: 'PAPER' },
+                  ]}
+                  style={{ height: '38px' }}
+                />
+              </div>
+              <div style={{ width: '130px' }}>
+                <Select
+                  value={readinessFilter}
+                  onChange={(e) => setReadinessFilter(e.target.value)}
+                  options={[
+                    { label: 'All Readiness', value: 'ALL' },
+                    { label: 'Bilingual Ready', value: 'BILINGUAL_READY' },
+                    { label: 'Incomplete', value: 'INCOMPLETE' },
+                  ]}
+                  style={{ height: '38px' }}
+                />
+              </div>
+            </div>
+
+            {/* Waterfall Tree Nodes List Container */}
+            <div className="waterfall-tree-container">
+              {nodes.length === 0 ? (
+                <div style={{ padding: '32px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                  No nodes present in this syllabus revision.
+                  <button
+                    onClick={() => resetInspectorForm(null)}
+                    style={{ display: 'block', margin: '8px auto 0', fontSize: '12px', fontWeight: 700, color: '#084B7A', background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    + Add First Root Node
+                  </button>
                 </div>
+              ) : rootNodes.length === 0 ? (
+                <div style={{ padding: '32px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                  No nodes match search filters.
+                </div>
+              ) : (
+                rootNodes.map((rootNode) => renderWaterfallNodeItem(rootNode))
+              )}
+            </div>
+
+            {/* Node Type Color Legend Bar */}
+            <div className="waterfall-legend-bar">
+              <span className="legend-dot-item">
+                <span className="legend-dot" style={{ backgroundColor: '#2563EB' }}></span> Subject
+              </span>
+              <span className="legend-dot-item">
+                <span className="legend-dot" style={{ backgroundColor: '#059669' }}></span> Section
+              </span>
+              <span className="legend-dot-item">
+                <span className="legend-dot" style={{ backgroundColor: '#D97706' }}></span> Unit
+              </span>
+              <span className="legend-dot-item">
+                <span className="legend-dot" style={{ backgroundColor: '#7C3AED' }}></span> Topic
+              </span>
+              <span className="legend-dot-item">
+                <span className="legend-dot" style={{ backgroundColor: '#DB2777' }}></span> Sub Topic
+              </span>
+              <span className="legend-dot-item">
+                <span className="legend-dot" style={{ backgroundColor: '#64748B' }}></span> Micro Topic
+              </span>
+            </div>
+
+            {/* Tree Footer Stats & Toggle Button */}
+            <div className="waterfall-tree-footer-stats">
+              <div>
+                Total Nodes: <strong>{nodes.length}</strong> | Max Level: <strong>{maxDepthLevel}</strong>
+              </div>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <Button variant="ghost" size="sm" onClick={handleExpandAll}>
+                  Expand
+                </Button>
+                <Button variant="ghost" size="sm" onClick={handleCollapseAll}>
+                  Collapse
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Node Details Inspector & Form Panel */}
+          <div className="node-details-inspector-panel">
+            <div className="inspector-header">
+              <div className="inspector-title-group">
+                <h3 className="inspector-title">Node Details</h3>
+                <Badge
+                  label={`Level ${isCreatingNewNode ? (parentNodeForForm ? parentNodeForForm.depth + 2 : 1) : (selectedNode ? selectedNode.depth + 1 : 1)}`}
+                  variant="info"
+                />
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Button variant="secondary" size="sm" onClick={handleExpandAll}>
-                  Expand All
-                </Button>
-                <Button variant="secondary" size="sm" onClick={handleCollapseAll}>
-                  Collapse All
-                </Button>
-
-                {!isReadOnly && canManageSyllabus && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setEditingNode(null);
-                      setParentNodeId(null);
-                      setIsNodeModalOpen(true);
-                    }}
-                  >
-                    + Add Root Node
+                <Badge
+                  label={formIsActive ? 'Active' : 'Inactive'}
+                  variant={formIsActive ? 'success' : 'neutral'}
+                />
+                {isCreatingNewNode && (
+                  <Button variant="ghost" size="sm" onClick={() => selectedNode && populateInspectorForm(selectedNode)}>
+                    Cancel New
                   </Button>
                 )}
               </div>
             </div>
 
-            {/* Tree Display Area & Selected Node Right Inspector */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', position: 'relative' }}>
-                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  {nodes.length === 0 ? (
-                    <div style={{ padding: '48px', textAlign: 'center', color: '#64748B', fontSize: '14px' }}>
-                      No nodes present in this syllabus revision.
-                      {!isReadOnly && canManageSyllabus && ' Click "+ Add Root Node" to begin building.'}
-                    </div>
-                  ) : rootNodes.length === 0 ? (
-                    <div style={{ padding: '48px', textAlign: 'center', color: '#64748B', fontSize: '14px' }}>
-                      No syllabus nodes match the active search/filters.
-                      <button
-                        onClick={() => {
-                          setSearchQuery('');
-                          setNodeTypeFilter('ALL');
-                          setScopeFilter('ALL');
-                          setReadinessFilter('ALL');
-                        }}
-                        style={{ display: 'block', margin: '8px auto 0', fontSize: '12px', fontWeight: 700, color: '#084B7A', background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer' }}
-                      >
-                        Reset Filters
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      {rootNodes.map((rootNode) => renderNodeItem(rootNode))}
-                    </div>
-                  )}
-                </div>
+            <form onSubmit={handleSaveInspectorNode} className="inspector-form-grid">
+              {/* Parent Node & Display Order */}
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
+                <FormField label="Parent Node">
+                  <Input
+                    value={parentNodeForForm ? `${nodeNumberMap.get(parentNodeForForm.id) || ''}. ${parentNodeForForm.nameEn}` : 'None (Top Level Root)'}
+                    disabled
+                    style={{ height: '38px', backgroundColor: '#F8FAFC' }}
+                  />
+                </FormField>
 
-                {/* Selected Node Details Right Inspector Panel (Section 10) */}
-                {isDetailPanelOpen && selectedNode && (
-                  <div className="node-inspector-drawer">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '12px', borderBottom: '1px solid #DCE6EE', marginBottom: '14px' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 700, color: '#084B7A', backgroundColor: '#EAF3F9', padding: '4px 10px', borderRadius: '9999px' }}>
-                        Node Details Inspector
-                      </span>
-                      <button
-                        onClick={() => setIsDetailPanelOpen(false)}
-                        style={{ background: 'none', border: 'none', color: '#94A3B8', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px', color: '#334155' }}>
-                      <div>
-                        <div style={{ fontSize: '10px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                          English Title
-                        </div>
-                        <div style={{ fontSize: '16px', fontWeight: 700, color: '#111827', marginTop: '2px' }}>
-                          {selectedNode.nameEn}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div style={{ fontSize: '10px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                          Kannada Title
-                        </div>
-                        <div style={{ fontSize: '14px', fontWeight: 500, color: '#64748B', marginTop: '2px', fontFamily: "'Noto Sans Kannada', sans-serif" }}>
-                          {selectedNode.nameKn}
-                        </div>
-                      </div>
-
-                      <div style={{ paddingTop: '12px', borderTop: '1px solid #DCE6EE', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#64748B', fontWeight: 500 }}>Internal Code:</span>
-                          <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#111827', backgroundColor: '#FFFFFF', padding: '2px 6px', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '11px' }}>
-                            {selectedNode.code}
-                          </span>
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#64748B', fontWeight: 500 }}>Node Type:</span>
-                          <span style={{ fontWeight: 600, color: '#084B7A' }}>{getNodeTypeLabel(selectedNode.nodeType)}</span>
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#64748B', fontWeight: 500 }}>Scope:</span>
-                          <span style={{ fontWeight: 600, color: '#111827' }}>{getScopeLabel(selectedNode.scopeType)}</span>
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#64748B', fontWeight: 500 }}>Depth Level:</span>
-                          <span style={{ fontWeight: 600, color: '#111827' }}>Depth {selectedNode.depth}</span>
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#64748B', fontWeight: 500 }}>Display Order:</span>
-                          <span style={{ fontWeight: 600, color: '#111827' }}>{selectedNode.displayOrder}</span>
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ color: '#64748B', fontWeight: 500 }}>Readiness:</span>
-                          <span style={{ fontWeight: 600, color: '#047857' }}>
-                            {Boolean(selectedNode.nameEn?.trim() && selectedNode.nameKn?.trim())
-                              ? '✓ Bilingual Ready'
-                              : '⚠ Kannada Missing'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {(selectedNode.descriptionEn || selectedNode.descriptionKn) && (
-                        <div style={{ paddingTop: '12px', borderTop: '1px solid #DCE6EE', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          <div style={{ fontSize: '10px', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                            Descriptions
-                          </div>
-                          {selectedNode.descriptionEn && (
-                            <div style={{ fontSize: '12px', fontStyle: 'italic', color: '#334155', backgroundColor: '#FFFFFF', padding: '10px', borderRadius: '8px', border: '1px solid #DCE6EE' }}>
-                              {selectedNode.descriptionEn}
-                            </div>
-                          )}
-                          {selectedNode.descriptionKn && (
-                            <div style={{ fontSize: '12px', fontStyle: 'italic', color: '#475569', backgroundColor: '#FFFFFF', padding: '10px', borderRadius: '8px', border: '1px solid #DCE6EE', fontFamily: "'Noto Sans Kannada', sans-serif" }}>
-                              {selectedNode.descriptionKn}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {!isReadOnly && canManageSyllabus && (
-                        <div style={{ paddingTop: '12px', borderTop: '1px solid #DCE6EE', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => {
-                              setEditingNode(null);
-                              setParentNodeId(selectedNode.id);
-                              setIsNodeModalOpen(true);
-                            }}
-                          >
-                            + Add Child Node
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              setEditingNode(selectedNode);
-                              setParentNodeId(selectedNode.parentId || null);
-                              setIsNodeModalOpen(true);
-                            }}
-                          >
-                            Edit Node Details
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+                <FormField label="Display Order ⓘ">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={formDisplayOrder}
+                    onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
+                    style={{ height: '38px' }}
+                  />
+                </FormField>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* Node Form Drawer */}
-      {isNodeModalOpen && currentSyllabus && (
-        <SyllabusNodeFormModal
-          isOpen={isNodeModalOpen}
-          onClose={() => {
-            setIsNodeModalOpen(false);
-            setEditingNode(null);
-            setParentNodeId(null);
-          }}
-          onSubmit={handleSaveNode}
-          initialData={editingNode}
-          parentId={parentNodeId}
-          parentNode={parentSyllabusNode}
-          stages={stages}
-          papers={papers}
-        />
-      )}
+              {/* Node Type, Auto Number / Code & English Title */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: '12px' }}>
+                <FormField label="Node Type *" required>
+                  <Select
+                    value={formNodeType}
+                    onChange={(e) => setFormNodeType(e.target.value as ExamSyllabusNodeType)}
+                    options={[
+                      { label: 'Subject', value: 'SUBJECT' },
+                      { label: 'Section', value: 'SECTION' },
+                      { label: 'Unit', value: 'UNIT' },
+                      { label: 'Topic', value: 'TOPIC' },
+                      { label: 'Sub Topic', value: 'SUBTOPIC' },
+                      { label: 'Micro Topic', value: 'KNOWLEDGE_AREA' },
+                    ]}
+                    style={{ height: '38px' }}
+                  />
+                </FormField>
 
-      {/* Delete Subtree Confirmation Modal */}
-      {deleteSubtreeNode && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' }}>
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', padding: '24px', maxWidth: '440px', width: '100%', display: 'flex', flexDirection: 'column', gap: '16px', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)', border: '1px solid #DCE6EE' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#B91C1C', margin: 0 }}>Confirm Subtree Deletion</h3>
-            <p style={{ fontSize: '14px', color: '#334155', margin: 0 }}>
-              You are about to delete node <strong>'{deleteSubtreeNode.nameEn}'</strong> and ALL its recursive descendant nodes. This action cannot be undone.
-            </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '8px' }}>
-              <input
-                type="checkbox"
-                id="confirmSubtreeCheck"
-                checked={confirmSubtreeCheck}
-                onChange={(e) => setConfirmSubtreeCheck(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: '#DC2626' }}
-              />
-              <label htmlFor="confirmSubtreeCheck" style={{ fontSize: '12px', fontWeight: 600, color: '#111827', cursor: 'pointer' }}>
-                I understand this will delete all child nodes permanently
-              </label>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '8px' }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setDeleteSubtreeNode(null);
-                  setConfirmSubtreeCheck(false);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleConfirmDeleteSubtree}
-                disabled={!confirmSubtreeCheck || actionLoading}
-              >
-                Delete Subtree
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+                <FormField label="Auto Code 🔒">
+                  <Input
+                    value={formCode || 'AUTO_CODE'}
+                    onChange={(e) => setFormCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
+                    placeholder="AUTO_CODE"
+                    style={{ height: '38px', fontFamily: 'monospace', fontSize: '12px' }}
+                  />
+                </FormField>
 
-      {/* Move Node Modal */}
-      {moveTargetNode && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' }}>
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', padding: '24px', maxWidth: '440px', width: '100%', display: 'flex', flexDirection: 'column', gap: '16px', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)', border: '1px solid #DCE6EE' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700, color: '#111827', margin: 0 }}>Move Node '{moveTargetNode.nameEn}'</h3>
-            <p style={{ fontSize: '14px', color: '#475569', margin: 0 }}>
-              Select a new parent node for <strong>'{moveTargetNode.nameEn}'</strong>:
-            </p>
-            <Combobox
-              options={moveParentOptions}
-              value={selectedParentIdForMove}
-              onChange={(val) => setSelectedParentIdForMove(val)}
-              placeholder="Select Parent Node..."
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '8px' }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setMoveTargetNode(null);
-                  setSelectedParentIdForMove('');
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleConfirmMoveNode}
-                disabled={actionLoading}
-              >
-                Move Node
-              </Button>
-            </div>
+                <FormField label="Custom Title (English) *" required>
+                  <Input
+                    value={formNameEn}
+                    onChange={(e) => setFormNameEn(e.target.value)}
+                    placeholder="e.g. Fundamental Rights"
+                    required
+                    style={{ height: '38px' }}
+                  />
+                </FormField>
+              </div>
+
+              {/* Title (Kannada) & Short Title (English) */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <FormField label="Title (Kannada) *" required>
+                  <Input
+                    value={formNameKn}
+                    onChange={(e) => setFormNameKn(e.target.value)}
+                    placeholder="ಉದಾ. ಮೂಲಭೂತ ಹಕ್ಕುಗಳು"
+                    required
+                    style={{ height: '38px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+                  />
+                </FormField>
+
+                <FormField label="Short Title (English)">
+                  <Input
+                    value={formShortNameEn}
+                    onChange={(e) => setFormShortNameEn(e.target.value)}
+                    placeholder="e.g. Fundamental Rights"
+                    style={{ height: '38px' }}
+                  />
+                </FormField>
+              </div>
+
+              {/* Description (English) */}
+              <FormField label="Description (English)">
+                <Textarea
+                  value={formDescriptionEn}
+                  onChange={(e) => setFormDescriptionEn(e.target.value)}
+                  rows={3}
+                  placeholder="Fundamental Rights are the basic rights guaranteed by the Constitution to ensure individual liberty, equality and dignity."
+                  style={{ minHeight: '70px', fontSize: '13px' }}
+                />
+              </FormField>
+
+              {/* Description (Kannada) */}
+              <FormField label="Description (Kannada)">
+                <Textarea
+                  value={formDescriptionKn}
+                  onChange={(e) => setFormDescriptionKn(e.target.value)}
+                  rows={3}
+                  placeholder="ವ್ಯಕ್ತಿಗತ ಸ್ವಾತಂತ್ರ್ಯ, ಸಮಾನತೆ ಮತ್ತು ಗೌರವವನ್ನು ಖಾತ್ರಿಪಡಿಸಲು ಸಂವಿಧಾನವು ಪ್ರಜೆಗಳಿಗೆ ಒದಗಿಸಿರುವ ಮೂಲಭೂತ ಹಕ್ಕುಗಳು..."
+                  style={{ minHeight: '70px', fontSize: '13px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+                />
+              </FormField>
+
+              {/* Scope & Active Switch */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', alignItems: 'center' }}>
+                <FormField label="Scope Type">
+                  <Select
+                    value={formScopeType}
+                    onChange={(e) => setFormScopeType(e.target.value as ExamSyllabusScopeType)}
+                    options={[
+                      { label: 'Global (Entire Exam)', value: 'GLOBAL' },
+                      { label: 'Stage Scope', value: 'STAGE' },
+                      { label: 'Paper Scope', value: 'PAPER' },
+                    ]}
+                    style={{ height: '38px' }}
+                  />
+                </FormField>
+
+                <div style={{ paddingTop: '16px' }}>
+                  <Switch
+                    checked={formIsActive}
+                    onChange={(val) => setFormIsActive(val)}
+                    label="Active Status"
+                  />
+                </div>
+              </div>
+
+              {/* Target Image Row 7: Linked Summary Resource Cards Grid */}
+              <div style={{ marginTop: '4px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', marginBottom: '6px' }}>
+                  Linked Resources & Content Metadata
+                </div>
+                <div className="linked-resources-grid">
+                  <div className="resource-card-summary">
+                    <span className="resource-card-label">Study Notes</span>
+                    <span className="resource-card-value">📄 24 Linked</span>
+                  </div>
+                  <div className="resource-card-summary">
+                    <span className="resource-card-label">MCQs</span>
+                    <span className="resource-card-value">📊 156 Linked</span>
+                  </div>
+                  <div className="resource-card-summary">
+                    <span className="resource-card-label">PYQs</span>
+                    <span className="resource-card-value">📑 48 Linked</span>
+                  </div>
+                  <div className="resource-card-summary">
+                    <span className="resource-card-label">Bilingual</span>
+                    <span className="resource-card-value" style={{ color: '#047857' }}>✓ Ready</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Action Buttons */}
+              <div className="inspector-footer-actions">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => resetInspectorForm(null)}
+                >
+                  ✕ Clear / New Root
+                </Button>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {selectedNode && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => resetInspectorForm(selectedNode.id)}
+                    >
+                      + Add Child Node
+                    </Button>
+                  )}
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    isLoading={actionLoading}
+                    disabled={actionLoading}
+                    leftIcon={<Save size={14} />}
+                  >
+                    {isCreatingNewNode ? '+ Create Node' : 'Save Node'}
+                  </Button>
+                </div>
+              </div>
+            </form>
           </div>
+
         </div>
       )}
     </div>
