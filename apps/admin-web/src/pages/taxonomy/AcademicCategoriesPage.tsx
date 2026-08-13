@@ -211,7 +211,7 @@ export const AcademicCategoriesPage: React.FC = () => {
     <div style={{ padding: '24px', backgroundColor: '#F7F8FC', minHeight: '100vh', fontFamily: 'Inter, sans-serif' }}>
       {/* Page Header */}
       <PageHeader
-        title="Categories & Subcategories"
+        title="Academic Categories"
         subtitle="Manage top-level academic categories and nested subcategories for Karnataka competitive exams."
         actions={
           canManage && (

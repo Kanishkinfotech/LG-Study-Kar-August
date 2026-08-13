@@ -7,7 +7,7 @@ describe('Study Materials UI & Submenu Unit Tests', () => {
     const expectedSubmenuNames = [
       'All Content',
       'Add Content',
-      'Categories & Subcategories',
+      'Categories',
       'Bulk Import',
       'Review Queue',
       'Content Dashboard',
