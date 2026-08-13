@@ -66,7 +66,7 @@ export const ExamSyllabusPage: React.FC = () => {
   // Inline Editing State inside Tree Structure
   const [inlineEditingNodeId, setInlineEditingNodeId] = useState<string | null>(null);
 
-  // Drag and Drop State
+  // Flexible Drag and Drop State
   const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
   const [dragOverNodeId, setDragOverNodeId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<'above' | 'below' | 'inside' | null>(null);
@@ -486,7 +486,7 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
-  // Drag and Drop Handlers
+  // Flexible Drag and Drop Handlers
   const handleDragStart = (e: React.DragEvent, node: ExamSyllabusNode) => {
     e.stopPropagation();
     setDraggedNodeId(node.id);
@@ -503,9 +503,9 @@ export const ExamSyllabusPage: React.FC = () => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const offsetY = e.clientY - rect.top;
 
-    if (offsetY < rect.height * 0.3) {
+    if (offsetY < rect.height * 0.35) {
       setDropPosition('above');
-    } else if (offsetY > rect.height * 0.7) {
+    } else if (offsetY > rect.height * 0.65) {
       setDropPosition('below');
     } else {
       setDropPosition('inside');
@@ -689,9 +689,9 @@ export const ExamSyllabusPage: React.FC = () => {
             <span>
               {isCreatingNewNode
                 ? formParentId
-                  ? `Add Child Node under: ${parentNodeForForm ? parentNodeForForm.nameEn : ''}`
-                  : 'Add New Root Node'
-                : `Edit Node: ${targetNode?.nameEn || ''}`}
+                  ? `➕ Add Child Node under: ${parentNodeForForm ? parentNodeForForm.nameEn : ''}`
+                  : '➕ Add New Root Node'
+                : `✏️ Edit Node: ${targetNode?.nameEn || ''}`}
             </span>
           </div>
           <button
@@ -792,7 +792,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 disabled={actionLoading}
                 leftIcon={<Save size={12} />}
               >
-                Save
+                {isCreatingNewNode ? (formParentId ? '+ Create Child' : '+ Create Root') : 'Save Changes'}
               </Button>
             </div>
           </div>
@@ -801,7 +801,7 @@ export const ExamSyllabusPage: React.FC = () => {
     );
   };
 
-  // Render Waterfall Tree Row Item with Drag-and-Drop & 3-Dots (+ Add Root Node)
+  // Render Waterfall Tree Row Item with Drag-and-Drop & 3-Dots Context Menu
   const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
@@ -835,7 +835,7 @@ export const ExamSyllabusPage: React.FC = () => {
         >
           <div className="waterfall-tree-node-left">
             {/* Drag Handle Grip Icon */}
-            <span className="node-drag-handle" title="Drag to reorder or move node">
+            <span className="node-drag-handle" title="Drag to reorder (drop above/below) or move inside node">
               <GripVertical size={13} />
             </span>
 
@@ -1017,7 +1017,7 @@ export const ExamSyllabusPage: React.FC = () => {
           </div>
         )}
 
-        {/* Inline Add Child Form under selected parent */}
+        {/* Inline Add Child Form directly next to / below parent node */}
         {isAddingChildInline && (
           <div style={{ marginLeft: `${indentPx + 24}px` }}>
             {renderInlineNodeEditor()}
