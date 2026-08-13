@@ -32,7 +32,9 @@ import {
   Info,
   Edit,
   ExternalLink,
+  GripVertical,
   X,
+  Globe,
 } from 'lucide-react';
 import './ExamSyllabusPage.css';
 
@@ -63,6 +65,11 @@ export const ExamSyllabusPage: React.FC = () => {
 
   // Inline Editing State inside Tree Structure
   const [inlineEditingNodeId, setInlineEditingNodeId] = useState<string | null>(null);
+
+  // Drag and Drop State
+  const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
+  const [dragOverNodeId, setDragOverNodeId] = useState<string | null>(null);
+  const [dropPosition, setDropPosition] = useState<'above' | 'below' | 'inside' | null>(null);
 
   // Selected Node State
   const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
@@ -479,6 +486,95 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
+  // Drag and Drop Handlers
+  const handleDragStart = (e: React.DragEvent, node: ExamSyllabusNode) => {
+    e.stopPropagation();
+    setDraggedNodeId(node.id);
+    e.dataTransfer.setData('text/plain', node.id);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e: React.DragEvent, targetNode: ExamSyllabusNode) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!draggedNodeId || draggedNodeId === targetNode.id) return;
+
+    e.dataTransfer.dropEffect = 'move';
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const offsetY = e.clientY - rect.top;
+
+    if (offsetY < rect.height * 0.3) {
+      setDropPosition('above');
+    } else if (offsetY > rect.height * 0.7) {
+      setDropPosition('below');
+    } else {
+      setDropPosition('inside');
+    }
+    setDragOverNodeId(targetNode.id);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.stopPropagation();
+    setDragOverNodeId(null);
+    setDropPosition(null);
+  };
+
+  const handleDrop = async (e: React.DragEvent, targetNode: ExamSyllabusNode) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const movedId = draggedNodeId || e.dataTransfer.getData('text/plain');
+    const currentPosition = dropPosition;
+
+    setDraggedNodeId(null);
+    setDragOverNodeId(null);
+    setDropPosition(null);
+
+    if (!movedId || movedId === targetNode.id || !selectedSyllabusId) return;
+
+    const movedNode = nodes.find((n) => n.id === movedId);
+    if (!movedNode) return;
+
+    try {
+      setActionLoading(true);
+      setErrorMessage(null);
+
+      if (currentPosition === 'inside') {
+        // Move node inside targetNode as child
+        await examSyllabusApi.moveNode(selectedSyllabusId, movedId, targetNode.id);
+        setSuccessMessage(`Moved '${movedNode.nameEn}' under '${targetNode.nameEn}'`);
+        setCollapsedNodeIds((prev) => {
+          const next = new Set(prev);
+          next.delete(targetNode.id);
+          return next;
+        });
+      } else {
+        // Reorder among siblings under targetNode's parent
+        const siblingNodes = nodes.filter((n) => n.parentId === targetNode.parentId && n.id !== movedId);
+        siblingNodes.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+
+        const targetIdx = siblingNodes.findIndex((n) => n.id === targetNode.id);
+        const insertIdx = currentPosition === 'below' ? targetIdx + 1 : targetIdx;
+
+        siblingNodes.splice(insertIdx, 0, movedNode);
+        const reorderedIds = siblingNodes.map((n) => n.id);
+
+        if (movedNode.parentId !== targetNode.parentId) {
+          await examSyllabusApi.moveNode(selectedSyllabusId, movedId, targetNode.parentId);
+        }
+
+        await examSyllabusApi.reorderNodes(selectedSyllabusId, reorderedIds);
+        setSuccessMessage(`Reordered '${movedNode.nameEn}'`);
+      }
+
+      await loadSyllabusDetails(selectedSyllabusId, movedId);
+    } catch (err: any) {
+      setErrorMessage(err.message || err.response?.data?.message || 'Failed to move node');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   // Expand / Collapse Helpers
   const handleToggleExpand = (nodeId: string) => {
     setCollapsedNodeIds((prev) => {
@@ -705,7 +801,7 @@ export const ExamSyllabusPage: React.FC = () => {
     );
   };
 
-  // Render Waterfall Tree Row Item with Spacious 100% Width, Direct Inline Editing & Links Display
+  // Render Waterfall Tree Row Item with Drag-and-Drop & 3-Dots (+ Add Root Node)
   const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
@@ -716,6 +812,10 @@ export const ExamSyllabusPage: React.FC = () => {
     const isMenuOpen = activeMenuNodeId === node.id;
     const autoNumber = nodeNumberMap.get(node.id) || `${node.displayOrder}`;
 
+    const isDragging = draggedNodeId === node.id;
+    const isDragOver = dragOverNodeId === node.id;
+    const currentDropClass = isDragOver ? `drop-target-${dropPosition}` : '';
+
     const linkEn = node.sourceReference || node.officialTextEn;
     const linkKn = node.officialTextKn;
 
@@ -724,11 +824,21 @@ export const ExamSyllabusPage: React.FC = () => {
     return (
       <div key={node.id} style={{ width: '100%' }}>
         <div
+          draggable={true}
+          onDragStart={(e) => handleDragStart(e, node)}
+          onDragOver={(e) => handleDragOver(e, node)}
+          onDragLeave={handleDragLeave}
+          onDrop={(e) => handleDrop(e, node)}
           onClick={() => populateFormState(node)}
-          style={{ paddingLeft: `${indentPx + 10}px` }}
-          className={`waterfall-tree-node-row ${isSelected ? 'selected' : ''}`}
+          style={{ paddingLeft: `${indentPx + 6}px` }}
+          className={`waterfall-tree-node-row ${isSelected ? 'selected' : ''} ${isDragging ? 'is-dragging' : ''} ${currentDropClass}`}
         >
           <div className="waterfall-tree-node-left">
+            {/* Drag Handle Grip Icon */}
+            <span className="node-drag-handle" title="Drag to reorder or move node">
+              <GripVertical size={13} />
+            </span>
+
             {hasChildren ? (
               <button
                 type="button"
@@ -742,7 +852,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 {isCollapsed ? '▶' : '▼'}
               </button>
             ) : (
-              <div style={{ width: '22px', display: 'inline-flex', justifyContent: 'center' }}>
+              <div style={{ width: '18px', display: 'inline-flex', justifyContent: 'center' }}>
                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: getNodeTypeDotColor(node.nodeType) }}></span>
               </div>
             )}
@@ -807,7 +917,7 @@ export const ExamSyllabusPage: React.FC = () => {
               </span>
             )}
 
-            {/* Interactive 3 Dots Context Menu */}
+            {/* Interactive 3 Dots Context Menu (+ Add Root Node) */}
             <div className="node-action-menu-container" onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
@@ -845,6 +955,18 @@ export const ExamSyllabusPage: React.FC = () => {
                   >
                     <Plus size={12} color="#059669" />
                     <span>Add Child Node</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resetFormStateForNewNode(null);
+                    }}
+                    className="tree-action-dropdown-item"
+                  >
+                    <Globe size={12} color="#2563EB" />
+                    <span>Add Root Node</span>
                   </button>
 
                   <button

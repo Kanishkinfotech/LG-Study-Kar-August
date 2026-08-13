@@ -243,13 +243,52 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 4px 7px;
   border-radius: 6px;
+  background-color: #FAFAFA;
   border: 1px solid #E2E8F0;
-  background-color: #FFFFFF;
-  cursor: pointer;
-  transition: all 0.12s ease-in-out;
-  box-sizing: border-box;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.waterfall-tree-node-row[draggable="true"] {
+  cursor: grab;
+}
+
+.waterfall-tree-node-row.is-dragging {
+  opacity: 0.4;
+  border: 1.5px dashed #084B7A !important;
+}
+
+.waterfall-tree-node-row.drop-target-above {
+  border-top: 3px solid #084B7A !important;
+}
+
+.waterfall-tree-node-row.drop-target-below {
+  border-bottom: 3px solid #084B7A !important;
+}
+
+.waterfall-tree-node-row.drop-target-inside {
+  background-color: #EAF3F9 !important;
+  border: 1.5px solid #084B7A !important;
+}
+
+.node-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94A3B8;
+  cursor: grab;
+  padding: 0 3px;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  transition: color 0.15s ease;
+}
+
+.node-drag-handle:hover {
+  color: #084B7A;
 }
 
 .waterfall-tree-node-row:hover {
