@@ -65,7 +65,7 @@ export const ExamSyllabusPage: React.FC = () => {
   const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
   const [isCreatingNewNode, setIsCreatingNewNode] = useState<boolean>(false);
 
-  // Streamlined Node Form State (Essential Fields + English/Kannada Title Links)
+  // Streamlined Node Form State (Essential Fields + Title Links)
   const [formParentId, setFormParentId] = useState<string | null>(null);
   const [formNameEn, setFormNameEn] = useState('');
   const [formLinkUrlEn, setFormLinkUrlEn] = useState('');
@@ -187,10 +187,8 @@ export const ExamSyllabusPage: React.FC = () => {
       const sortedNodes = (nodeList || []).sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
       setNodes(sortedNodes);
 
-      if (sortedNodes.length > 0) {
+      if (sortedNodes.length > 0 && !selectedNode) {
         populateInspectorForm(sortedNodes[0]);
-      } else {
-        resetInspectorForm(null);
       }
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to load syllabus details');
@@ -199,6 +197,7 @@ export const ExamSyllabusPage: React.FC = () => {
 
   const handleSyllabusSelect = async (syllabusId: string) => {
     setSelectedSyllabusId(syllabusId);
+    setSelectedNode(null);
     await loadSyllabusDetails(syllabusId);
   };
 
@@ -225,6 +224,8 @@ export const ExamSyllabusPage: React.FC = () => {
     setIsCreatingNewNode(true);
     setActiveMenuNodeId(null);
 
+    const siblings = nodes.filter((n) => n.parentId === parentId);
+
     setFormParentId(parentId);
     setFormNameEn('');
     setFormLinkUrlEn('');
@@ -232,7 +233,7 @@ export const ExamSyllabusPage: React.FC = () => {
     setFormLinkUrlKn('');
     setFormDescriptionEn('');
     setFormDescriptionKn('');
-    setFormDisplayOrder(1);
+    setFormDisplayOrder(siblings.length + 1);
     setFormIsActive(true);
   };
 
@@ -302,14 +303,17 @@ export const ExamSyllabusPage: React.FC = () => {
 
   const handleSaveInspectorNode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSyllabusId) return;
-
-    if (!formNameEn.trim()) {
-      setErrorMessage('English Node Title is required.');
+    if (!selectedSyllabusId) {
+      setErrorMessage('No active syllabus revision selected.');
       return;
     }
-    if (!formNameKn.trim()) {
-      setErrorMessage('Kannada Node Title is required.');
+
+    if (!formNameEn.trim() || formNameEn.trim().length < 2) {
+      setErrorMessage('English Node Title is required (minimum 2 characters).');
+      return;
+    }
+    if (!formNameKn.trim() || formNameKn.trim().length < 2) {
+      setErrorMessage('Kannada Node Title is required (minimum 2 characters).');
       return;
     }
 
@@ -318,16 +322,32 @@ export const ExamSyllabusPage: React.FC = () => {
       setErrorMessage(null);
 
       const parent = formParentId ? nodes.find((n) => n.id === formParentId) : null;
-      const computedNodeType: ExamSyllabusNodeType = selectedNode
-        ? selectedNode.nodeType
-        : parent
-        ? 'SECTION'
-        : 'SUBJECT';
 
-      const generatedCode = formNameEn.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 30);
+      let computedNodeType: ExamSyllabusNodeType = 'SUBJECT';
+      if (selectedNode && !isCreatingNewNode) {
+        computedNodeType = selectedNode.nodeType;
+      } else if (parent) {
+        if (parent.nodeType === 'SUBJECT') computedNodeType = 'SECTION';
+        else if (parent.nodeType === 'SECTION') computedNodeType = 'TOPIC';
+        else if (parent.nodeType === 'TOPIC') computedNodeType = 'SUBTOPIC';
+        else if (parent.nodeType === 'SUBTOPIC') computedNodeType = 'KNOWLEDGE_AREA';
+        else computedNodeType = 'KNOWLEDGE_AREA';
+      } else {
+        computedNodeType = 'SUBJECT';
+      }
+
+      // Generate a unique code string to avoid backend code uniqueness collision (409)
+      const cleanTitle = formNameEn
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 18);
+      const uniqueSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const generatedCode = `${cleanTitle || 'NODE'}_${uniqueSuffix}`;
 
       const payload: CreateNodePayload = {
-        parentId: formParentId,
+        parentId: formParentId || null,
         code: generatedCode,
         nodeType: computedNodeType,
         scopeType: 'GLOBAL',
@@ -338,21 +358,25 @@ export const ExamSyllabusPage: React.FC = () => {
         sourceReference: formLinkUrlEn.trim() || undefined,
         officialTextEn: formLinkUrlEn.trim() || undefined,
         officialTextKn: formLinkUrlKn.trim() || undefined,
-        displayOrder: formDisplayOrder,
+        displayOrder: formDisplayOrder || 1,
         isActive: formIsActive,
       };
 
+      let savedNode: ExamSyllabusNode;
       if (selectedNode && !isCreatingNewNode) {
-        await examSyllabusApi.updateNode(selectedSyllabusId, selectedNode.id, payload);
-        setSuccessMessage(`Updated node '${payload.nameEn}'`);
+        savedNode = await examSyllabusApi.updateNode(selectedSyllabusId, selectedNode.id, payload);
+        setSuccessMessage(`Successfully updated node '${payload.nameEn}'`);
       } else {
-        await examSyllabusApi.createNode(selectedSyllabusId, payload);
-        setSuccessMessage(`Created node '${payload.nameEn}'`);
+        savedNode = await examSyllabusApi.createNode(selectedSyllabusId, payload);
+        setSuccessMessage(`Successfully created node '${payload.nameEn}'`);
       }
 
       await loadSyllabusDetails(selectedSyllabusId);
+      if (savedNode) {
+        populateInspectorForm(savedNode);
+      }
     } catch (err: any) {
-      setErrorMessage(err.message || err.response?.data?.message || 'Failed to save node');
+      setErrorMessage(err.message || err.response?.data?.message || 'Failed to save syllabus node');
     } finally {
       setActionLoading(false);
     }
@@ -368,6 +392,7 @@ export const ExamSyllabusPage: React.FC = () => {
       setErrorMessage(null);
       await examSyllabusApi.deleteNode(selectedSyllabusId, targetNode.id);
       setSuccessMessage(`Deleted node '${targetNode.nameEn}'`);
+      setSelectedNode(null);
       await loadSyllabusDetails(selectedSyllabusId);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to delete node');
@@ -941,7 +966,7 @@ export const ExamSyllabusPage: React.FC = () => {
               )}
             </div>
 
-            {/* Node Type Color Legend Bar (without Unit) */}
+            {/* Node Type Color Legend Bar */}
             <div className="waterfall-legend-bar">
               <span className="legend-dot-item">
                 <span className="legend-dot" style={{ backgroundColor: '#2563EB' }}></span> Subject
