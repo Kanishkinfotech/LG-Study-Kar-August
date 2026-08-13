@@ -1,13 +1,13 @@
 /**
  * Study Karnataka — Exam Syllabus Page Stylesheet
  * Uses official Study Karnataka Blue design tokens
- * Implements 2-Column Waterfall Tree + Inline Node Details Inspector Panel
+ * Implements 30%/70% Waterfall Tree + Inline Node Details Inspector Panel with Compact Hierarchy Spacing
  */
 
 .syllabus-page {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 24px 32px 80px;
+  padding: 20px 28px 60px;
   background-color: #F7F9FC;
   font-family: 'Inter', system-ui, -apple-system, 'Noto Sans Kannada', sans-serif;
   color: #334155;
@@ -16,23 +16,23 @@
 
 @media (max-width: 1024px) {
   .syllabus-page {
-    padding: 16px 20px 60px;
+    padding: 14px 16px 50px;
   }
 }
 
 @media (max-width: 640px) {
   .syllabus-page {
-    padding: 12px 12px 40px;
+    padding: 10px 10px 40px;
   }
 }
 
 .syllabus-page-header {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-bottom: 14px;
+  gap: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #DCE6EE;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 @media (min-width: 768px) {
@@ -44,7 +44,7 @@
 }
 
 .syllabus-title {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   color: #111827;
   letter-spacing: -0.02em;
@@ -52,7 +52,7 @@
 }
 
 .syllabus-subtitle {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: #64748B;
   margin-top: 2px;
@@ -61,9 +61,9 @@
 .syllabus-context-card {
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
-  border-radius: 14px;
-  padding: 16px 20px;
-  margin-bottom: 16px;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
 }
 
@@ -72,29 +72,29 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .syllabus-meta-grid {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 12px;
 }
 
 .syllabus-meta-pill {
   background-color: #F7F9FC;
   border: 1px solid #DCE6EE;
-  border-radius: 8px;
-  padding: 6px 12px;
+  border-radius: 6px;
+  padding: 4px 10px;
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
 
 .syllabus-meta-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   text-transform: uppercase;
   color: #64748B;
@@ -110,13 +110,13 @@
 .revision-header-card {
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
-  border-radius: 14px;
-  padding: 14px 20px;
-  margin-bottom: 16px;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 @media (min-width: 768px) {
@@ -131,88 +131,88 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   border-left: 1px solid #DCE6EE;
-  padding-left: 14px;
+  padding-left: 12px;
 }
 
 .metric-pill-neutral {
-  padding: 3px 10px;
+  padding: 2px 8px;
   background-color: #F1F5F9;
   color: #334155;
   border-radius: 9999px;
   border: 1px solid #CBD5E1;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
 }
 
 .metric-pill-blue {
-  padding: 3px 10px;
+  padding: 2px 8px;
   background-color: #EAF3F9;
   color: #084B7A;
   border-radius: 9999px;
   border: 1px solid rgba(8, 75, 122, 0.2);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
 .metric-pill-green {
-  padding: 3px 10px;
+  padding: 2px 8px;
   background-color: #ECFDF5;
   color: #047857;
   border-radius: 9999px;
   border: 1px solid #A7F3D0;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
 .metric-pill-amber {
-  padding: 3px 10px;
+  padding: 2px 8px;
   background-color: #FFFBEB;
   color: #B45309;
   border-radius: 9999px;
   border: 1px solid #FDE68A;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
-/* 2-Column Waterfall Split Workspace Grid */
+/* 30% / 70% Waterfall Split Workspace Grid */
 .syllabus-waterfall-split-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 14px;
   align-items: start;
 }
 
 @media (min-width: 1024px) {
   .syllabus-waterfall-split-grid {
-    grid-template-columns: 44% 54%;
-    gap: 20px;
+    grid-template-columns: 32% 66%;
+    gap: 16px;
   }
 }
 
-/* Left Panel: Syllabus Structure Waterfall Card */
+/* Left Panel: Syllabus Structure Waterfall Card (30% Split) */
 .waterfall-tree-panel {
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
-  border-radius: 14px;
-  padding: 16px;
-  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.03);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .waterfall-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
   border-bottom: 1px solid #E2E8F0;
 }
 
 .waterfall-panel-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: #111827;
   display: flex;
@@ -224,8 +224,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding-bottom: 10px;
+  gap: 5px;
+  padding-bottom: 8px;
   border-bottom: 1px solid #F1F5F9;
 }
 
@@ -233,25 +233,25 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .waterfall-tree-container {
-  max-height: 620px;
+  max-height: 640px;
   overflow-y: auto;
-  padding-right: 4px;
+  padding-right: 2px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
-/* Waterfall Tree Row Styling */
+/* Compact Waterfall Tree Row Styling */
 .waterfall-tree-node-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 4px 7px;
+  border-radius: 6px;
   border: 1px solid #E2E8F0;
   background-color: #FFFFFF;
   cursor: pointer;
@@ -267,26 +267,26 @@
 .waterfall-tree-node-row.selected {
   background-color: #EAF3F9;
   border-color: #084B7A;
-  border-left-width: 4px;
-  box-shadow: 0 1px 3px rgba(8, 75, 122, 0.12);
+  border-left-width: 3.5px;
+  box-shadow: 0 1px 2px rgba(8, 75, 122, 0.12);
 }
 
 .waterfall-tree-node-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
 }
 
 .waterfall-node-chevron {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
   background-color: #F1F5F9;
   border: 1px solid #CBD5E1;
   color: #475569;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -301,7 +301,7 @@
 }
 
 .waterfall-node-number {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #084B7A;
   font-family: monospace;
@@ -309,34 +309,36 @@
 }
 
 .waterfall-node-title-en {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #111827;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.2;
 }
 
 .waterfall-node-title-kn {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   color: #64748B;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.2;
   font-family: 'Noto Sans Kannada', sans-serif;
 }
 
 .waterfall-node-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .waterfall-child-count-badge {
-  padding: 2px 8px;
-  font-size: 11px;
+  padding: 1px 6px;
+  font-size: 10px;
   font-weight: 600;
   background-color: #F1F5F9;
   color: #084B7A;
@@ -350,13 +352,13 @@
 }
 
 .waterfall-node-menu-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
   border: 1px solid #DCE6EE;
   background-color: #FFFFFF;
   color: #64748B;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -374,14 +376,14 @@
 .tree-action-dropdown {
   position: absolute;
   right: 0;
-  top: 32px;
-  width: 170px;
+  top: 28px;
+  width: 160px;
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
-  border-radius: 10px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.15);
   z-index: 50;
-  padding: 6px;
+  padding: 4px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -390,17 +392,17 @@
 .tree-action-dropdown-item {
   width: 100%;
   text-align: left;
-  padding: 8px 10px;
-  font-size: 12.5px;
+  padding: 6px 8px;
+  font-size: 12px;
   font-weight: 500;
   color: #334155;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: 5px;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   transition: background-color 0.1s ease;
 }
 
@@ -423,25 +425,25 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 6px 8px;
   background-color: #F8FAFC;
   border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 11px;
+  border-radius: 6px;
+  font-size: 10.5px;
 }
 
 .legend-dot-item {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   font-weight: 500;
   color: #475569;
 }
 
 .legend-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
@@ -450,30 +452,30 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
+  gap: 6px;
+  padding-top: 6px;
   border-top: 1px solid #F1F5F9;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #64748B;
 }
 
-/* Right Panel: Inline Node Details Form Inspector Panel */
+/* Right Panel: Inline Node Details Form Inspector Panel (70% Split) */
 .node-details-inspector-panel {
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
-  border-radius: 14px;
-  padding: 20px;
-  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.03);
+  border-radius: 12px;
+  padding: 16px 20px;
+  box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .inspector-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
   border-bottom: 1px solid #E2E8F0;
 }
 
@@ -493,13 +495,13 @@
 .inspector-form-grid {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* Linked Resources Card Summary Grid inside Right Panel */
 .linked-resources-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 8px;
   margin-top: 4px;
 }
@@ -533,6 +535,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid #E2E8F0;
 }

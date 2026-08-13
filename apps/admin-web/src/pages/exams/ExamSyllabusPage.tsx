@@ -84,8 +84,6 @@ export const ExamSyllabusPage: React.FC = () => {
   const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL');
-  const [scopeFilter, setScopeFilter] = useState<string>('ALL');
-  const [readinessFilter, setReadinessFilter] = useState<string>('ALL');
 
   const canManageSyllabus = true;
 
@@ -515,18 +513,11 @@ export const ExamSyllabusPage: React.FC = () => {
       }
 
       if (nodeTypeFilter !== 'ALL' && node.nodeType !== nodeTypeFilter) return false;
-      if (scopeFilter !== 'ALL' && (node.scopeType || 'GLOBAL') !== scopeFilter) return false;
-      if (readinessFilter !== 'ALL') {
-        const isBilingual = Boolean(node.nameEn?.trim() && node.nameKn?.trim());
-        if (readinessFilter === 'BILINGUAL_READY' && !isBilingual) return false;
-        if (readinessFilter === 'INCOMPLETE' && isBilingual) return false;
-      }
-
       return true;
     });
-  }, [nodes, searchQuery, nodeTypeFilter, scopeFilter, readinessFilter]);
+  }, [nodes, searchQuery, nodeTypeFilter]);
 
-  // Render Waterfall Tree Row Item with Working Interactive 3-Dots Context Menu
+  // Render Waterfall Tree Row Item with Tight Spacing & Compact Indentation
   const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
@@ -535,13 +526,13 @@ export const ExamSyllabusPage: React.FC = () => {
     const isMenuOpen = activeMenuNodeId === node.id;
     const autoNumber = nodeNumberMap.get(node.id) || `${node.displayOrder}`;
 
-    const indentPx = Math.min(node.depth * 18, 72);
+    const indentPx = Math.min(node.depth * 12, 48);
 
     return (
       <div key={node.id} style={{ width: '100%' }}>
         <div
           onClick={() => populateInspectorForm(node)}
-          style={{ paddingLeft: `${indentPx + 10}px` }}
+          style={{ paddingLeft: `${indentPx + 6}px` }}
           className={`waterfall-tree-node-row ${isSelected ? 'selected' : ''}`}
         >
           <div className="waterfall-tree-node-left">
@@ -557,8 +548,8 @@ export const ExamSyllabusPage: React.FC = () => {
                 {isCollapsed ? '▶' : '▼'}
               </button>
             ) : (
-              <div style={{ width: '24px', display: 'inline-flex', justifyContent: 'center' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: getNodeTypeDotColor(node.nodeType) }}></span>
+              <div style={{ width: '20px', display: 'inline-flex', justifyContent: 'center' }}>
+                <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: getNodeTypeDotColor(node.nodeType) }}></span>
               </div>
             )}
 
@@ -595,7 +586,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     onClick={() => populateInspectorForm(node)}
                     className="tree-action-dropdown-item"
                   >
-                    <Edit size={13} color="#084B7A" />
+                    <Edit size={12} color="#084B7A" />
                     <span>Edit Details</span>
                   </button>
 
@@ -604,7 +595,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     onClick={() => resetInspectorForm(node.id)}
                     className="tree-action-dropdown-item"
                   >
-                    <Plus size={13} color="#059669" />
+                    <Plus size={12} color="#059669" />
                     <span>Add Child Node</span>
                   </button>
 
@@ -613,7 +604,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     onClick={() => handleMoveNodeById(node, 'up')}
                     className="tree-action-dropdown-item"
                   >
-                    <ArrowUp size={13} />
+                    <ArrowUp size={12} />
                     <span>Move Up</span>
                   </button>
 
@@ -622,7 +613,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     onClick={() => handleMoveNodeById(node, 'down')}
                     className="tree-action-dropdown-item"
                   >
-                    <ArrowDown size={13} />
+                    <ArrowDown size={12} />
                     <span>Move Down</span>
                   </button>
 
@@ -631,7 +622,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     onClick={() => handleDeleteNodeById(node)}
                     className="tree-action-dropdown-item danger"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={12} />
                     <span>Delete Node</span>
                   </button>
                 </div>
@@ -641,7 +632,7 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
 
         {!isCollapsed && hasChildren && (
-          <div style={{ marginTop: '2px', borderLeft: '1.5px dashed #CBD5E1', marginLeft: `${indentPx + 18}px`, paddingLeft: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div style={{ marginTop: '1px', borderLeft: '1px dashed #CBD5E1', marginLeft: `${indentPx + 14}px`, paddingLeft: '2px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
             {children.map((child) => renderWaterfallNodeItem(child))}
           </div>
         )}
@@ -743,7 +734,7 @@ export const ExamSyllabusPage: React.FC = () => {
           <div className="syllabus-context-flex">
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#111827', margin: 0 }}>{selectedExam.titleEn}</h2>
+                <h2 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>{selectedExam.titleEn}</h2>
                 <Badge label={selectedExam.status} variant={selectedExam.status === 'PUBLISHED' ? 'success' : 'neutral'} />
               </div>
               <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748B', fontFamily: "'Noto Sans Kannada', sans-serif" }}>
@@ -751,8 +742,8 @@ export const ExamSyllabusPage: React.FC = () => {
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
-              <div style={{ width: '220px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+              <div style={{ width: '210px' }}>
                 <Combobox
                   options={cycleComboboxOptions}
                   value={examId}
@@ -764,7 +755,7 @@ export const ExamSyllabusPage: React.FC = () => {
               </div>
 
               {syllabi.length > 0 && (
-                <div style={{ width: '200px' }}>
+                <div style={{ width: '190px' }}>
                   <Combobox
                     options={syllabusComboboxOptions}
                     value={selectedSyllabusId}
@@ -786,13 +777,13 @@ export const ExamSyllabusPage: React.FC = () => {
 
       {/* Notifications */}
       {errorMessage && (
-        <div style={{ padding: '12px 16px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '10px', color: '#B91C1C', fontSize: '13px', fontWeight: 500, marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '10px 14px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '8px', color: '#B91C1C', fontSize: '13px', fontWeight: 500, marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>{errorMessage}</span>
           <button onClick={() => setErrorMessage(null)} style={{ background: 'none', border: 'none', color: '#B91C1C', cursor: 'pointer', fontWeight: 700 }}>✕</button>
         </div>
       )}
       {successMessage && (
-        <div style={{ padding: '12px 16px', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '10px', color: '#047857', fontSize: '13px', fontWeight: 500, marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '10px 14px', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', color: '#047857', fontSize: '13px', fontWeight: 500, marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>{successMessage}</span>
           <button onClick={() => setSuccessMessage(null)} style={{ background: 'none', border: 'none', color: '#047857', cursor: 'pointer', fontWeight: 700 }}>✕</button>
         </div>
@@ -802,7 +793,7 @@ export const ExamSyllabusPage: React.FC = () => {
       {currentSyllabus && (
         <div className="revision-header-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '16px', fontWeight: 700, color: '#111827' }}>
+            <span style={{ fontSize: '15px', fontWeight: 700, color: '#111827' }}>
               Revision {currentSyllabus.revisionNumber}
             </span>
             <Badge label={currentSyllabus.status} variant={currentSyllabus.status === 'PUBLISHED' ? 'success' : 'warning'} />
@@ -830,16 +821,16 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
       )}
 
-      {/* Target Image 2-Column Split Workspace */}
+      {/* 30% / 70% Split Workspace Grid */}
       {currentSyllabus && (
         <div className="syllabus-waterfall-split-grid">
 
-          {/* LEFT COLUMN: Syllabus Structure (Waterfall) Panel */}
+          {/* LEFT COLUMN: Syllabus Structure Waterfall Panel (30% Split) */}
           <div className="waterfall-tree-panel">
             <div className="waterfall-panel-header">
               <div className="waterfall-panel-title">
-                <span>Syllabus Structure (Waterfall)</span>
-                <Info size={15} color="#64748B" />
+                <span>Syllabus Structure</span>
+                <Info size={14} color="#64748B" />
               </div>
             </div>
 
@@ -849,9 +840,9 @@ export const ExamSyllabusPage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => resetInspectorForm(null)}
-                leftIcon={<Plus size={14} color="#084B7A" />}
+                leftIcon={<Plus size={13} color="#084B7A" />}
               >
-                Root Node
+                Root
               </Button>
 
               <Button
@@ -859,9 +850,9 @@ export const ExamSyllabusPage: React.FC = () => {
                 size="sm"
                 onClick={() => resetInspectorForm(selectedNode?.id || null)}
                 disabled={!selectedNode}
-                leftIcon={<Plus size={14} color="#084B7A" />}
+                leftIcon={<Plus size={13} color="#084B7A" />}
               >
-                Child Node
+                Child
               </Button>
 
               <Button
@@ -869,9 +860,9 @@ export const ExamSyllabusPage: React.FC = () => {
                 size="sm"
                 onClick={() => selectedNode && handleDeleteNodeById(selectedNode)}
                 disabled={!selectedNode}
-                leftIcon={<Trash2 size={14} color="#DC2626" />}
+                leftIcon={<Trash2 size={13} color="#DC2626" />}
               >
-                Delete
+                Del
               </Button>
 
               <Button
@@ -879,7 +870,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 size="sm"
                 onClick={() => selectedNode && handleMoveNodeById(selectedNode, 'up')}
                 disabled={!selectedNode}
-                leftIcon={<ArrowUp size={14} />}
+                leftIcon={<ArrowUp size={13} />}
               >
                 Up
               </Button>
@@ -889,9 +880,9 @@ export const ExamSyllabusPage: React.FC = () => {
                 size="sm"
                 onClick={() => selectedNode && handleMoveNodeById(selectedNode, 'down')}
                 disabled={!selectedNode}
-                leftIcon={<ArrowDown size={14} />}
+                leftIcon={<ArrowDown size={13} />}
               >
-                Down
+                Dn
               </Button>
             </div>
 
@@ -899,12 +890,12 @@ export const ExamSyllabusPage: React.FC = () => {
             <div className="waterfall-tree-search-bar">
               <div style={{ flex: 1 }}>
                 <SearchInput
-                  placeholder="Search syllabus tree..."
+                  placeholder="Search tree..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <div style={{ width: '130px' }}>
+              <div style={{ width: '110px' }}>
                 <Select
                   value={nodeTypeFilter}
                   onChange={(e) => setNodeTypeFilter(e.target.value)}
@@ -917,32 +908,7 @@ export const ExamSyllabusPage: React.FC = () => {
                     { label: 'Sub Topic', value: 'SUBTOPIC' },
                     { label: 'Micro Topic', value: 'KNOWLEDGE_AREA' },
                   ]}
-                  style={{ height: '38px' }}
-                />
-              </div>
-              <div style={{ width: '120px' }}>
-                <Select
-                  value={scopeFilter}
-                  onChange={(e) => setScopeFilter(e.target.value)}
-                  options={[
-                    { label: 'All Scopes', value: 'ALL' },
-                    { label: 'Global', value: 'GLOBAL' },
-                    { label: 'Stage', value: 'STAGE' },
-                    { label: 'Paper', value: 'PAPER' },
-                  ]}
-                  style={{ height: '38px' }}
-                />
-              </div>
-              <div style={{ width: '130px' }}>
-                <Select
-                  value={readinessFilter}
-                  onChange={(e) => setReadinessFilter(e.target.value)}
-                  options={[
-                    { label: 'All Readiness', value: 'ALL' },
-                    { label: 'Bilingual Ready', value: 'BILINGUAL_READY' },
-                    { label: 'Incomplete', value: 'INCOMPLETE' },
-                  ]}
-                  style={{ height: '38px' }}
+                  style={{ height: '34px', fontSize: '11.5px' }}
                 />
               </div>
             </div>
@@ -950,17 +916,17 @@ export const ExamSyllabusPage: React.FC = () => {
             {/* Waterfall Tree Nodes List Container */}
             <div className="waterfall-tree-container">
               {nodes.length === 0 ? (
-                <div style={{ padding: '32px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
                   No nodes present in this syllabus revision.
                   <button
                     onClick={() => resetInspectorForm(null)}
-                    style={{ display: 'block', margin: '8px auto 0', fontSize: '12px', fontWeight: 700, color: '#084B7A', background: 'none', border: 'none', cursor: 'pointer' }}
+                    style={{ display: 'block', margin: '6px auto 0', fontSize: '11.5px', fontWeight: 700, color: '#084B7A', background: 'none', border: 'none', cursor: 'pointer' }}
                   >
                     + Add First Root Node
                   </button>
                 </div>
               ) : rootNodes.length === 0 ? (
-                <div style={{ padding: '32px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                <div style={{ padding: '24px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
                   No nodes match search filters.
                 </div>
               ) : (
@@ -971,10 +937,10 @@ export const ExamSyllabusPage: React.FC = () => {
             {/* Node Type Color Legend Bar */}
             <div className="waterfall-legend-bar">
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#2563EB' }}></span> Subject
+                <span className="legend-dot" style={{ backgroundColor: '#2563EB' }}></span> Subj
               </span>
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#059669' }}></span> Section
+                <span className="legend-dot" style={{ backgroundColor: '#059669' }}></span> Sect
               </span>
               <span className="legend-dot-item">
                 <span className="legend-dot" style={{ backgroundColor: '#D97706' }}></span> Unit
@@ -983,19 +949,19 @@ export const ExamSyllabusPage: React.FC = () => {
                 <span className="legend-dot" style={{ backgroundColor: '#7C3AED' }}></span> Topic
               </span>
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#DB2777' }}></span> Sub Topic
+                <span className="legend-dot" style={{ backgroundColor: '#DB2777' }}></span> Sub
               </span>
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#64748B' }}></span> Micro Topic
+                <span className="legend-dot" style={{ backgroundColor: '#64748B' }}></span> Micro
               </span>
             </div>
 
             {/* Tree Footer Stats & Toggle Button */}
             <div className="waterfall-tree-footer-stats">
               <div>
-                Total Nodes: <strong>{nodes.length}</strong> | Max Level: <strong>{maxDepthLevel}</strong>
+                Nodes: <strong>{nodes.length}</strong> | Levels: <strong>{maxDepthLevel}</strong>
               </div>
-              <div style={{ display: 'flex', gap: '6px' }}>
+              <div style={{ display: 'flex', gap: '4px' }}>
                 <Button variant="ghost" size="sm" onClick={handleExpandAll}>
                   Expand
                 </Button>
@@ -1006,7 +972,7 @@ export const ExamSyllabusPage: React.FC = () => {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Node Details Inspector & Form Panel (Essential Fields Only) */}
+          {/* RIGHT COLUMN: Node Details Inspector & Form Panel (70% Split) */}
           <div className="node-details-inspector-panel">
             <div className="inspector-header">
               <div className="inspector-title-group">
@@ -1032,7 +998,7 @@ export const ExamSyllabusPage: React.FC = () => {
 
             <form onSubmit={handleSaveInspectorNode} className="inspector-form-grid">
               {/* Parent Node & Display Order */}
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: '12px' }}>
                 <FormField label="Parent Node">
                   <Input
                     value={parentNodeForForm ? `${nodeNumberMap.get(parentNodeForForm.id) || ''}. ${parentNodeForForm.nameEn}` : 'None (Top Level Root)'}
@@ -1053,7 +1019,7 @@ export const ExamSyllabusPage: React.FC = () => {
               </div>
 
               {/* Node Type, Auto Code / Number & English Title */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 2.5fr', gap: '12px' }}>
                 <FormField label="Node Type *" required>
                   <Select
                     value={formNodeType}
@@ -1119,7 +1085,7 @@ export const ExamSyllabusPage: React.FC = () => {
                   onChange={(e) => setFormDescriptionEn(e.target.value)}
                   rows={3}
                   placeholder="Fundamental Rights are the basic rights guaranteed by the Constitution to ensure individual liberty, equality and dignity."
-                  style={{ minHeight: '70px', fontSize: '13px' }}
+                  style={{ minHeight: '65px', fontSize: '13px' }}
                 />
               </FormField>
 
@@ -1130,7 +1096,7 @@ export const ExamSyllabusPage: React.FC = () => {
                   onChange={(e) => setFormDescriptionKn(e.target.value)}
                   rows={3}
                   placeholder="ವ್ಯಕ್ತಿಗತ ಸ್ವಾತಂತ್ರ್ಯ, ಸಮಾನತೆ ಮತ್ತು ಗೌರವವನ್ನು ಖಾತ್ರಿಪಡಿಸಲು ಸಂವಿಧಾನವು ಪ್ರಜೆಗಳಿಗೆ ಒದಗಿಸಿರುವ ಮೂಲಭೂತ ಹಕ್ಕುಗಳು..."
-                  style={{ minHeight: '70px', fontSize: '13px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+                  style={{ minHeight: '65px', fontSize: '13px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
                 />
               </FormField>
 
@@ -1159,8 +1125,8 @@ export const ExamSyllabusPage: React.FC = () => {
               </div>
 
               {/* Linked Resource Summary Cards */}
-              <div style={{ marginTop: '4px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', marginBottom: '6px' }}>
+              <div style={{ marginTop: '2px' }}>
+                <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', marginBottom: '6px' }}>
                   Linked Resources & Content Metadata
                 </div>
                 <div className="linked-resources-grid">
