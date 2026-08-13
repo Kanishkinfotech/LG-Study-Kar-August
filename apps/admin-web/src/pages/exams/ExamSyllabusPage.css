@@ -1,7 +1,7 @@
 /**
  * Study Karnataka — Exam Syllabus Page Stylesheet
  * Uses official Study Karnataka Blue design tokens
- * Implements 30%/70% Waterfall Tree + Inline Node Details Inspector Panel with Compact Hierarchy Spacing
+ * Implements 70%/30% Waterfall Tree + Inline Node Details Inspector Panel
  */
 
 .syllabus-page {
@@ -176,27 +176,27 @@
   font-weight: 600;
 }
 
-/* 30% / 70% Waterfall Split Workspace Grid */
+/* 70% / 30% Waterfall Split Workspace Grid */
 .syllabus-waterfall-split-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 14px;
+  gap: 16px;
   align-items: start;
 }
 
 @media (min-width: 1024px) {
   .syllabus-waterfall-split-grid {
-    grid-template-columns: 32% 66%;
+    grid-template-columns: 68% 30%;
     gap: 16px;
   }
 }
 
-/* Left Panel: Syllabus Structure Waterfall Card (30% Split) */
+/* Left Panel: Syllabus Structure Waterfall Card (70% Split) */
 .waterfall-tree-panel {
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
   border-radius: 12px;
-  padding: 14px;
+  padding: 16px;
   box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
@@ -212,7 +212,7 @@
 }
 
 .waterfall-panel-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: #111827;
   display: flex;
@@ -224,7 +224,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding-bottom: 8px;
   border-bottom: 1px solid #F1F5F9;
 }
@@ -233,16 +233,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .waterfall-tree-container {
-  max-height: 640px;
+  max-height: 660px;
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 4px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 /* Compact Waterfall Tree Row Styling */
@@ -250,7 +250,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 7px;
+  padding: 6px 10px;
   border-radius: 6px;
   border: 1px solid #E2E8F0;
   background-color: #FFFFFF;
@@ -267,21 +267,21 @@
 .waterfall-tree-node-row.selected {
   background-color: #EAF3F9;
   border-color: #084B7A;
-  border-left-width: 3.5px;
-  box-shadow: 0 1px 2px rgba(8, 75, 122, 0.12);
+  border-left-width: 4px;
+  box-shadow: 0 1px 3px rgba(8, 75, 122, 0.12);
 }
 
 .waterfall-tree-node-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex: 1;
   min-width: 0;
 }
 
 .waterfall-node-chevron {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 4px;
   background-color: #F1F5F9;
   border: 1px solid #CBD5E1;
@@ -301,7 +301,7 @@
 }
 
 .waterfall-node-number {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #084B7A;
   font-family: monospace;
@@ -309,36 +309,44 @@
 }
 
 .waterfall-node-title-en {
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #111827;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 .waterfall-node-title-kn {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: #64748B;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.2;
+  line-height: 1.3;
   font-family: 'Noto Sans Kannada', sans-serif;
+}
+
+.waterfall-node-link-pill {
+  font-size: 10.5px;
+  color: #084B7A;
+  background-color: #EAF3F9;
+  padding: 1px 6px;
+  border-radius: 4px;
+  text-decoration: none;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
 }
 
 .waterfall-node-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .waterfall-child-count-badge {
-  padding: 1px 6px;
-  font-size: 10px;
+  padding: 2px 8px;
+  font-size: 11px;
   font-weight: 600;
   background-color: #F1F5F9;
   color: #084B7A;
@@ -352,13 +360,13 @@
 }
 
 .waterfall-node-menu-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
   border: 1px solid #DCE6EE;
   background-color: #FFFFFF;
   color: #64748B;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -376,8 +384,8 @@
 .tree-action-dropdown {
   position: absolute;
   right: 0;
-  top: 28px;
-  width: 160px;
+  top: 30px;
+  width: 170px;
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
   border-radius: 8px;
@@ -392,7 +400,7 @@
 .tree-action-dropdown-item {
   width: 100%;
   text-align: left;
-  padding: 6px 8px;
+  padding: 7px 10px;
   font-size: 12px;
   font-weight: 500;
   color: #334155;
@@ -425,25 +433,25 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: 10px;
+  padding: 6px 10px;
   background-color: #F8FAFC;
   border: 1px solid #E2E8F0;
   border-radius: 6px;
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .legend-dot-item {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   font-weight: 500;
   color: #475569;
 }
 
 .legend-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 
@@ -455,16 +463,16 @@
   gap: 6px;
   padding-top: 6px;
   border-top: 1px solid #F1F5F9;
-  font-size: 11.5px;
+  font-size: 12px;
   color: #64748B;
 }
 
-/* Right Panel: Inline Node Details Form Inspector Panel (70% Split) */
+/* Right Panel: Inline Node Details Form Inspector Panel (30% Split) */
 .node-details-inspector-panel {
   background-color: #FFFFFF;
   border: 1px solid #DCE6EE;
   border-radius: 12px;
-  padding: 16px 20px;
+  padding: 16px;
   box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
@@ -486,7 +494,7 @@
 }
 
 .inspector-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: #111827;
   margin: 0;
@@ -496,38 +504,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-/* Linked Resources Card Summary Grid inside Right Panel */
-.linked-resources-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.resource-card-summary {
-  background-color: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  padding: 8px 10px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.resource-card-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: #64748B;
-  text-transform: uppercase;
-}
-
-.resource-card-value {
-  font-size: 13px;
-  font-weight: 700;
-  color: #084B7A;
 }
 
 /* Inspector Bottom Action Footer */

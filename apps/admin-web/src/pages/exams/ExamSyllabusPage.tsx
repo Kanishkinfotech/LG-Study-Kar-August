@@ -5,7 +5,6 @@ import {
   ExamSyllabusNode,
   ExamCycle,
   ExamSyllabusNodeType,
-  ExamSyllabusScopeType,
 } from '@study-karnataka/shared-types';
 import { examSyllabusApi, DetailedSyllabusResponse, CreateNodePayload } from '../../services/examSyllabusApi';
 import { fetchPatterns } from '../../services/examPatternApi';
@@ -17,7 +16,6 @@ import {
   Badge,
   Combobox,
   SearchInput,
-  Select,
   LoadingSpinner,
   Skeleton,
   FormField,
@@ -34,6 +32,7 @@ import {
   ArrowDown,
   Info,
   Edit,
+  ExternalLink,
 } from 'lucide-react';
 import './ExamSyllabusPage.css';
 
@@ -66,15 +65,12 @@ export const ExamSyllabusPage: React.FC = () => {
   const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
   const [isCreatingNewNode, setIsCreatingNewNode] = useState<boolean>(false);
 
-  // Essential Inspector Form State
+  // Streamlined Node Form State (Essential Fields + English/Kannada Title Links)
   const [formParentId, setFormParentId] = useState<string | null>(null);
-  const [formCode, setFormCode] = useState('');
-  const [formNodeType, setFormNodeType] = useState<ExamSyllabusNodeType>('SUBJECT');
-  const [formScopeType, setFormScopeType] = useState<ExamSyllabusScopeType>('GLOBAL');
   const [formNameEn, setFormNameEn] = useState('');
+  const [formLinkUrlEn, setFormLinkUrlEn] = useState('');
   const [formNameKn, setFormNameKn] = useState('');
-  const [formShortNameEn, setFormShortNameEn] = useState('');
-  const [formShortNameKn, setFormShortNameKn] = useState('');
+  const [formLinkUrlKn, setFormLinkUrlKn] = useState('');
   const [formDescriptionEn, setFormDescriptionEn] = useState('');
   const [formDescriptionKn, setFormDescriptionKn] = useState('');
   const [formDisplayOrder, setFormDisplayOrder] = useState<number>(1);
@@ -83,7 +79,6 @@ export const ExamSyllabusPage: React.FC = () => {
   // Tree UI state
   const [collapsedNodeIds, setCollapsedNodeIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL');
 
   const canManageSyllabus = true;
 
@@ -214,13 +209,10 @@ export const ExamSyllabusPage: React.FC = () => {
     setActiveMenuNodeId(null);
 
     setFormParentId(node.parentId || null);
-    setFormCode(node.code);
-    setFormNodeType(node.nodeType);
-    setFormScopeType(node.scopeType || 'GLOBAL');
     setFormNameEn(node.nameEn);
+    setFormLinkUrlEn(node.sourceReference || node.officialTextEn || '');
     setFormNameKn(node.nameKn);
-    setFormShortNameEn(node.shortNameEn || '');
-    setFormShortNameKn(node.shortNameKn || '');
+    setFormLinkUrlKn(node.officialTextKn || '');
     setFormDescriptionEn(node.descriptionEn || '');
     setFormDescriptionKn(node.descriptionKn || '');
     setFormDisplayOrder(node.displayOrder || 1);
@@ -233,17 +225,11 @@ export const ExamSyllabusPage: React.FC = () => {
     setIsCreatingNewNode(true);
     setActiveMenuNodeId(null);
 
-    const parent = parentId ? nodes.find((n) => n.id === parentId) : null;
-    const defaultType: ExamSyllabusNodeType = parent ? 'SECTION' : 'SUBJECT';
-
     setFormParentId(parentId);
-    setFormCode('');
-    setFormNodeType(defaultType);
-    setFormScopeType('GLOBAL');
     setFormNameEn('');
+    setFormLinkUrlEn('');
     setFormNameKn('');
-    setFormShortNameEn('');
-    setFormShortNameKn('');
+    setFormLinkUrlKn('');
     setFormDescriptionEn('');
     setFormDescriptionKn('');
     setFormDisplayOrder(1);
@@ -331,21 +317,27 @@ export const ExamSyllabusPage: React.FC = () => {
       setActionLoading(true);
       setErrorMessage(null);
 
-      const generatedCode = formCode.trim()
-        ? formCode.trim().toUpperCase().replace(/\s+/g, '_')
-        : formNameEn.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 30);
+      const parent = formParentId ? nodes.find((n) => n.id === formParentId) : null;
+      const computedNodeType: ExamSyllabusNodeType = selectedNode
+        ? selectedNode.nodeType
+        : parent
+        ? 'SECTION'
+        : 'SUBJECT';
+
+      const generatedCode = formNameEn.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 30);
 
       const payload: CreateNodePayload = {
         parentId: formParentId,
         code: generatedCode,
-        nodeType: formNodeType,
-        scopeType: formScopeType,
+        nodeType: computedNodeType,
+        scopeType: 'GLOBAL',
         nameEn: formNameEn.trim(),
         nameKn: formNameKn.trim(),
-        shortNameEn: formShortNameEn.trim() || undefined,
-        shortNameKn: formShortNameKn.trim() || undefined,
         descriptionEn: formDescriptionEn.trim() || undefined,
         descriptionKn: formDescriptionKn.trim() || undefined,
+        sourceReference: formLinkUrlEn.trim() || undefined,
+        officialTextEn: formLinkUrlEn.trim() || undefined,
+        officialTextKn: formLinkUrlKn.trim() || undefined,
         displayOrder: formDisplayOrder,
         isActive: formIsActive,
       };
@@ -493,7 +485,6 @@ export const ExamSyllabusPage: React.FC = () => {
     switch (type) {
       case 'SUBJECT': return '#2563EB';
       case 'SECTION': return '#059669';
-      case 'UNIT': return '#D97706';
       case 'TOPIC': return '#7C3AED';
       case 'SUBTOPIC': return '#DB2777';
       case 'KNOWLEDGE_AREA': default: return '#64748B';
@@ -511,13 +502,11 @@ export const ExamSyllabusPage: React.FC = () => {
           node.code.toLowerCase().includes(q);
         if (!matchesSelf) return false;
       }
-
-      if (nodeTypeFilter !== 'ALL' && node.nodeType !== nodeTypeFilter) return false;
       return true;
     });
-  }, [nodes, searchQuery, nodeTypeFilter]);
+  }, [nodes, searchQuery]);
 
-  // Render Waterfall Tree Row Item with Tight Spacing & Compact Indentation
+  // Render Waterfall Tree Row Item with 70% Spacious Width & Links Display
   const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
@@ -526,13 +515,16 @@ export const ExamSyllabusPage: React.FC = () => {
     const isMenuOpen = activeMenuNodeId === node.id;
     const autoNumber = nodeNumberMap.get(node.id) || `${node.displayOrder}`;
 
-    const indentPx = Math.min(node.depth * 12, 48);
+    const linkEn = node.sourceReference || node.officialTextEn;
+    const linkKn = node.officialTextKn;
+
+    const indentPx = Math.min(node.depth * 16, 64);
 
     return (
       <div key={node.id} style={{ width: '100%' }}>
         <div
           onClick={() => populateInspectorForm(node)}
-          style={{ paddingLeft: `${indentPx + 6}px` }}
+          style={{ paddingLeft: `${indentPx + 10}px` }}
           className={`waterfall-tree-node-row ${isSelected ? 'selected' : ''}`}
         >
           <div className="waterfall-tree-node-left">
@@ -548,16 +540,47 @@ export const ExamSyllabusPage: React.FC = () => {
                 {isCollapsed ? '▶' : '▼'}
               </button>
             ) : (
-              <div style={{ width: '20px', display: 'inline-flex', justifyContent: 'center' }}>
-                <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: getNodeTypeDotColor(node.nodeType) }}></span>
+              <div style={{ width: '22px', display: 'inline-flex', justifyContent: 'center' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: getNodeTypeDotColor(node.nodeType) }}></span>
               </div>
             )}
 
             <span className="waterfall-node-number">{autoNumber}.</span>
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="waterfall-node-title-en">{node.nameEn}</div>
-              <div className="waterfall-node-title-kn">{node.nameKn}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span className="waterfall-node-title-en">{node.nameEn}</span>
+                {linkEn && (
+                  <a
+                    href={linkEn}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="waterfall-node-link-pill"
+                    title={`EN Link: ${linkEn}`}
+                  >
+                    <span>EN Link</span>
+                    <ExternalLink size={10} />
+                  </a>
+                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span className="waterfall-node-title-kn">{node.nameKn}</span>
+                {linkKn && (
+                  <a
+                    href={linkKn}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="waterfall-node-link-pill"
+                    style={{ backgroundColor: '#ECFDF5', color: '#047857' }}
+                    title={`KN Link: ${linkKn}`}
+                  >
+                    <span>KN Link</span>
+                    <ExternalLink size={10} />
+                  </a>
+                )}
+              </div>
             </div>
           </div>
 
@@ -632,7 +655,7 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
 
         {!isCollapsed && hasChildren && (
-          <div style={{ marginTop: '1px', borderLeft: '1px dashed #CBD5E1', marginLeft: `${indentPx + 14}px`, paddingLeft: '2px', display: 'flex', flexDirection: 'column', gap: '1px' }}>
+          <div style={{ marginTop: '2px', borderLeft: '1.5px dashed #CBD5E1', marginLeft: `${indentPx + 18}px`, paddingLeft: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
             {children.map((child) => renderWaterfallNodeItem(child))}
           </div>
         )}
@@ -821,15 +844,15 @@ export const ExamSyllabusPage: React.FC = () => {
         </div>
       )}
 
-      {/* 30% / 70% Split Workspace Grid */}
+      {/* 70% / 30% Split Workspace Grid */}
       {currentSyllabus && (
         <div className="syllabus-waterfall-split-grid">
 
-          {/* LEFT COLUMN: Syllabus Structure Waterfall Panel (30% Split) */}
+          {/* LEFT COLUMN: Syllabus Structure Waterfall Panel (70% Split) */}
           <div className="waterfall-tree-panel">
             <div className="waterfall-panel-header">
               <div className="waterfall-panel-title">
-                <span>Syllabus Structure</span>
+                <span>Syllabus Structure (Waterfall)</span>
                 <Info size={14} color="#64748B" />
               </div>
             </div>
@@ -842,7 +865,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 onClick={() => resetInspectorForm(null)}
                 leftIcon={<Plus size={13} color="#084B7A" />}
               >
-                Root
+                + Add Root Node
               </Button>
 
               <Button
@@ -852,7 +875,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 disabled={!selectedNode}
                 leftIcon={<Plus size={13} color="#084B7A" />}
               >
-                Child
+                + Add Child Node
               </Button>
 
               <Button
@@ -862,7 +885,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 disabled={!selectedNode}
                 leftIcon={<Trash2 size={13} color="#DC2626" />}
               >
-                Del
+                Delete
               </Button>
 
               <Button
@@ -872,7 +895,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 disabled={!selectedNode}
                 leftIcon={<ArrowUp size={13} />}
               >
-                Up
+                Move Up
               </Button>
 
               <Button
@@ -882,33 +905,17 @@ export const ExamSyllabusPage: React.FC = () => {
                 disabled={!selectedNode}
                 leftIcon={<ArrowDown size={13} />}
               >
-                Dn
+                Move Down
               </Button>
             </div>
 
-            {/* Tree Search & Filters */}
+            {/* Tree Search Bar */}
             <div className="waterfall-tree-search-bar">
               <div style={{ flex: 1 }}>
                 <SearchInput
-                  placeholder="Search tree..."
+                  placeholder="Search syllabus hierarchy..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-              <div style={{ width: '110px' }}>
-                <Select
-                  value={nodeTypeFilter}
-                  onChange={(e) => setNodeTypeFilter(e.target.value)}
-                  options={[
-                    { label: 'All Types', value: 'ALL' },
-                    { label: 'Subject', value: 'SUBJECT' },
-                    { label: 'Section', value: 'SECTION' },
-                    { label: 'Unit', value: 'UNIT' },
-                    { label: 'Topic', value: 'TOPIC' },
-                    { label: 'Sub Topic', value: 'SUBTOPIC' },
-                    { label: 'Micro Topic', value: 'KNOWLEDGE_AREA' },
-                  ]}
-                  style={{ height: '34px', fontSize: '11.5px' }}
                 />
               </div>
             </div>
@@ -934,45 +941,42 @@ export const ExamSyllabusPage: React.FC = () => {
               )}
             </div>
 
-            {/* Node Type Color Legend Bar */}
+            {/* Node Type Color Legend Bar (without Unit) */}
             <div className="waterfall-legend-bar">
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#2563EB' }}></span> Subj
+                <span className="legend-dot" style={{ backgroundColor: '#2563EB' }}></span> Subject
               </span>
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#059669' }}></span> Sect
-              </span>
-              <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#D97706' }}></span> Unit
+                <span className="legend-dot" style={{ backgroundColor: '#059669' }}></span> Section
               </span>
               <span className="legend-dot-item">
                 <span className="legend-dot" style={{ backgroundColor: '#7C3AED' }}></span> Topic
               </span>
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#DB2777' }}></span> Sub
+                <span className="legend-dot" style={{ backgroundColor: '#DB2777' }}></span> Sub Topic
               </span>
               <span className="legend-dot-item">
-                <span className="legend-dot" style={{ backgroundColor: '#64748B' }}></span> Micro
+                <span className="legend-dot" style={{ backgroundColor: '#64748B' }}></span> Micro Topic
               </span>
             </div>
 
             {/* Tree Footer Stats & Toggle Button */}
             <div className="waterfall-tree-footer-stats">
               <div>
-                Nodes: <strong>{nodes.length}</strong> | Levels: <strong>{maxDepthLevel}</strong>
+                Total Nodes: <strong>{nodes.length}</strong> | Max Level: <strong>{maxDepthLevel}</strong>
               </div>
               <div style={{ display: 'flex', gap: '4px' }}>
                 <Button variant="ghost" size="sm" onClick={handleExpandAll}>
-                  Expand
+                  Expand All
                 </Button>
                 <Button variant="ghost" size="sm" onClick={handleCollapseAll}>
-                  Collapse
+                  Collapse All
                 </Button>
               </div>
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Node Details Inspector & Form Panel (70% Split) */}
+          {/* RIGHT COLUMN: Node Details Inspector & Form Panel (30% Split - Essential Fields + Links) */}
           <div className="node-details-inspector-panel">
             <div className="inspector-header">
               <div className="inspector-title-group">
@@ -998,12 +1002,12 @@ export const ExamSyllabusPage: React.FC = () => {
 
             <form onSubmit={handleSaveInspectorNode} className="inspector-form-grid">
               {/* Parent Node & Display Order */}
-              <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
                 <FormField label="Parent Node">
                   <Input
                     value={parentNodeForForm ? `${nodeNumberMap.get(parentNodeForForm.id) || ''}. ${parentNodeForForm.nameEn}` : 'None (Top Level Root)'}
                     disabled
-                    style={{ height: '38px', backgroundColor: '#F8FAFC' }}
+                    style={{ height: '36px', backgroundColor: '#F8FAFC', fontSize: '12px' }}
                   />
                 </FormField>
 
@@ -1013,79 +1017,63 @@ export const ExamSyllabusPage: React.FC = () => {
                     min={1}
                     value={formDisplayOrder}
                     onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
-                    style={{ height: '38px' }}
+                    style={{ height: '36px', fontSize: '12px' }}
                   />
                 </FormField>
               </div>
 
-              {/* Node Type, Auto Code / Number & English Title */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 2.5fr', gap: '12px' }}>
-                <FormField label="Node Type *" required>
-                  <Select
-                    value={formNodeType}
-                    onChange={(e) => setFormNodeType(e.target.value as ExamSyllabusNodeType)}
-                    options={[
-                      { label: 'Subject', value: 'SUBJECT' },
-                      { label: 'Section', value: 'SECTION' },
-                      { label: 'Unit', value: 'UNIT' },
-                      { label: 'Topic', value: 'TOPIC' },
-                      { label: 'Sub Topic', value: 'SUBTOPIC' },
-                      { label: 'Micro Topic', value: 'KNOWLEDGE_AREA' },
-                    ]}
-                    style={{ height: '38px' }}
-                  />
-                </FormField>
+              {/* Custom Title (English) */}
+              <FormField label="Custom Title (English) *" required>
+                <Input
+                  value={formNameEn}
+                  onChange={(e) => setFormNameEn(e.target.value)}
+                  placeholder="e.g. Fundamental Rights"
+                  required
+                  style={{ height: '36px' }}
+                />
+              </FormField>
 
-                <FormField label="Auto Code 🔒">
-                  <Input
-                    value={formCode || 'AUTO_CODE'}
-                    onChange={(e) => setFormCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
-                    placeholder="AUTO_CODE"
-                    style={{ height: '38px', fontFamily: 'monospace', fontSize: '12px' }}
-                  />
-                </FormField>
+              {/* English Title Link / URL */}
+              <FormField label="English Title Link / URL">
+                <Input
+                  type="url"
+                  value={formLinkUrlEn}
+                  onChange={(e) => setFormLinkUrlEn(e.target.value)}
+                  placeholder="https://studykarnataka.com/notes/fundamental-rights-en"
+                  style={{ height: '36px', fontSize: '12px' }}
+                />
+              </FormField>
 
-                <FormField label="Custom Title (English) *" required>
-                  <Input
-                    value={formNameEn}
-                    onChange={(e) => setFormNameEn(e.target.value)}
-                    placeholder="e.g. Fundamental Rights"
-                    required
-                    style={{ height: '38px' }}
-                  />
-                </FormField>
-              </div>
+              {/* Title (Kannada) */}
+              <FormField label="Title (Kannada) *" required>
+                <Input
+                  value={formNameKn}
+                  onChange={(e) => setFormNameKn(e.target.value)}
+                  placeholder="ಉದಾ. ಮೂಲಭೂತ ಹಕ್ಕುಗಳು"
+                  required
+                  style={{ height: '36px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+                />
+              </FormField>
 
-              {/* Title (Kannada) & Short Title (English) */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <FormField label="Title (Kannada) *" required>
-                  <Input
-                    value={formNameKn}
-                    onChange={(e) => setFormNameKn(e.target.value)}
-                    placeholder="ಉದಾ. ಮೂಲಭೂತ ಹಕ್ಕುಗಳು"
-                    required
-                    style={{ height: '38px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
-                  />
-                </FormField>
-
-                <FormField label="Short Title (English)">
-                  <Input
-                    value={formShortNameEn}
-                    onChange={(e) => setFormShortNameEn(e.target.value)}
-                    placeholder="e.g. Fundamental Rights"
-                    style={{ height: '38px' }}
-                  />
-                </FormField>
-              </div>
+              {/* Kannada Title Link / URL */}
+              <FormField label="Kannada Title Link / URL">
+                <Input
+                  type="url"
+                  value={formLinkUrlKn}
+                  onChange={(e) => setFormLinkUrlKn(e.target.value)}
+                  placeholder="https://studykarnataka.com/kn/notes/fundamental-rights-kn"
+                  style={{ height: '36px', fontSize: '12px' }}
+                />
+              </FormField>
 
               {/* Description (English) */}
               <FormField label="Description (English)">
                 <Textarea
                   value={formDescriptionEn}
                   onChange={(e) => setFormDescriptionEn(e.target.value)}
-                  rows={3}
-                  placeholder="Fundamental Rights are the basic rights guaranteed by the Constitution to ensure individual liberty, equality and dignity."
-                  style={{ minHeight: '65px', fontSize: '13px' }}
+                  rows={2}
+                  placeholder="Fundamental Rights guaranteed by the Constitution..."
+                  style={{ minHeight: '55px', fontSize: '12px' }}
                 />
               </FormField>
 
@@ -1094,59 +1082,19 @@ export const ExamSyllabusPage: React.FC = () => {
                 <Textarea
                   value={formDescriptionKn}
                   onChange={(e) => setFormDescriptionKn(e.target.value)}
-                  rows={3}
-                  placeholder="ವ್ಯಕ್ತಿಗತ ಸ್ವಾತಂತ್ರ್ಯ, ಸಮಾನತೆ ಮತ್ತು ಗೌರವವನ್ನು ಖಾತ್ರಿಪಡಿಸಲು ಸಂವಿಧಾನವು ಪ್ರಜೆಗಳಿಗೆ ಒದಗಿಸಿರುವ ಮೂಲಭೂತ ಹಕ್ಕುಗಳು..."
-                  style={{ minHeight: '65px', fontSize: '13px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
+                  rows={2}
+                  placeholder="ಸಂವಿಧಾನವು ಪ್ರಜೆಗಳಿಗೆ ಒದಗಿಸಿರುವ ಮೂಲಭೂತ ಹಕ್ಕುಗಳು..."
+                  style={{ minHeight: '55px', fontSize: '12px', fontFamily: "'Noto Sans Kannada', sans-serif" }}
                 />
               </FormField>
 
-              {/* Scope & Active Switch */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', alignItems: 'center' }}>
-                <FormField label="Scope Type">
-                  <Select
-                    value={formScopeType}
-                    onChange={(e) => setFormScopeType(e.target.value as ExamSyllabusScopeType)}
-                    options={[
-                      { label: 'Global (Entire Exam)', value: 'GLOBAL' },
-                      { label: 'Stage Scope', value: 'STAGE' },
-                      { label: 'Paper Scope', value: 'PAPER' },
-                    ]}
-                    style={{ height: '38px' }}
-                  />
-                </FormField>
-
-                <div style={{ paddingTop: '16px' }}>
-                  <Switch
-                    checked={formIsActive}
-                    onChange={(val) => setFormIsActive(val)}
-                    label="Active Status"
-                  />
-                </div>
-              </div>
-
-              {/* Linked Resource Summary Cards */}
-              <div style={{ marginTop: '2px' }}>
-                <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', marginBottom: '6px' }}>
-                  Linked Resources & Content Metadata
-                </div>
-                <div className="linked-resources-grid">
-                  <div className="resource-card-summary">
-                    <span className="resource-card-label">Study Notes</span>
-                    <span className="resource-card-value">📄 24 Linked</span>
-                  </div>
-                  <div className="resource-card-summary">
-                    <span className="resource-card-label">MCQs</span>
-                    <span className="resource-card-value">📊 156 Linked</span>
-                  </div>
-                  <div className="resource-card-summary">
-                    <span className="resource-card-label">PYQs</span>
-                    <span className="resource-card-value">📑 48 Linked</span>
-                  </div>
-                  <div className="resource-card-summary">
-                    <span className="resource-card-label">Bilingual</span>
-                    <span className="resource-card-value" style={{ color: '#047857' }}>✓ Ready</span>
-                  </div>
-                </div>
+              {/* Active Switch */}
+              <div style={{ paddingTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Switch
+                  checked={formIsActive}
+                  onChange={(val) => setFormIsActive(val)}
+                  label="Active Status"
+                />
               </div>
 
               {/* Bottom Action Buttons */}
@@ -1157,10 +1105,10 @@ export const ExamSyllabusPage: React.FC = () => {
                   size="sm"
                   onClick={() => resetInspectorForm(null)}
                 >
-                  ✕ Clear / New Root
+                  ✕ Clear
                 </Button>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '6px' }}>
                   {selectedNode && (
                     <Button
                       type="button"
@@ -1168,7 +1116,7 @@ export const ExamSyllabusPage: React.FC = () => {
                       size="sm"
                       onClick={() => resetInspectorForm(selectedNode.id)}
                     >
-                      + Add Child Node
+                      + Child
                     </Button>
                   )}
 
@@ -1178,9 +1126,9 @@ export const ExamSyllabusPage: React.FC = () => {
                     size="sm"
                     isLoading={actionLoading}
                     disabled={actionLoading}
-                    leftIcon={<Save size={14} />}
+                    leftIcon={<Save size={13} />}
                   >
-                    {isCreatingNewNode ? '+ Create Node' : 'Save Node'}
+                    {isCreatingNewNode ? '+ Create' : 'Save'}
                   </Button>
                 </div>
               </div>
