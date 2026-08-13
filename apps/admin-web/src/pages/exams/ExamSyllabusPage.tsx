@@ -33,6 +33,7 @@ import {
   ArrowUp,
   ArrowDown,
   Info,
+  Edit,
 } from 'lucide-react';
 import './ExamSyllabusPage.css';
 
@@ -58,26 +59,24 @@ export const ExamSyllabusPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // 3-Dots Active Menu State
+  const [activeMenuNodeId, setActiveMenuNodeId] = useState<string | null>(null);
+
   // Selected Node State for Right-Side Inspector Form Panel
   const [selectedNode, setSelectedNode] = useState<ExamSyllabusNode | null>(null);
   const [isCreatingNewNode, setIsCreatingNewNode] = useState<boolean>(false);
 
-  // Inspector Form State
+  // Essential Inspector Form State
   const [formParentId, setFormParentId] = useState<string | null>(null);
   const [formCode, setFormCode] = useState('');
   const [formNodeType, setFormNodeType] = useState<ExamSyllabusNodeType>('SUBJECT');
   const [formScopeType, setFormScopeType] = useState<ExamSyllabusScopeType>('GLOBAL');
-  const [formExamStageId, setFormExamStageId] = useState<string>('');
-  const [formExamPaperId, setFormExamPaperId] = useState<string>('');
   const [formNameEn, setFormNameEn] = useState('');
   const [formNameKn, setFormNameKn] = useState('');
   const [formShortNameEn, setFormShortNameEn] = useState('');
   const [formShortNameKn, setFormShortNameKn] = useState('');
   const [formDescriptionEn, setFormDescriptionEn] = useState('');
   const [formDescriptionKn, setFormDescriptionKn] = useState('');
-  const [formOfficialTextEn, setFormOfficialTextEn] = useState('');
-  const [formOfficialTextKn, setFormOfficialTextKn] = useState('');
-  const [formSourceReference, setFormSourceReference] = useState('');
   const [formDisplayOrder, setFormDisplayOrder] = useState<number>(1);
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
 
@@ -89,6 +88,17 @@ export const ExamSyllabusPage: React.FC = () => {
   const [readinessFilter, setReadinessFilter] = useState<string>('ALL');
 
   const canManageSyllabus = true;
+
+  // Close 3-dots dropdown menu on outside click
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('.node-action-menu-container')) {
+        setActiveMenuNodeId(null);
+      }
+    };
+    document.addEventListener('click', handleOutsideClick);
+    return () => document.removeEventListener('click', handleOutsideClick);
+  }, []);
 
   // Load Exam Cycles list
   const loadExamCycles = useCallback(async () => {
@@ -203,22 +213,18 @@ export const ExamSyllabusPage: React.FC = () => {
   const populateInspectorForm = (node: ExamSyllabusNode) => {
     setSelectedNode(node);
     setIsCreatingNewNode(false);
+    setActiveMenuNodeId(null);
 
     setFormParentId(node.parentId || null);
     setFormCode(node.code);
     setFormNodeType(node.nodeType);
     setFormScopeType(node.scopeType || 'GLOBAL');
-    setFormExamStageId(node.examStageId || '');
-    setFormExamPaperId(node.examPaperId || '');
     setFormNameEn(node.nameEn);
     setFormNameKn(node.nameKn);
     setFormShortNameEn(node.shortNameEn || '');
     setFormShortNameKn(node.shortNameKn || '');
     setFormDescriptionEn(node.descriptionEn || '');
     setFormDescriptionKn(node.descriptionKn || '');
-    setFormOfficialTextEn(node.officialTextEn || '');
-    setFormOfficialTextKn(node.officialTextKn || '');
-    setFormSourceReference(node.sourceReference || '');
     setFormDisplayOrder(node.displayOrder || 1);
     setFormIsActive(node.isActive);
   };
@@ -227,6 +233,7 @@ export const ExamSyllabusPage: React.FC = () => {
   const resetInspectorForm = (parentId: string | null = null) => {
     setSelectedNode(null);
     setIsCreatingNewNode(true);
+    setActiveMenuNodeId(null);
 
     const parent = parentId ? nodes.find((n) => n.id === parentId) : null;
     const defaultType: ExamSyllabusNodeType = parent ? 'SECTION' : 'SUBJECT';
@@ -235,17 +242,12 @@ export const ExamSyllabusPage: React.FC = () => {
     setFormCode('');
     setFormNodeType(defaultType);
     setFormScopeType('GLOBAL');
-    setFormExamStageId('');
-    setFormExamPaperId('');
     setFormNameEn('');
     setFormNameKn('');
     setFormShortNameEn('');
     setFormShortNameKn('');
     setFormDescriptionEn('');
     setFormDescriptionKn('');
-    setFormOfficialTextEn('');
-    setFormOfficialTextKn('');
-    setFormSourceReference('');
     setFormDisplayOrder(1);
     setFormIsActive(true);
   };
@@ -340,17 +342,12 @@ export const ExamSyllabusPage: React.FC = () => {
         code: generatedCode,
         nodeType: formNodeType,
         scopeType: formScopeType,
-        examStageId: formScopeType === 'STAGE' ? formExamStageId || null : null,
-        examPaperId: formScopeType === 'PAPER' ? formExamPaperId || null : null,
         nameEn: formNameEn.trim(),
         nameKn: formNameKn.trim(),
         shortNameEn: formShortNameEn.trim() || undefined,
         shortNameKn: formShortNameKn.trim() || undefined,
         descriptionEn: formDescriptionEn.trim() || undefined,
         descriptionKn: formDescriptionKn.trim() || undefined,
-        officialTextEn: formOfficialTextEn.trim() || undefined,
-        officialTextKn: formOfficialTextKn.trim() || undefined,
-        sourceReference: formSourceReference.trim() || undefined,
         displayOrder: formDisplayOrder,
         isActive: formIsActive,
       };
@@ -371,15 +368,16 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
-  const handleDeleteSelectedNode = async () => {
-    if (!selectedNode || !selectedSyllabusId) return;
-    if (!window.confirm(`Are you sure you want to delete node '${selectedNode.nameEn}'?`)) return;
+  const handleDeleteNodeById = async (targetNode: ExamSyllabusNode) => {
+    if (!selectedSyllabusId) return;
+    setActiveMenuNodeId(null);
+    if (!window.confirm(`Are you sure you want to delete node '${targetNode.nameEn}'?`)) return;
 
     try {
       setActionLoading(true);
       setErrorMessage(null);
-      await examSyllabusApi.deleteNode(selectedSyllabusId, selectedNode.id);
-      setSuccessMessage(`Deleted node '${selectedNode.nameEn}'`);
+      await examSyllabusApi.deleteNode(selectedSyllabusId, targetNode.id);
+      setSuccessMessage(`Deleted node '${targetNode.nameEn}'`);
       await loadSyllabusDetails(selectedSyllabusId);
     } catch (err: any) {
       setErrorMessage(err.message || err.response?.data?.message || 'Failed to delete node');
@@ -388,25 +386,27 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
-  const handleMoveReorder = async (direction: 'up' | 'down') => {
-    if (!selectedNode || !selectedSyllabusId) return;
-    const siblingNodes = nodes.filter((n) => n.parentId === selectedNode.parentId);
+  const handleMoveNodeById = async (targetNode: ExamSyllabusNode, direction: 'up' | 'down') => {
+    if (!selectedSyllabusId) return;
+    setActiveMenuNodeId(null);
+
+    const siblingNodes = nodes.filter((n) => n.parentId === targetNode.parentId);
     siblingNodes.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
 
-    const currentIndex = siblingNodes.findIndex((n) => n.id === selectedNode.id);
+    const currentIndex = siblingNodes.findIndex((n) => n.id === targetNode.id);
     if (currentIndex === -1) return;
 
-    const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
-    if (targetIndex < 0 || targetIndex >= siblingNodes.length) return;
+    const swapIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    if (swapIndex < 0 || swapIndex >= siblingNodes.length) return;
 
-    const targetNode = siblingNodes[targetIndex];
+    const siblingToSwap = siblingNodes[swapIndex];
     try {
       setActionLoading(true);
-      await examSyllabusApi.updateNode(selectedSyllabusId, selectedNode.id, { displayOrder: targetNode.displayOrder });
-      await examSyllabusApi.updateNode(selectedSyllabusId, targetNode.id, { displayOrder: selectedNode.displayOrder });
+      await examSyllabusApi.updateNode(selectedSyllabusId, targetNode.id, { displayOrder: siblingToSwap.displayOrder });
+      await examSyllabusApi.updateNode(selectedSyllabusId, siblingToSwap.id, { displayOrder: targetNode.displayOrder });
       await loadSyllabusDetails(selectedSyllabusId);
     } catch (err: any) {
-      setErrorMessage('Failed to reorder nodes');
+      setErrorMessage('Failed to reorder node');
     } finally {
       setActionLoading(false);
     }
@@ -526,12 +526,13 @@ export const ExamSyllabusPage: React.FC = () => {
     });
   }, [nodes, searchQuery, nodeTypeFilter, scopeFilter, readinessFilter]);
 
-  // Render Waterfall Tree Row Item
+  // Render Waterfall Tree Row Item with Working Interactive 3-Dots Context Menu
   const renderWaterfallNodeItem = (node: ExamSyllabusNode) => {
     const children = filteredNodes.filter((n) => n.parentId === node.id);
     const hasChildren = children.length > 0;
     const isCollapsed = collapsedNodeIds.has(node.id);
     const isSelected = selectedNode?.id === node.id && !isCreatingNewNode;
+    const isMenuOpen = activeMenuNodeId === node.id;
     const autoNumber = nodeNumberMap.get(node.id) || `${node.displayOrder}`;
 
     const indentPx = Math.min(node.depth * 18, 72);
@@ -575,16 +576,67 @@ export const ExamSyllabusPage: React.FC = () => {
                 {children.length}
               </span>
             )}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                populateInspectorForm(node);
-              }}
-              className="waterfall-node-menu-btn"
-              title="Inspect Node Details"
-            >
-              ⋮
-            </button>
+
+            {/* Interactive 3 Dots Context Menu */}
+            <div className="node-action-menu-container" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setActiveMenuNodeId(isMenuOpen ? null : node.id)}
+                className="waterfall-node-menu-btn"
+                title="Node Action Menu"
+              >
+                ⋮
+              </button>
+
+              {isMenuOpen && (
+                <div className="tree-action-dropdown">
+                  <button
+                    type="button"
+                    onClick={() => populateInspectorForm(node)}
+                    className="tree-action-dropdown-item"
+                  >
+                    <Edit size={13} color="#084B7A" />
+                    <span>Edit Details</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => resetInspectorForm(node.id)}
+                    className="tree-action-dropdown-item"
+                  >
+                    <Plus size={13} color="#059669" />
+                    <span>Add Child Node</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleMoveNodeById(node, 'up')}
+                    className="tree-action-dropdown-item"
+                  >
+                    <ArrowUp size={13} />
+                    <span>Move Up</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleMoveNodeById(node, 'down')}
+                    className="tree-action-dropdown-item"
+                  >
+                    <ArrowDown size={13} />
+                    <span>Move Down</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteNodeById(node)}
+                    className="tree-action-dropdown-item danger"
+                  >
+                    <Trash2 size={13} />
+                    <span>Delete Node</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -815,7 +867,7 @@ export const ExamSyllabusPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={handleDeleteSelectedNode}
+                onClick={() => selectedNode && handleDeleteNodeById(selectedNode)}
                 disabled={!selectedNode}
                 leftIcon={<Trash2 size={14} color="#DC2626" />}
               >
@@ -825,7 +877,7 @@ export const ExamSyllabusPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handleMoveReorder('up')}
+                onClick={() => selectedNode && handleMoveNodeById(selectedNode, 'up')}
                 disabled={!selectedNode}
                 leftIcon={<ArrowUp size={14} />}
               >
@@ -835,7 +887,7 @@ export const ExamSyllabusPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handleMoveReorder('down')}
+                onClick={() => selectedNode && handleMoveNodeById(selectedNode, 'down')}
                 disabled={!selectedNode}
                 leftIcon={<ArrowDown size={14} />}
               >
@@ -954,7 +1006,7 @@ export const ExamSyllabusPage: React.FC = () => {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Node Details Inspector & Form Panel */}
+          {/* RIGHT COLUMN: Node Details Inspector & Form Panel (Essential Fields Only) */}
           <div className="node-details-inspector-panel">
             <div className="inspector-header">
               <div className="inspector-title-group">
@@ -989,7 +1041,7 @@ export const ExamSyllabusPage: React.FC = () => {
                   />
                 </FormField>
 
-                <FormField label="Display Order ⓘ">
+                <FormField label="Display Order">
                   <Input
                     type="number"
                     min={1}
@@ -1000,7 +1052,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 </FormField>
               </div>
 
-              {/* Node Type, Auto Number / Code & English Title */}
+              {/* Node Type, Auto Code / Number & English Title */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: '12px' }}>
                 <FormField label="Node Type *" required>
                   <Select
@@ -1106,7 +1158,7 @@ export const ExamSyllabusPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Target Image Row 7: Linked Summary Resource Cards Grid */}
+              {/* Linked Resource Summary Cards */}
               <div style={{ marginTop: '4px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', marginBottom: '6px' }}>
                   Linked Resources & Content Metadata
