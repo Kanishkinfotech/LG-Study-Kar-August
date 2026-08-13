@@ -21,12 +21,8 @@ import {
   Bell,
   HelpCircle as HelpIcon,
   PlusCircle,
-  Layers,
-  FileText,
   ListTree,
   FolderTree,
-  CheckSquare,
-  History,
 } from 'lucide-react';
 import { SearchInput, DropdownMenu } from '@study-karnataka/ui';
 import { PermissionKey } from '@study-karnataka/shared-types';
@@ -55,10 +51,6 @@ export const STUDY_MATERIALS_SUBMENU = [
   { name: 'All Content', path: '/study-materials', icon: BookOpen, permission: 'study_materials.view' as PermissionKey },
   { name: 'Add Content', path: '/study-materials/new', icon: PlusCircle, permission: 'study_materials.create' as PermissionKey },
   { name: 'Categories', path: '/study-materials/categories', icon: FolderTree, permission: 'academic_taxonomy.manage' as PermissionKey },
-  { name: 'Bulk Import', path: '/study-materials/bulk-import', icon: FileText, permission: 'study_materials.view' as PermissionKey },
-  { name: 'Review Queue', path: '/study-materials/review-queue', icon: CheckSquare, permission: 'study_materials.view' as PermissionKey },
-  { name: 'Content Dashboard', path: '/study-materials/content-dashboard', icon: Layers, permission: 'study_materials.view' as PermissionKey },
-  { name: 'Content Reports', path: '/study-materials/content-reports', icon: History, permission: 'study_materials.view' as PermissionKey },
 ];
 
 export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
