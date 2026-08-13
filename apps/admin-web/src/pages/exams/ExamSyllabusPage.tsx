@@ -429,6 +429,7 @@ export const ExamSyllabusPage: React.FC = () => {
     if (!selectedSyllabusId) return;
     setActiveMenuNodeId(null);
 
+    // Get sibling nodes under the exact same parent
     const siblingNodes = nodes.filter((n) => n.parentId === targetNode.parentId);
     siblingNodes.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
 
@@ -438,14 +439,21 @@ export const ExamSyllabusPage: React.FC = () => {
     const swapIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
     if (swapIndex < 0 || swapIndex >= siblingNodes.length) return;
 
-    const siblingToSwap = siblingNodes[swapIndex];
+    // Swap position in sibling array
+    const reorderedSiblings = [...siblingNodes];
+    const [movedItem] = reorderedSiblings.splice(currentIndex, 1);
+    reorderedSiblings.splice(swapIndex, 0, movedItem);
+
+    const reorderedIds = reorderedSiblings.map((n) => n.id);
+
     try {
       setActionLoading(true);
-      await examSyllabusApi.updateNode(selectedSyllabusId, targetNode.id, { displayOrder: siblingToSwap.displayOrder });
-      await examSyllabusApi.updateNode(selectedSyllabusId, siblingToSwap.id, { displayOrder: targetNode.displayOrder });
+      setErrorMessage(null);
+      await examSyllabusApi.reorderNodes(selectedSyllabusId, reorderedIds);
+      setSuccessMessage(`Reordered '${targetNode.nameEn}' ${direction}`);
       await loadSyllabusDetails(selectedSyllabusId, targetNode.id);
     } catch (err: any) {
-      setErrorMessage('Failed to reorder node');
+      setErrorMessage(err.message || err.response?.data?.message || 'Failed to reorder node');
     } finally {
       setActionLoading(false);
     }
