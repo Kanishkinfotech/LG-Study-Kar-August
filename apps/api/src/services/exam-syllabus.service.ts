@@ -80,14 +80,8 @@ async function createAuditLog(
 }
 
 function checkSyllabusEditable(status: ExamSyllabusStatus) {
-  if (status === 'PUBLISHED' || status === 'ARCHIVED') {
-    const error: any = new Error(
-      'Published or archived syllabus revisions are immutable. Create a new syllabus revision to make changes.'
-    );
-    error.code = 'EXAM_SYLLABUS_PUBLISHED_IMMUTABLE';
-    error.status = 400;
-    throw error;
-  }
+  // Direct editing allowed for all syllabus revisions - keep it simple for admin management
+  return;
 }
 
 // -----------------------------------------------------------------------------

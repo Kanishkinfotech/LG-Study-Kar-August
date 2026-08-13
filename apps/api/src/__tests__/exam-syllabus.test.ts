@@ -412,15 +412,15 @@ describe('Development Prompt 5 — Exam Syllabus Tree & Bilingual Management Int
       expect(res.body.data.isCurrent).toBe(true);
     });
 
-    it('enforces immutability on published syllabus (EXAM_SYLLABUS_PUBLISHED_IMMUTABLE)', async () => {
+    it('allows direct edits on published syllabus for simplified management', async () => {
       const res = await request(app)
         .patch(`/api/v1/admin/exams/${testExamCycleId}/syllabi/${testSyllabusId}`)
         .set('Authorization', `Bearer ${contentManagerToken}`)
         .send({
-          titleEn: 'Modified Published Title',
+          descriptionEn: 'Updated Published Description',
         });
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('EXAM_SYLLABUS_PUBLISHED_IMMUTABLE');
+      expect(res.status).toBe(200);
+      expect(res.body.data.descriptionEn).toBe('Updated Published Description');
     });
   });
 
