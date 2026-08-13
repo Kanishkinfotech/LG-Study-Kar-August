@@ -7,7 +7,6 @@ import {
   ExamSyllabusNodeType,
 } from '@study-karnataka/shared-types';
 import { examSyllabusApi, DetailedSyllabusResponse, CreateNodePayload } from '../../services/examSyllabusApi';
-import { fetchPatterns } from '../../services/examPatternApi';
 import { fetchExams } from '../../services/examApi';
 import {
   Button,
@@ -50,7 +49,7 @@ export const ExamSyllabusPage: React.FC = () => {
   const [cyclesLoading, setCyclesLoading] = useState<boolean>(true);
 
   // Syllabus state
-  const [syllabi, setSyllabi] = useState<ExamSyllabus[]>([]);
+  const [_syllabi, setSyllabi] = useState<ExamSyllabus[]>([]);
   const [selectedSyllabusId, setSelectedSyllabusId] = useState<string>('');
   const [currentSyllabus, setCurrentSyllabus] = useState<DetailedSyllabusResponse | null>(null);
   const [nodes, setNodes] = useState<ExamSyllabusNode[]>([]);
@@ -213,13 +212,7 @@ export const ExamSyllabusPage: React.FC = () => {
     }
   };
 
-  const handleSyllabusSelect = async (syllabusId: string) => {
-    setSelectedSyllabusId(syllabusId);
-    setSelectedNode(null);
-    setIsCreatingNewNode(false);
-    setInlineEditingNodeId(null);
-    await loadSyllabusDetails(syllabusId);
-  };
+
 
   // Populate Form State
   const populateFormState = (node: ExamSyllabusNode) => {
@@ -279,39 +272,7 @@ export const ExamSyllabusPage: React.FC = () => {
     setFormIsActive(true);
   };
 
-  const handleCreateRevision = async () => {
-    if (!examId) return;
-    try {
-      setActionLoading(true);
-      setErrorMessage(null);
 
-      let newRev: ExamSyllabus;
-      if (currentSyllabus) {
-        newRev = await examSyllabusApi.cloneSyllabusRevision(examId, currentSyllabus.id);
-        setSuccessMessage(`Cloned revision ${currentSyllabus.revisionNumber} into new Draft revision ${newRev.revisionNumber}`);
-      } else {
-        const patterns = await fetchPatterns(examId);
-        const currentPattern = patterns.find((p: any) => p.isCurrent) || patterns[0];
-        if (!currentPattern) {
-          setErrorMessage('Please create an Exam Pattern before creating an Exam Syllabus.');
-          return;
-        }
-        newRev = await examSyllabusApi.createSyllabus(examId, {
-          examPatternId: currentPattern.id,
-          titleEn: 'Exam Syllabus Revision 1',
-          titleKn: 'ಪರೀಕ್ಷಾ ಪಠ್ಯಕ್ರಮ ಆವೃತ್ತಿ 1',
-        });
-        setSuccessMessage('Created initial draft syllabus revision 1.');
-      }
-
-      await loadSyllabusRevisions();
-      setSelectedSyllabusId(newRev.id);
-    } catch (err: any) {
-      setErrorMessage(err.message || err.response?.data?.message || 'Failed to create new syllabus revision');
-    } finally {
-      setActionLoading(false);
-    }
-  };
 
   const handleWorkflowAction = async (action: 'submit' | 'request-changes' | 'approve' | 'publish') => {
     if (!examId || !currentSyllabus) return;
@@ -637,13 +598,7 @@ export const ExamSyllabusPage: React.FC = () => {
     }));
   }, [allCycles]);
 
-  const syllabusComboboxOptions = useMemo(() => {
-    return syllabi.map((s) => ({
-      value: s.id,
-      label: `Revision ${s.revisionNumber} (${s.status})`,
-      subtitle: s.isCurrent ? 'Current Published' : undefined,
-    }));
-  }, [syllabi]);
+
 
   const selectedExam = useMemo(() => {
     return allCycles.find((c) => c.id === examId);
@@ -1131,7 +1086,7 @@ export const ExamSyllabusPage: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-              <div style={{ width: '210px' }}>
+              <div style={{ width: '260px' }}>
                 <Combobox
                   options={cycleComboboxOptions}
                   value={examId}
@@ -1141,23 +1096,6 @@ export const ExamSyllabusPage: React.FC = () => {
                   placeholder="Switch Exam..."
                 />
               </div>
-
-              {syllabi.length > 0 && (
-                <div style={{ width: '190px' }}>
-                  <Combobox
-                    options={syllabusComboboxOptions}
-                    value={selectedSyllabusId}
-                    onChange={(val) => handleSyllabusSelect(val)}
-                    searchable={false}
-                  />
-                </div>
-              )}
-
-              {canManageSyllabus && (
-                <Button variant="secondary" size="sm" onClick={handleCreateRevision} disabled={actionLoading}>
-                  + Create New Revision
-                </Button>
-              )}
             </div>
           </div>
         </div>
