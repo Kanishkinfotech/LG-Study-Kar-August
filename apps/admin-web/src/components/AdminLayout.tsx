@@ -23,6 +23,9 @@ import {
   PlusCircle,
   ListTree,
   FolderTree,
+  UploadCloud,
+  Layers,
+  Award,
 } from 'lucide-react';
 import { SearchInput, DropdownMenu } from '@study-karnataka/ui';
 import { PermissionKey } from '@study-karnataka/shared-types';
@@ -53,6 +56,16 @@ export const STUDY_MATERIALS_SUBMENU = [
   { name: 'Categories', path: '/study-materials/categories', icon: FolderTree, permission: 'academic_taxonomy.manage' as PermissionKey },
 ];
 
+export const MCQ_SUBMENU = [
+  { name: 'Question Library', path: '/mcq-library', icon: HelpCircle, permission: 'mcq_tests.view' as PermissionKey },
+  { name: 'Add MCQ', path: '/mcq-library/new', icon: PlusCircle, permission: 'mcq.create' as PermissionKey },
+  { name: 'Bulk Import', path: '/mcq-library/bulk-import', icon: UploadCloud, permission: 'mcq.create' as PermissionKey },
+  { name: 'Mock Tests', path: '/mcq-library/tests', icon: BookOpen, permission: 'tests.view' as PermissionKey },
+  { name: 'Create Test', path: '/mcq-library/tests/new', icon: PlusCircle, permission: 'tests.create' as PermissionKey },
+  { name: 'Test Series', path: '/mcq-library/test-series', icon: Layers, permission: 'test_series.view' as PermissionKey },
+  { name: 'Ranked Tests', path: '/mcq-library/ranked-tests', icon: Award, permission: 'ranked_tests.view' as PermissionKey },
+];
+
 export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard, permission: 'dashboard.view' },
   {
@@ -69,7 +82,13 @@ export const ALL_ADMIN_MENU_ITEMS: MenuItem[] = [
     permission: 'study_materials.view',
     subItems: STUDY_MATERIALS_SUBMENU,
   },
-  { name: 'MCQ Library & Tests', path: '/mcq-library', icon: HelpCircle, permission: 'mcq_tests.view' },
+  {
+    name: 'MCQ Library & Tests',
+    path: '/mcq-library',
+    icon: HelpCircle,
+    permission: 'mcq_tests.view',
+    subItems: MCQ_SUBMENU,
+  },
   { name: 'Study Plans', path: '/study-plans', icon: CalendarCheck, permission: 'study_plans.view' },
   { name: 'Students', path: '/students', icon: Users, permission: 'students.view' },
   { name: 'Current Affairs', path: '/current-affairs', icon: Newspaper, permission: 'current_affairs.view' },
@@ -87,14 +106,17 @@ export const AdminLayout: React.FC = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [manualExamsOpen, setManualExamsOpen] = useState<boolean | null>(null);
   const [manualStudyMaterialsOpen, setManualStudyMaterialsOpen] = useState<boolean | null>(null);
+  const [manualMcqOpen, setManualMcqOpen] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
   const isExamsActive = location.pathname.startsWith('/exams');
   const isStudyMaterialsActive = location.pathname.startsWith('/study-materials');
+  const isMcqActive = location.pathname.startsWith('/mcq-library');
 
-  const isExamsOpen = manualExamsOpen !== null ? manualExamsOpen : isExamsActive || (!isStudyMaterialsActive && true);
+  const isExamsOpen = manualExamsOpen !== null ? manualExamsOpen : isExamsActive || (!isStudyMaterialsActive && !isMcqActive && true);
   const isStudyMaterialsOpen = manualStudyMaterialsOpen !== null ? manualStudyMaterialsOpen : isStudyMaterialsActive;
+  const isMcqOpen = manualMcqOpen !== null ? manualMcqOpen : isMcqActive;
 
   // Load user from localStorage
   const storedUserRaw = localStorage.getItem('admin_user');
@@ -166,10 +188,19 @@ export const AdminLayout: React.FC = () => {
 
             if (hasSubItems && !isCollapsed) {
               const visibleSubItems = item.subItems?.filter((sub) => hasPermission(sub.permission)) || [];
-              const isOpen = item.name === 'Exams' ? isExamsOpen : item.name === 'Study Materials' ? isStudyMaterialsOpen : true;
+              const isOpen =
+                item.name === 'Exams'
+                  ? isExamsOpen
+                  : item.name === 'Study Materials'
+                  ? isStudyMaterialsOpen
+                  : item.name === 'MCQ Library & Tests'
+                  ? isMcqOpen
+                  : true;
+
               const toggleOpen = () => {
                 if (item.name === 'Exams') setManualExamsOpen(!isExamsOpen);
                 else if (item.name === 'Study Materials') setManualStudyMaterialsOpen(!isStudyMaterialsOpen);
+                else if (item.name === 'MCQ Library & Tests') setManualMcqOpen(!isMcqOpen);
               };
 
               return (

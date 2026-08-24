@@ -131,3 +131,7 @@ export * from './exam-syllabus';
 export * from './exam-analytics';
 export * from './academic-taxonomy';
 export * from './study-material';
+export * from './mcq';
+export * from './test';
+export * from './test-series';
+export * from './ranked-test';

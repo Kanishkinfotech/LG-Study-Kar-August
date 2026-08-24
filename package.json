@@ -17,6 +17,7 @@
     "db:migrate:dev": "pnpm --filter @study-karnataka/database db:migrate:dev",
     "db:migrate:deploy": "pnpm --filter @study-karnataka/database db:migrate:deploy",
     "db:seed": "pnpm --filter @study-karnataka/database db:seed",
+    "db:seed:mcq-demo": "pnpm --filter @study-karnataka/database db:seed:mcq-demo",
     "db:seed:demo": "pnpm --filter @study-karnataka/database db:seed:demo",
     "db:demo:cleanup": "pnpm --filter @study-karnataka/database db:demo:cleanup",
     "db:seed:syllabus-demo": "pnpm --filter @study-karnataka/database db:seed:syllabus-demo",

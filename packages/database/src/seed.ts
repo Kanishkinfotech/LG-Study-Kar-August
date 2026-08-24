@@ -120,4 +120,68 @@ export async function seedDatabase() {
       updatedByAdminId: adminUser.id,
     },
   });
+
+  // 6. Seed Baseline Taxonomy
+  let polityCat = await prisma.academicCategory.findFirst({
+    where: { OR: [{ code: 'POLITY' }, { slugEn: 'indian-polity' }] },
+  });
+  if (!polityCat) {
+    polityCat = await prisma.academicCategory.create({
+      data: {
+        code: 'POLITY',
+        nameEn: 'Indian Polity & Governance',
+        nameKn: 'ಭಾರತೀಯ ರಾಜಕೀಯ ಮತ್ತು ಆಡಳಿತ',
+        slugEn: 'indian-polity',
+        slugKn: 'indian-polity-kn',
+      },
+    });
+  }
+
+  let politySub = await prisma.academicSubcategory.findFirst({
+    where: { categoryId: polityCat.id, code: 'FUNDAMENTAL_RIGHTS' },
+  });
+  if (!politySub) {
+    politySub = await prisma.academicSubcategory.create({
+      data: {
+        categoryId: polityCat.id,
+        code: 'FUNDAMENTAL_RIGHTS',
+        nameEn: 'Fundamental Rights',
+        nameKn: 'ಮೂಲಭೂತ ಹಕ್ಕುಗಳು',
+        slugEn: 'fundamental-rights',
+        slugKn: 'fundamental-rights-kn',
+      },
+    });
+  }
+
+  let historyCat = await prisma.academicCategory.findFirst({
+    where: { OR: [{ code: 'HISTORY' }, { slugEn: 'karnataka-history' }] },
+  });
+  if (!historyCat) {
+    historyCat = await prisma.academicCategory.create({
+      data: {
+        code: 'HISTORY',
+        nameEn: 'Karnataka History & Heritage',
+        nameKn: 'ಕರ್ನಾಟಕದ ಇತಿಹಾಸ ಮತ್ತು ಪರಂಪರೆ',
+        slugEn: 'karnataka-history',
+        slugKn: 'karnataka-history-kn',
+      },
+    });
+  }
+
+  let historySub = await prisma.academicSubcategory.findFirst({
+    where: { categoryId: historyCat.id, code: 'UNIFICATION' },
+  });
+  if (!historySub) {
+    historySub = await prisma.academicSubcategory.create({
+      data: {
+        categoryId: historyCat.id,
+        code: 'UNIFICATION',
+        nameEn: 'Unification of Karnataka',
+        nameKn: 'ಕರ್ನಾಟಕ ಏಕೀಕರಣ',
+        slugEn: 'karnataka-unification',
+        slugKn: 'karnataka-unification-kn',
+      },
+    });
+  }
+
 }

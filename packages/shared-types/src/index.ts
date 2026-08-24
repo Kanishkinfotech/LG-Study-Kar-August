@@ -33,6 +33,24 @@ export type PermissionKey =
   | 'exams.analytics.view'
   | 'study_materials.view'
   | 'mcq_tests.view'
+  | 'test_series.view'
+  | 'test_series.create'
+  | 'test_series.edit'
+  | 'test_series.submit_review'
+  | 'test_series.review'
+  | 'test_series.approve'
+  | 'test_series.publish'
+  | 'test_series.archive'
+  | 'ranked_tests.view'
+  | 'ranked_tests.create'
+  | 'ranked_tests.edit'
+  | 'ranked_tests.activate'
+  | 'ranked_tests.close'
+  | 'ranked_tests.attempts.view'
+  | 'ranked_tests.attempts.invalidate'
+  | 'ranked_tests.results.generate'
+  | 'ranked_tests.results.publish'
+  | 'ranked_tests.archive'
   | 'study_plans.view'
   | 'students.view'
   | 'current_affairs.view'
@@ -58,8 +76,26 @@ export type PermissionKey =
   | 'study_materials.approve'
   | 'study_materials.publish'
   | 'study_materials.access.manage'
+  | 'tests.view'
+  | 'tests.create'
+  | 'tests.edit'
+  | 'tests.submit_review'
+  | 'tests.review'
+  | 'tests.approve'
+  | 'tests.publish'
+  | 'tests.archive'
   | 'study_materials.access.preview'
-  | 'study_materials.access.override';
+  | 'study_materials.access.override'
+  | 'mcq.view'
+  | 'mcq.create'
+  | 'mcq.edit'
+  | 'mcq.submit_review'
+  | 'mcq.review'
+  | 'mcq.approve'
+  | 'mcq.archive'
+  | 'performance_analytics.view'
+  | 'student_performance.view'
+  | 'performance_analytics.rebuild';
 
 export interface StudentLanguagePreference {
   language: PreparationLanguage;
@@ -236,3 +272,9 @@ export * from './exam-syllabus.types';
 export * from './exam-analytics.types';
 export * from './academic-taxonomy.types';
 export * from './study-material.types';
+export * from './mcq.types';
+export * from './test.types';
+export * from './test-series.types';
+export * from './ranked-test.types';
+export * from './topic-practice.types';
+export * from './performance-analytics.types';

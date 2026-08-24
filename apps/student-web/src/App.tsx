@@ -11,6 +11,24 @@ import {
   EmptyState,
 } from '@study-karnataka/ui';
 import { isMinor } from '@study-karnataka/validation';
+import { StudentRankedTestListPage } from './pages/ranked-tests/StudentRankedTestListPage';
+import { StudentPreStartPage } from './pages/ranked-tests/StudentPreStartPage';
+import { StudentAttemptPage } from './pages/ranked-tests/StudentAttemptPage';
+import { StudentPostSubmitPage } from './pages/ranked-tests/StudentPostSubmitPage';
+import { StudentResultPage } from './pages/ranked-tests/StudentResultPage';
+import { StudentSolutionReviewPage } from './pages/ranked-tests/StudentSolutionReviewPage';
+import { PracticeHomePage } from './pages/practice/PracticeHomePage';
+import { PracticeConfigurePage } from './pages/practice/PracticeConfigurePage';
+import { PracticeSessionPage } from './pages/practice/PracticeSessionPage';
+import { PracticeSummaryPage } from './pages/practice/PracticeSummaryPage';
+import { PracticeHistoryPage } from './pages/practice/PracticeHistoryPage';
+import { WeakAreasPage } from './pages/practice/WeakAreasPage';
+import { IncorrectQuestionsPage } from './pages/practice/IncorrectQuestionsPage';
+import { StudentResultsPage } from './pages/performance/StudentResultsPage';
+import { StudentPerformanceDashboardPage } from './pages/performance/StudentPerformanceDashboardPage';
+import { CategoryPerformanceDetailPage } from './pages/performance/CategoryPerformanceDetailPage';
+import { StudentWeakAreasPage } from './pages/performance/StudentWeakAreasPage';
+import { FrequentlyWrongQuestionsPage } from './pages/performance/FrequentlyWrongQuestionsPage';
 
 // Protected Route Component
 const ProtectedStudentRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -629,14 +647,17 @@ const StudentDashboardPage: React.FC = () => {
           </Card>
 
           {/* Academic Modules Placeholder Card */}
-          <Card title="Academic Preparation Modules" subtitle="Scope Boundary — Prompt 2 Baseline">
+          <Card title="Topic Practice & Learning Engine" subtitle="Continuous Practice & Weak-Area Mastery">
             <p style={{ fontSize: '14px', color: '#64748B', margin: '0 0 16px 0' }}>
-              Exams, Study Materials, MCQ Bank, and Study Plans will be unlocked in upcoming prompts.
+              Personalized non-ranked topic practice, instant bilingual explanations, and dynamic weak-area repetition.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <Badge label="Exams & Syllabus (Prompt 3)" variant="neutral" />
-              <Badge label="Study Materials (Prompt 4)" variant="neutral" />
-              <Badge label="MCQ Bank & Tests (Prompt 5)" variant="neutral" />
+              <Button variant="primary" size="md" onClick={() => navigate('/practice')}>
+                Open Topic Practice Engine →
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => navigate('/ranked-tests')}>
+                Go to Ranked Tests
+              </Button>
             </div>
           </Card>
         </div>
@@ -654,6 +675,150 @@ export const App: React.FC = () => (
         element={
           <ProtectedStudentRoute>
             <StudentDashboardPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/ranked-tests"
+        element={
+          <ProtectedStudentRoute>
+            <StudentRankedTestListPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/ranked-tests/:id"
+        element={
+          <ProtectedStudentRoute>
+            <StudentPreStartPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/ranked-tests/:id/attempt"
+        element={
+          <ProtectedStudentRoute>
+            <StudentAttemptPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/ranked-tests/:id/submitted"
+        element={
+          <ProtectedStudentRoute>
+            <StudentPostSubmitPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/ranked-tests/:id/result"
+        element={
+          <ProtectedStudentRoute>
+            <StudentResultPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/ranked-tests/:id/result/review"
+        element={
+          <ProtectedStudentRoute>
+            <StudentSolutionReviewPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/practice"
+        element={
+          <ProtectedStudentRoute>
+            <PracticeHomePage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/practice/configure"
+        element={
+          <ProtectedStudentRoute>
+            <PracticeConfigurePage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/practice/session/:id"
+        element={
+          <ProtectedStudentRoute>
+            <PracticeSessionPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/practice/session/:id/summary"
+        element={
+          <ProtectedStudentRoute>
+            <PracticeSummaryPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/practice/history"
+        element={
+          <ProtectedStudentRoute>
+            <PracticeHistoryPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/practice/weak-areas"
+        element={
+          <ProtectedStudentRoute>
+            <WeakAreasPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/practice/incorrect"
+        element={
+          <ProtectedStudentRoute>
+            <IncorrectQuestionsPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/results"
+        element={
+          <ProtectedStudentRoute>
+            <StudentResultsPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/performance"
+        element={
+          <ProtectedStudentRoute>
+            <StudentPerformanceDashboardPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/performance/category/:id"
+        element={
+          <ProtectedStudentRoute>
+            <CategoryPerformanceDetailPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/performance/weak-areas"
+        element={
+          <ProtectedStudentRoute>
+            <StudentWeakAreasPage />
+          </ProtectedStudentRoute>
+        }
+      />
+      <Route
+        path="/performance/questions/frequently-wrong"
+        element={
+          <ProtectedStudentRoute>
+            <FrequentlyWrongQuestionsPage />
           </ProtectedStudentRoute>
         }
       />

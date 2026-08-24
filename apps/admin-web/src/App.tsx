@@ -19,9 +19,21 @@ import { ReviewQueuePage } from './pages/study-materials/ReviewQueuePage';
 import { ReviewScreenPage } from './pages/study-materials/ReviewScreenPage';
 import { InternalPreviewPage } from './pages/study-materials/InternalPreviewPage';
 import { StudyMaterialsPlaceholder } from './pages/study-materials/StudyMaterialsPlaceholder';
+import { McqLibraryPage } from './pages/mcq/McqLibraryPage';
+import { McqFormPage } from './pages/mcq/McqFormPage';
+import { McqBulkImportPage } from './pages/mcq/McqBulkImportPage';
+import { TestListPage } from './pages/mcq/TestListPage';
+import { TestFormPage } from './pages/mcq/TestFormPage';
+import { TestSeriesListPage } from './pages/test-series/TestSeriesListPage';
+import { CreateTestSeriesPage } from './pages/test-series/CreateTestSeriesPage';
+import { TestSeriesDetailPage } from './pages/test-series/TestSeriesDetailPage';
+import { RankedTestListPage } from './pages/ranked-tests/RankedTestListPage';
+import { CreateRankedTestPage } from './pages/ranked-tests/CreateRankedTestPage';
+import { RankedTestDetailPage } from './pages/ranked-tests/RankedTestDetailPage';
+import { AdminTopicPracticeConfigPage } from './pages/mcq/AdminTopicPracticeConfigPage';
+import { AdminPerformanceAnalyticsPage } from './pages/students/AdminPerformanceAnalyticsPage';
 import {
   DashboardPage,
-  McqLibraryPage,
   StudyPlansPage,
   StudentsPage,
   CurrentAffairsPage,
@@ -105,10 +117,24 @@ export const App: React.FC = () => (
         <Route path="study-materials/content-dashboard" element={<StudyMaterialsPlaceholder />} />
         <Route path="study-materials/content-reports" element={<StudyMaterialsPlaceholder />} />
 
-        {/* Other Modules */}
+        {/* MCQ Library Domain Routes */}
         <Route path="mcq-library" element={<McqLibraryPage />} />
+        <Route path="mcq-library/new" element={<McqFormPage />} />
+        <Route path="mcq-library/bulk-import" element={<McqBulkImportPage />} />
+        <Route path="mcq-library/tests" element={<TestListPage />} />
+        <Route path="mcq-library/tests/new" element={<TestFormPage />} />
+        <Route path="mcq-library/tests/:id/edit" element={<TestFormPage />} />
+        <Route path="mcq-library/test-series" element={<TestSeriesListPage />} />
+        <Route path="mcq-library/test-series/new" element={<CreateTestSeriesPage />} />
+        <Route path="mcq-library/test-series/:id" element={<TestSeriesDetailPage />} />
+        <Route path="mcq-library/ranked-tests" element={<RankedTestListPage />} />
+        <Route path="mcq-library/ranked-tests/new" element={<CreateRankedTestPage />} />
+        <Route path="mcq-library/ranked-tests/:id" element={<RankedTestDetailPage />} />
+        <Route path="mcq-library/topic-practice" element={<AdminTopicPracticeConfigPage />} />
+        <Route path="mcq-library/:id/edit" element={<McqFormPage />} />
         <Route path="study-plans" element={<StudyPlansPage />} />
         <Route path="students" element={<StudentsPage />} />
+        <Route path="students/performance" element={<AdminPerformanceAnalyticsPage />} />
         <Route path="current-affairs" element={<CurrentAffairsPage />} />
         <Route path="quick-revision" element={<QuickRevisionPage />} />
         <Route path="subscriptions" element={<SubscriptionsPage />} />

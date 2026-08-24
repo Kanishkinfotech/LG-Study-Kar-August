@@ -68,6 +68,13 @@ model User {
   studentProfile   StudentProfile?
   sessions         UserSession[]
   guardianConsents GuardianConsent[]
+  rankedAttempts   RankedAttempt[]
+  rankedResults    RankedResult[]
+  practiceSessions          PracticeSession[]
+  mcqPracticeHistories      StudentMcqPracticeHistory[]
+  taxonomyPracticeStats     StudentTaxonomyPracticeStats[]
+  performanceEvents         StudentPerformanceEvent[]
+  taxonomyPerformances      StudentTaxonomyPerformance[]
 
   @@map("users")
 }
@@ -387,6 +394,9 @@ model ExamCycle {
   seo               ExamSEO?
   patterns          ExamPattern[]
   syllabi           ExamSyllabus[]
+  mcqQuestions      McqQuestion[]
+  mockTests         MockTest[]
+  testSeries        TestSeries[]
 
   @@unique([programmeId, cycleCode])
   @@index([status, visibility])
@@ -631,6 +641,8 @@ model ExamStage {
   papers         ExamPaper[]
   importantDates ExamImportantDate[]
   syllabusNodes  ExamSyllabusNode[]
+  mockTests      MockTest[]
+  testSeries     TestSeries[]
 
   @@unique([examPatternId, code])
   @@unique([examPatternId, displayOrder])
@@ -676,6 +688,8 @@ model ExamPaper {
   examStage     ExamStage          @relation(fields: [examStageId], references: [id], onDelete: Cascade)
   sections      ExamPaperSection[]
   syllabusNodes ExamSyllabusNode[]
+  mockTests     MockTest[]
+  testSeries    TestSeries[]
 
   @@unique([examStageId, code])
   @@unique([examStageId, displayOrder])
@@ -831,6 +845,7 @@ model ExamSyllabusNode {
   children     ExamSyllabusNode[] @relation("SyllabusNodeHierarchy")
   examStage    ExamStage?         @relation(fields: [examStageId], references: [id], onDelete: SetNull)
   examPaper    ExamPaper?         @relation(fields: [examPaperId], references: [id], onDelete: SetNull)
+  mcqQuestions McqQuestion[]
 
   @@unique([examSyllabusId, code])
   @@index([examSyllabusId])
@@ -867,6 +882,11 @@ model AcademicCategory {
 
   subcategories         AcademicSubcategory[]
   studyMaterialMappings StudyMaterialTaxonomyMapping[]
+  mcqQuestions          McqQuestion[]
+  testDistributions     TestCategoryDistribution[]
+  topicPracticeConfigs  TopicPracticeConfig[]
+  practiceSessions      PracticeSession[]
+  taxonomyPracticeStats StudentTaxonomyPracticeStats[]
 
   @@index([code])
   @@index([isActive, displayOrder])
@@ -896,6 +916,11 @@ model AcademicSubcategory {
   category              AcademicCategory               @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   topics                AcademicTopic[]
   studyMaterialMappings StudyMaterialTaxonomyMapping[]
+  mcqQuestions          McqQuestion[]
+  testDistributions     TestSubcategoryDistribution[]
+  topicPracticeConfigs  TopicPracticeConfig[]
+  practiceSessions      PracticeSession[]
+  taxonomyPracticeStats StudentTaxonomyPracticeStats[]
 
   @@unique([categoryId, code])
   @@unique([categoryId, slugEn])
@@ -928,6 +953,10 @@ model AcademicTopic {
   subcategory           AcademicSubcategory            @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
   knowledgeAreas        AcademicKnowledgeArea[]
   studyMaterialMappings StudyMaterialTaxonomyMapping[]
+  mcqQuestions          McqQuestion[]
+  topicPracticeConfigs  TopicPracticeConfig[]
+  practiceSessions      PracticeSession[]
+  taxonomyPracticeStats StudentTaxonomyPracticeStats[]
 
   @@unique([subcategoryId, code])
   @@unique([subcategoryId, slugEn])
@@ -959,6 +988,10 @@ model AcademicKnowledgeArea {
 
   topic                 AcademicTopic                  @relation(fields: [topicId], references: [id], onDelete: Cascade)
   studyMaterialMappings StudyMaterialTaxonomyMapping[]
+  mcqQuestions          McqQuestion[]
+  topicPracticeConfigs  TopicPracticeConfig[]
+  practiceSessions      PracticeSession[]
+  taxonomyPracticeStats StudentTaxonomyPracticeStats[]
 
   @@unique([topicId, code])
   @@unique([topicId, slugEn])
@@ -1219,5 +1252,883 @@ model StudyMaterialTaxonomyMapping {
   @@index([knowledgeAreaId])
   @@index([studyMaterialId, isPrimary])
   @@map("study_material_taxonomy_mappings")
+}
+
+// ==========================================
+// MCQ Question Bank & Mock Test Series Domain
+// ==========================================
+
+enum McqDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum McqWorkflowStatus {
+  DRAFT
+  REVIEW_PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  ARCHIVED
+}
+
+enum McqSourceType {
+  ORIGINAL
+  PREVIOUS_YEAR_QUESTION
+  OFFICIAL_SOURCE
+  REFERENCE
+}
+
+model McqSequenceCounter {
+  id        String   @id @default("mcq_counter")
+  lastSeq   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("mcq_sequence_counters")
+}
+
+model McqQuestion {
+  id               String            @id @default(uuid())
+  code             String            @unique // e.g. MCQ_000001
+  seqNumber        Int?              @unique
+  questionTextEn   String            @db.Text
+  questionTextKn   String            @db.Text
+  optionA_En       String            @db.Text
+  optionA_Kn       String            @db.Text
+  optionB_En       String            @db.Text
+  optionB_Kn       String            @db.Text
+  optionC_En       String            @db.Text
+  optionC_Kn       String            @db.Text
+  optionD_En       String            @db.Text
+  optionD_Kn       String            @db.Text
+  correctOption    String            // 'A' | 'B' | 'C' | 'D'
+  explanationEn    String?           @db.Text
+  explanationKn    String?           @db.Text
+  difficulty       McqDifficulty     @default(MEDIUM)
+  positiveMarks    Decimal           @default(1.00) @db.Decimal(5, 2)
+  negativeMarks    Decimal           @default(0.25) @db.Decimal(5, 2)
+  status           McqWorkflowStatus @default(DRAFT)
+  
+  // Academic Taxonomy Mapping
+  categoryId       String?
+  subcategoryId    String?
+  topicId          String?
+  knowledgeAreaId  String?
+  
+  // Optional Exam & Syllabus Mapping
+  examCycleId      String?
+  syllabusNodeId   String?
+
+  // Source & PYQ Information
+  sourceType       McqSourceType?    @default(ORIGINAL)
+  sourceName       String?
+  sourceUrl        String?
+  isPyq            Boolean           @default(false)
+  pyqExamName      String?
+  pyqYear          Int?
+  pyqPaperStage    String?
+  pyqQuestionNumber String?
+  pyqNotes         String?           @db.Text
+
+  // Duplicate Stem Indexes
+  normalizedStemEn String?           @db.Text
+  normalizedStemKn String?           @db.Text
+
+  isActive         Boolean           @default(true)
+  createdByAdminId String?
+  reviewedByAdminId String?
+  approvedByAdminId String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  examCycle     ExamCycle?             @relation(fields: [examCycleId], references: [id], onDelete: SetNull)
+  syllabusNode  ExamSyllabusNode?      @relation(fields: [syllabusNodeId], references: [id], onDelete: SetNull)
+  category      AcademicCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subcategory   AcademicSubcategory?   @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  topic         AcademicTopic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  knowledgeArea AcademicKnowledgeArea? @relation(fields: [knowledgeAreaId], references: [id], onDelete: SetNull)
+
+  mockTestQuestions MockTestQuestion[]
+  practiceSessionQuestions PracticeSessionQuestion[]
+  practiceHistories StudentMcqPracticeHistory[]
+  performanceEvents StudentPerformanceEvent[]
+
+  @@index([code])
+  @@index([examCycleId])
+  @@index([syllabusNodeId])
+  @@index([categoryId])
+  @@index([subcategoryId])
+  @@index([topicId])
+  @@index([knowledgeAreaId])
+  @@index([difficulty])
+  @@index([status])
+  @@index([isPyq])
+  @@index([isActive])
+  @@map("mcq_questions")
+}
+
+enum TestWorkflowStatus {
+  DRAFT
+  REVIEW_PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum TestSelectionMode {
+  MANUAL
+  AUTOMATIC
+}
+
+enum TestScoringPolicy {
+  TEST_DEFAULT
+  MCQ_DEFAULT
+}
+
+enum TestAccessClassification {
+  FREE
+  PAID
+  FREEMIUM
+}
+
+enum PyqPreference {
+  ANY
+  EXCLUDE_PYQ
+  PYQ_ONLY
+}
+
+model TestSequenceCounter {
+  id        String   @id @default("singleton")
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("test_sequence_counters")
+}
+
+model MockTest {
+  id                   String                   @id @default(uuid())
+  code                 String                   @unique
+  seqNumber            Int?                     @unique
+  titleEn              String
+  titleKn              String
+  descriptionEn        String?                  @db.Text
+  descriptionKn        String?                  @db.Text
+  instructionsEn       String?                  @db.Text
+  instructionsKn       String?                  @db.Text
+  examCycleId          String?
+  examStageId          String?
+  examPaperId          String?
+  totalQuestions       Int                      @default(0)
+  durationMinutes      Int                      @default(60)
+  totalMarks           Decimal                  @default(0.00) @db.Decimal(8, 2)
+  passingPercentage    Decimal                  @default(40.00) @db.Decimal(5, 2)
+  accessClassification TestAccessClassification @default(FREE)
+  scoringPolicy        TestScoringPolicy        @default(TEST_DEFAULT)
+  positiveMarks        Decimal                  @default(1.00) @db.Decimal(5, 2)
+  negativeMarks        Decimal                  @default(0.25) @db.Decimal(5, 2)
+  selectionMode        TestSelectionMode        @default(MANUAL)
+  pyqPreference        PyqPreference            @default(ANY)
+  generationSeed       String?
+  status               TestWorkflowStatus       @default(DRAFT)
+  isPublished          Boolean                  @default(false)
+  createdByAdminId     String?
+  submittedByAdminId   String?
+  reviewedByAdminId    String?
+  approvedByAdminId    String?
+  publishedByAdminId   String?
+  rejectionReason      String?                  @db.Text
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  examCycle ExamCycle? @relation(fields: [examCycleId], references: [id], onDelete: SetNull)
+  examStage ExamStage? @relation(fields: [examStageId], references: [id], onDelete: SetNull)
+  examPaper ExamPaper? @relation(fields: [examPaperId], references: [id], onDelete: SetNull)
+
+  questions                MockTestQuestion[]
+  categoryDistributions    TestCategoryDistribution[]
+  subcategoryDistributions TestSubcategoryDistribution[]
+  difficultyDistributions TestDifficultyDistribution[]
+  testSeriesEntries        TestSeriesTest[]
+  rankedConfigs            RankedTest[]
+
+  @@index([code])
+  @@index([examCycleId])
+  @@index([examStageId])
+  @@index([examPaperId])
+  @@index([status])
+  @@index([isPublished])
+  @@map("mock_tests")
+}
+
+model TestCategoryDistribution {
+  id          String   @id @default(uuid())
+  mockTestId  String
+  categoryId  String
+  targetCount Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  mockTest MockTest         @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  category AcademicCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([mockTestId, categoryId])
+  @@index([mockTestId])
+  @@map("test_category_distributions")
+}
+
+model TestSubcategoryDistribution {
+  id            String   @id @default(uuid())
+  mockTestId    String
+  subcategoryId String
+  targetCount   Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  mockTest    MockTest            @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  subcategory AcademicSubcategory @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+
+  @@unique([mockTestId, subcategoryId])
+  @@index([mockTestId])
+  @@map("test_subcategory_distributions")
+}
+
+model TestDifficultyDistribution {
+  id          String        @id @default(uuid())
+  mockTestId  String
+  difficulty  McqDifficulty
+  targetCount Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  mockTest MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+
+  @@unique([mockTestId, difficulty])
+  @@index([mockTestId])
+  @@map("test_difficulty_distributions")
+}
+
+model MockTestQuestion {
+  id                    String        @id @default(uuid())
+  mockTestId            String
+  questionId            String
+  displayOrder          Int           @default(1)
+  sectionTitleEn        String?
+  sectionTitleKn        String?
+  selectionSource       String        @default("MANUAL") // 'MANUAL' | 'AUTOMATIC'
+  selectedCategoryId    String?
+  selectedSubcategoryId String?
+  selectedDifficulty    McqDifficulty?
+  positiveMarks         Decimal       @default(1.00) @db.Decimal(5, 2)
+  negativeMarks         Decimal       @default(0.25) @db.Decimal(5, 2)
+
+  // Immutable Publication Snapshots
+  snapshotQuestionEn    String?        @db.Text
+  snapshotQuestionKn    String?        @db.Text
+  snapshotOptionA_En    String?        @db.Text
+  snapshotOptionA_Kn    String?        @db.Text
+  snapshotOptionB_En    String?        @db.Text
+  snapshotOptionB_Kn    String?        @db.Text
+  snapshotOptionC_En    String?        @db.Text
+  snapshotOptionC_Kn    String?        @db.Text
+  snapshotOptionD_En    String?        @db.Text
+  snapshotOptionD_Kn    String?        @db.Text
+  snapshotCorrectOption String?
+  snapshotExplanationEn String?        @db.Text
+  snapshotExplanationKn String?        @db.Text
+  snapshotDifficulty    McqDifficulty?
+  snapshotPositiveMarks Decimal?       @db.Decimal(5, 2)
+  snapshotNegativeMarks Decimal?       @db.Decimal(5, 2)
+  createdAt             DateTime       @default(now())
+
+  mockTest MockTest    @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  question McqQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  attemptAnswers RankedAttemptAnswer[]
+
+  @@unique([mockTestId, questionId])
+  @@unique([mockTestId, displayOrder])
+  @@index([mockTestId])
+  @@index([questionId])
+  @@map("mock_test_questions")
+}
+
+enum McqImportMode {
+  ADD_NEW
+  UPDATE_EXISTING
+}
+
+enum McqImportStatus {
+  UPLOADED
+  VALIDATING
+  VALIDATED
+  IMPORTING
+  COMPLETED
+  FAILED
+}
+
+model McqBulkImportSession {
+  id               String          @id @default(uuid())
+  originalFileName String
+  fileType         String          // 'XLSX' | 'CSV'
+  importMode       McqImportMode   @default(ADD_NEW)
+  totalRows        Int             @default(0)
+  validRows        Int             @default(0)
+  errorRows        Int             @default(0)
+  warningRows      Int             @default(0)
+  importedRows     Int             @default(0)
+  status           McqImportStatus @default(VALIDATED)
+  startedByAdminId String?
+  failureReason    String?         @db.Text
+  reportSummary    Json?
+  createdAt        DateTime        @default(now())
+  completedAt      DateTime?
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("mcq_bulk_import_sessions")
+}
+
+// -----------------------------------------------------------------------------
+// TEST SERIES MANAGEMENT MODELS & ENUMS
+// -----------------------------------------------------------------------------
+
+enum TestSeriesWorkflowStatus {
+  DRAFT
+  REVIEW_PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum TestSeriesReleaseMode {
+  ALL_AVAILABLE
+  SCHEDULED
+  SEQUENTIAL
+}
+
+enum SeriesQuestionReusePolicy {
+  ALLOW_REPEATS
+  NO_REPEAT
+}
+
+enum SeriesTestEntryType {
+  PRACTICE
+  RANKED
+}
+
+model TestSeriesSequenceCounter {
+  id        String   @id @default("singleton")
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("test_series_sequence_counters")
+}
+
+model TestSeries {
+  id                   String                    @id @default(uuid())
+  seqNumber            Int?                      @unique
+  code                 String                    @unique
+  titleEn              String
+  titleKn              String
+  descriptionEn        String?                   @db.Text
+  descriptionKn        String?                   @db.Text
+  instructionsEn       String?                   @db.Text
+  instructionsKn       String?                   @db.Text
+  examCycleId          String
+  examStageId          String?
+  examPaperId          String?
+  accessClassification TestAccessClassification  @default(FREE)
+  releaseMode          TestSeriesReleaseMode     @default(ALL_AVAILABLE)
+  questionReusePolicy  SeriesQuestionReusePolicy @default(NO_REPEAT)
+  seriesStartAt        DateTime?
+  seriesEndAt          DateTime?
+  status               TestSeriesWorkflowStatus  @default(DRAFT)
+  isPublished          Boolean                   @default(false)
+  rejectionReason      String?                   @db.Text
+  createdByAdminId     String?
+  submittedByAdminId   String?
+  reviewedByAdminId    String?
+  approvedByAdminId    String?
+  publishedByAdminId   String?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  examCycle ExamCycle  @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  examStage ExamStage? @relation(fields: [examStageId], references: [id], onDelete: SetNull)
+  examPaper ExamPaper? @relation(fields: [examPaperId], references: [id], onDelete: SetNull)
+
+  tests TestSeriesTest[]
+
+  @@index([code])
+  @@index([status])
+  @@index([examCycleId])
+  @@index([isPublished])
+  @@map("test_series")
+}
+
+model TestSeriesTest {
+  id             String              @id @default(uuid())
+  testSeriesId   String
+  mockTestId     String
+  orderIndex     Int
+  entryType      SeriesTestEntryType @default(PRACTICE)
+  availableFrom  DateTime?
+  availableUntil DateTime?
+  labelEn        String?
+  labelKn        String?
+  isFeatured     Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  testSeries TestSeries @relation(fields: [testSeriesId], references: [id], onDelete: Cascade)
+  mockTest   MockTest   @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+
+  rankedConfigs RankedTest[]
+
+  @@unique([testSeriesId, mockTestId])
+  @@unique([testSeriesId, orderIndex])
+  @@index([testSeriesId])
+  @@index([mockTestId])
+  @@map("test_series_tests")
+}
+
+// Prompt 14 — Ranked Test Engine Enums & Models
+
+enum RankedTestMode {
+  ANYTIME_RANKED
+  SCHEDULED_LIVE
+}
+
+enum RankedTestStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+  RESULTS_PUBLISHED
+  ARCHIVED
+}
+
+enum RankedResultPublicationStatus {
+  PENDING
+  READY
+  PUBLISHED
+}
+
+enum RankedSolutionReleasePolicy {
+  AFTER_RESULTS_PUBLISHED
+  NEVER
+}
+
+enum RankedAttemptStatus {
+  ACTIVE
+  SUBMITTED
+  AUTO_SUBMITTED
+  INVALIDATED
+}
+
+enum RankedSubmissionType {
+  MANUAL
+  AUTO_TIMED_OUT
+}
+
+model RankedTest {
+  id                      String                        @id @default(uuid())
+  code                    String                        @unique
+  mockTestId              String
+  testSeriesTestId        String?
+  mode                    RankedTestMode
+  status                  RankedTestStatus              @default(DRAFT)
+  availableFrom           DateTime
+  startDeadlineAt         DateTime?
+  scheduledStartAt        DateTime?
+  scheduledEndAt          DateTime?
+  latestJoinAt            DateTime?
+  resultPublicationStatus RankedResultPublicationStatus @default(PENDING)
+  solutionReleasePolicy   RankedSolutionReleasePolicy   @default(AFTER_RESULTS_PUBLISHED)
+  createdByAdminId        String?
+  publishedByAdminId      String?
+  closedAt                DateTime?
+  resultsPublishedAt      DateTime?
+  createdAt               DateTime                      @default(now())
+  updatedAt               DateTime                      @updatedAt
+
+  mockTest       MockTest        @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  testSeriesTest TestSeriesTest? @relation(fields: [testSeriesTestId], references: [id], onDelete: SetNull)
+
+  attempts RankedAttempt[]
+  results  RankedResult[]
+
+  @@index([mockTestId])
+  @@index([testSeriesTestId])
+  @@index([status])
+  @@index([mode])
+  @@map("ranked_tests")
+}
+
+model RankedAttempt {
+  id                   String               @id @default(uuid())
+  rankedTestId         String
+  studentId            String
+  status               RankedAttemptStatus  @default(ACTIVE)
+  submissionType       RankedSubmissionType?
+  startedAt            DateTime             @default(now())
+  expiresAt            DateTime
+  submittedAt          DateTime?
+  preparationLanguage  PreparationLanguage  @default(kn)
+  totalQuestions       Int                  @default(0)
+  attemptedCount       Int                  @default(0)
+  correctCount         Int                  @default(0)
+  wrongCount           Int                  @default(0)
+  unansweredCount      Int                  @default(0)
+  rawScore             Decimal              @default(0.00) @db.Decimal(8, 2)
+  maximumMarks         Decimal              @default(0.00) @db.Decimal(8, 2)
+  negativeMarksApplied Decimal              @default(0.00) @db.Decimal(8, 2)
+  percentage           Decimal              @default(0.00) @db.Decimal(5, 2)
+  timeTakenSeconds     Int                  @default(0)
+  invalidationReason   String?              @db.Text
+  invalidatedByAdminId String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  rankedTest RankedTest @relation(fields: [rankedTestId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  answers RankedAttemptAnswer[]
+  result  RankedResult?
+
+  @@unique([rankedTestId, studentId])
+  @@index([rankedTestId])
+  @@index([studentId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("ranked_attempts")
+}
+
+model RankedAttemptAnswer {
+  id                 String   @id @default(uuid())
+  attemptId          String
+  mockTestQuestionId String
+  selectedOption     String?
+  isMarkedForReview  Boolean  @default(false)
+  answeredAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  attempt          RankedAttempt    @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  mockTestQuestion MockTestQuestion @relation(fields: [mockTestQuestionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, mockTestQuestionId])
+  @@index([attemptId])
+  @@index([mockTestQuestionId])
+  @@map("ranked_attempt_answers")
+}
+
+model RankedResult {
+  id                   String   @id @default(uuid())
+  rankedTestId         String
+  attemptId            String   @unique
+  studentId            String
+  rank                 Int
+  totalParticipants    Int
+  rawScore             Decimal  @db.Decimal(8, 2)
+  correctCount         Int
+  wrongCount           Int
+  unansweredCount      Int
+  timeTakenSeconds     Int
+  publishedAt          DateTime @default(now())
+  rankingPolicyVersion String   @default("v1.0")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  rankedTest RankedTest    @relation(fields: [rankedTestId], references: [id], onDelete: Cascade)
+  attempt    RankedAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  student    User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([rankedTestId])
+  @@index([studentId])
+  @@index([rankedTestId, rank])
+  @@map("ranked_results")
+}
+
+// Prompt 15 — Topic Practice Engine Enums & Models
+
+enum PracticeSelectionMode {
+  MIXED
+  NEW_ONLY
+  WEAK_AREA
+  INCORRECT_RETRY
+}
+
+enum PracticeSessionStatus {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+}
+
+enum PracticeAccessClassification {
+  FREE
+  PAID
+  FREEMIUM
+}
+
+model TopicPracticeConfig {
+  id                   String                       @id @default(uuid())
+  categoryId           String?
+  subcategoryId        String?
+  topicId              String?
+  knowledgeAreaId      String?
+  isEnabled            Boolean                      @default(true)
+  accessClassification PracticeAccessClassification @default(FREE)
+  maxQuestions         Int                          @default(50)
+  allowedDifficulties  String?
+  labelEn              String?
+  labelKn              String?
+  createdByAdminId     String?
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+
+  category      AcademicCategory?      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  subcategory   AcademicSubcategory?   @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+  topic         AcademicTopic?         @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  knowledgeArea AcademicKnowledgeArea? @relation(fields: [knowledgeAreaId], references: [id], onDelete: Cascade)
+
+  @@index([categoryId])
+  @@index([subcategoryId])
+  @@index([topicId])
+  @@index([knowledgeAreaId])
+  @@map("topic_practice_configs")
+}
+
+model PracticeSession {
+  id                     String                @id @default(uuid())
+  studentId              String
+  categoryId             String
+  subcategoryId          String?
+  topicId                String?
+  knowledgeAreaId        String?
+  selectionMode          PracticeSelectionMode @default(MIXED)
+  difficultyFilter       McqDifficulty?
+  pyqFilter              String?
+  requestedQuestionCount Int                   @default(10)
+  actualQuestionCount    Int                   @default(10)
+  preparationLanguage    PreparationLanguage   @default(kn)
+  status                 PracticeSessionStatus @default(ACTIVE)
+  startedAt              DateTime              @default(now())
+  completedAt            DateTime?
+  abandonedAt            DateTime?
+  timeSpentSeconds       Int                   @default(0)
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  student       User                   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  category      AcademicCategory       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  subcategory   AcademicSubcategory?   @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  topic         AcademicTopic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  knowledgeArea AcademicKnowledgeArea? @relation(fields: [knowledgeAreaId], references: [id], onDelete: SetNull)
+
+  questions PracticeSessionQuestion[]
+
+  @@index([studentId])
+  @@index([categoryId])
+  @@index([subcategoryId])
+  @@index([topicId])
+  @@index([status])
+  @@index([studentId, status])
+  @@map("practice_sessions")
+}
+
+model PracticeSessionQuestion {
+  id                String    @id @default(uuid())
+  sessionId         String
+  questionId        String
+  displayOrder      Int       @default(1)
+  selectedOption    String?
+  isCorrect         Boolean?
+  firstAttemptedAt  DateTime?
+  answeredAt        DateTime?
+  isRevealed        Boolean   @default(false)
+  markedForRevision Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  session  PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question McqQuestion     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, questionId])
+  @@unique([sessionId, displayOrder])
+  @@index([sessionId])
+  @@index([questionId])
+  @@map("practice_session_questions")
+}
+
+model StudentMcqPracticeHistory {
+  id              String    @id @default(uuid())
+  studentId       String
+  mcqQuestionId   String
+  timesSeen       Int       @default(0)
+  timesCorrect    Int       @default(0)
+  timesWrong      Int       @default(0)
+  lastAttemptedAt DateTime?
+  lastCorrectAt   DateTime?
+  lastWrongAt     DateTime?
+  isCurrentlyWeak Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  student  User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  question McqQuestion @relation(fields: [mcqQuestionId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, mcqQuestionId])
+  @@index([studentId])
+  @@index([mcqQuestionId])
+  @@index([studentId, isCurrentlyWeak])
+  @@map("student_mcq_practice_histories")
+}
+
+model StudentTaxonomyPracticeStats {
+  id                  String    @id @default(uuid())
+  studentId           String
+  categoryId          String
+  subcategoryId       String?
+  topicId             String?
+  knowledgeAreaId     String?
+  totalAttempted      Int       @default(0)
+  uniqueQuestionsSeen Int       @default(0)
+  totalCorrect        Int       @default(0)
+  totalWrong          Int       @default(0)
+  accuracy            Decimal   @default(0.00) @db.Decimal(5, 2)
+  lastPracticedAt     DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  student       User                   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  category      AcademicCategory       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  subcategory   AcademicSubcategory?   @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  topic         AcademicTopic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  knowledgeArea AcademicKnowledgeArea? @relation(fields: [knowledgeAreaId], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@index([studentId, categoryId])
+  @@index([studentId, subcategoryId])
+  @@index([studentId, topicId])
+  @@map("student_taxonomy_practice_stats")
+}
+
+// Prompt 16 — Performance Analytics & Student Weak-Area Engine Enums & Models
+
+enum PerformanceSourceType {
+  RANKED_TEST
+  PRACTICE
+}
+
+enum PerformanceOutcome {
+  CORRECT
+  INCORRECT
+  UNANSWERED
+  REVEALED
+}
+
+enum PerformanceStatus {
+  NOT_STARTED
+  NEEDS_MORE_DATA
+  NEEDS_REVIEW
+  DEVELOPING
+  STRONG
+}
+
+model StudentPerformanceEvent {
+  id                         String                @id @default(uuid())
+  studentId                  String
+  sourceType                 PerformanceSourceType
+  sourceKey                  String
+  canonicalMcqQuestionId     String
+  
+  rankedTestId               String?
+  rankedAttemptId            String?
+  testQuestionId             String?
+  
+  practiceSessionId          String?
+  practiceSessionQuestionId  String?
+  
+  outcome                    PerformanceOutcome
+  occurredAt                 DateTime
+  
+  difficulty                 McqDifficulty?
+  isPyq                      Boolean               @default(false)
+  
+  categoryId                 String
+  subcategoryId              String?
+  topicId                    String?
+  knowledgeAreaId            String?
+  
+  categoryCodeSnapshot       String?
+  categoryNameSnapshot       String?
+  subcategoryCodeSnapshot    String?
+  subcategoryNameSnapshot    String?
+  topicCodeSnapshot          String?
+  topicNameSnapshot          String?
+  knowledgeAreaCodeSnapshot  String?
+  knowledgeAreaNameSnapshot  String?
+  
+  isActive                   Boolean               @default(true)
+  retractedAt                DateTime?
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @updatedAt
+
+  student  User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  question McqQuestion @relation(fields: [canonicalMcqQuestionId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceType, sourceKey])
+  @@index([studentId, occurredAt])
+  @@index([studentId, sourceType, occurredAt])
+  @@index([studentId, canonicalMcqQuestionId])
+  @@index([studentId, categoryId])
+  @@index([studentId, subcategoryId])
+  @@index([studentId, topicId])
+  @@index([isActive, studentId])
+  @@map("student_performance_events")
+}
+
+model StudentTaxonomyPerformance {
+  id                         String             @id @default(uuid())
+  studentId                  String
+  taxonomyLevel              String
+  taxonomyEntityId           String
+  
+  categoryId                 String
+  subcategoryId              String?
+  topicId                    String?
+  knowledgeAreaId            String?
+  
+  totalEvents                Int                @default(0)
+  answeredEvents             Int                @default(0)
+  correctCount               Int                @default(0)
+  incorrectCount             Int                @default(0)
+  unansweredCount            Int                @default(0)
+  revealedCount              Int                @default(0)
+  
+  uniqueQuestionCount        Int                @default(0)
+  latestUniqueCorrectCount   Int                @default(0)
+  latestUniqueIncorrectCount Int                @default(0)
+  
+  recentAccuracy             Decimal?           @db.Decimal(5, 2)
+  lifetimeAccuracy           Decimal?           @db.Decimal(5, 2)
+  latestUniqueAccuracy       Decimal?           @db.Decimal(5, 2)
+  
+  repeatedWrongCount         Int                @default(0)
+  status                     PerformanceStatus  @default(NOT_STARTED)
+  priorityScore              Decimal            @default(0.00) @db.Decimal(8, 4)
+  
+  lastActivityAt             DateTime?
+  createdAt                  DateTime           @default(now())
+  updatedAt                  DateTime           @updatedAt
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, taxonomyLevel, taxonomyEntityId])
+  @@index([studentId])
+  @@index([studentId, status])
+  @@index([studentId, priorityScore])
+  @@map("student_taxonomy_performance")
 }
 

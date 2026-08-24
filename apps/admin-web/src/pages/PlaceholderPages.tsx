@@ -185,13 +185,7 @@ export const StudyMaterialsPage: React.FC = () => (
   />
 );
 
-export const McqLibraryPage: React.FC = () => (
-  <ModuleRoutePlaceholder
-    title="MCQ Library & Tests"
-    description="Question bank management, test series setup, and evaluation keys."
-    routePath="/mcq-library"
-  />
-);
+
 
 export const StudyPlansPage: React.FC = () => (
   <ModuleRoutePlaceholder

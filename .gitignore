@@ -40,4 +40,5 @@ coverage
 *.db
 *.sqlite
 *.sql
+*.zip
 docs/checkpoints/backups/

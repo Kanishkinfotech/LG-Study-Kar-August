@@ -199,32 +199,40 @@ describe('Development Prompt 2 — Authentication & Authorization Endpoints', ()
 
   it('5. Sensitive Student-Data Access & RBAC Audit Logging Verification', async () => {
     // 1. Create real AdminUsers for audit log foreign key validity
-    const superAdmin = await prisma.adminUser.create({
-      data: {
+    const superAdmin = await prisma.adminUser.upsert({
+      where: { email: 'test-superadmin@studykarnataka.com' },
+      update: {},
+      create: {
         email: 'test-superadmin@studykarnataka.com',
         fullName: 'Super Admin Test',
         passwordHash: 'hash',
       },
     });
 
-    const supportExec = await prisma.adminUser.create({
-      data: {
+    const supportExec = await prisma.adminUser.upsert({
+      where: { email: 'test-supportexec@studykarnataka.com' },
+      update: {},
+      create: {
         email: 'test-supportexec@studykarnataka.com',
         fullName: 'Support Exec Test',
         passwordHash: 'hash',
       },
     });
 
-    const contentMgr = await prisma.adminUser.create({
-      data: {
+    const contentMgr = await prisma.adminUser.upsert({
+      where: { email: 'test-contentmgr@studykarnataka.com' },
+      update: {},
+      create: {
         email: 'test-contentmgr@studykarnataka.com',
-        fullName: 'Content Mgr Test',
+        fullName: 'Content Manager Test',
         passwordHash: 'hash',
       },
     });
 
-    const contentRev = await prisma.adminUser.create({
-      data: {
+    const contentRev = await prisma.adminUser.upsert({
+      where: { email: 'test-contentrev@studykarnataka.com' },
+      update: {},
+      create: {
         email: 'test-contentrev@studykarnataka.com',
         fullName: 'Content Rev Test',
         passwordHash: 'hash',

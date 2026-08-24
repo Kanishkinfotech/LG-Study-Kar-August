@@ -57,12 +57,13 @@ import { Button, Input, FormField } from '@study-karnataka/ui';
 
 export interface TiptapEditorProps {
   content?: any;
-  onChange?: (json: any, plainText: string) => void;
+  onChange?: (json: any, plainText: string, html?: string) => void;
   placeholder?: string;
   readOnly?: boolean;
   language?: 'en' | 'kn';
   autosaveStatus?: 'IDLE' | 'UNSAVED' | 'SAVING' | 'SAVED' | 'FAILED';
   lastSavedAt?: string | null;
+  minHeight?: string;
 }
 
 export const CALLOUT_TYPES = [
@@ -197,6 +198,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
   language = 'en',
   autosaveStatus = 'IDLE',
   lastSavedAt,
+  minHeight = '160px',
 }) => {
   const defaultPlaceholder =
     placeholder ||
@@ -246,7 +248,8 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
       if (onChange) {
         const json = editor.getJSON();
         const text = editor.getText();
-        onChange(json, text);
+        const html = editor.getHTML();
+        onChange(json, text, html);
       }
     },
   });
@@ -828,17 +831,16 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = ({
       <div
         style={{
           padding: '20px',
-          backgroundColor: '#FFFFFF',
-          minHeight: isFullscreen ? 'calc(100vh - 160px)' : '420px',
-          maxHeight: isFullscreen ? 'none' : '680px',
+          minHeight: isFullscreen ? 'calc(100vh - 160px)' : minHeight,
+          maxHeight: isFullscreen ? 'none' : '500px',
           overflowY: 'auto',
-          fontSize: '15px',
-          lineHeight: 1.7,
+          fontSize: '14px',
+          lineHeight: 1.6,
           color: '#1E293B',
-          fontFamily: language === 'kn' ? "system-ui, 'Noto Sans Kannada', 'Kannada Sangam MN', sans-serif" : "Inter, system-ui, -apple-system, sans-serif",
+          fontFamily: language === 'kn' ? "'Kannada Sangam MN', 'Noto Sans Kannada', sans-serif" : "Inter, system-ui, -apple-system, sans-serif",
         }}
       >
-        <EditorContent editor={editor} className="outline-none min-h-[380px]" />
+        <EditorContent editor={editor} className="outline-none" style={{ minHeight: minHeight || '160px' }} />
       </div>
 
       {/* FOOTER BAR: WORD COUNT & AUTOSAVE STATUS */}

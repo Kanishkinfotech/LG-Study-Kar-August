@@ -64,6 +64,13 @@ export const INITIAL_PERMISSIONS = [
   { code: 'study_materials.access.manage', name: 'Manage Study Material Access', description: 'Manage Study Material commercial access policies, paywalls, and freemium boundaries' },
   { code: 'study_materials.access.preview', name: 'Preview Study Material Access', description: 'Preview Study Material commercial access states, paywalls, and boundary previews' },
   { code: 'study_materials.access.override', name: 'Override Study Material Access', description: 'Override Study Material commercial access rules for administrative testing' },
+  { code: 'mcq.view', name: 'View MCQ Question Bank', description: 'View MCQ questions and question bank dashboard' },
+  { code: 'mcq.create', name: 'Create MCQ Questions', description: 'Create draft bilingual MCQ questions' },
+  { code: 'mcq.edit', name: 'Edit MCQ Questions', description: 'Edit draft and submitted MCQ questions' },
+  { code: 'mcq.submit_review', name: 'Submit MCQ Questions for Review', description: 'Submit draft MCQ questions for editorial review' },
+  { code: 'mcq.review', name: 'Review MCQ Questions', description: 'Review submitted MCQ questions and request changes' },
+  { code: 'mcq.approve', name: 'Approve MCQ Questions', description: 'Approve reviewed MCQ questions for test eligibility' },
+  { code: 'mcq.archive', name: 'Archive MCQ Questions', description: 'Archive obsolete or deprecated MCQ questions' },
 ];
 
 export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
@@ -91,6 +98,10 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
     'study_materials.access.manage',
     'study_materials.access.preview',
     'mcq_tests.view',
+    'mcq.view',
+    'mcq.create',
+    'mcq.edit',
+    'mcq.submit_review',
     'study_plans.view',
     'current_affairs.view',
     'quick_revision.view',
@@ -105,6 +116,9 @@ export const ROLE_PERMISSION_MAPPINGS: Record<string, string[]> = {
     'study_materials.review',
     'study_materials.approve',
     'study_materials.access.preview',
+    'mcq.view',
+    'mcq.review',
+    'mcq.approve',
   ],
   'Support Executive': ['dashboard.view', 'students.view', 'subscriptions_payments.view', 'support.view'],
 };
