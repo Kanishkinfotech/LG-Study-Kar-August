@@ -40,5 +40,7 @@ coverage
 *.db
 *.sqlite
 *.sql
+!packages/database/prisma/migrations/**/*.sql
+!packages/database/database_seed.sql
 *.zip
 docs/checkpoints/backups/
